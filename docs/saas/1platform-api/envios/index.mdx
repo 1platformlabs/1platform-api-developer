@@ -30,6 +30,28 @@ import PromptParaAgente from '@site/src/components/PromptParaAgente';
 
 Estados: `draft`, `quoted`, `dispatched`, `picked_up`, `delivered`, `failed`, `cancelled`. El campo `fee` es una referencia informativa y no genera ningún cobro. En Envíos, el código de error viaja dentro de `data` (`data.code`), no en la raíz de la respuesta.
 
+## Pago contra entrega
+
+Un envío con mensajería puede llevar un monto que el mensajero cobra al destinatario al entregar (`cod_amount`, en la moneda del espacio de trabajo). Sólo se acepta si su espacio de trabajo tiene el pago contra entrega habilitado; si no, responde `409` `delivery_cod_not_allowed`.
+
+- **El límite lo pone cada mensajero.** No hay un tope fijo de la plataforma: cada mensajero de la ruta cobra montos dentro de su propio rango. Al cotizar, sólo quedan los mensajeros que cobran ese monto, y el precio de la cotización ya incluye el costo de cobrarlo. Si ninguno lo cobra, la cotización responde `409` `delivery_cod_not_allowed`. El monto debe ser mayor que `0`; un monto fuera de lo razonable se rechaza con `422`.
+- **Pregunte antes de ofrecerlo.** `POST /businesses/{businessId}/deliveries/cod-availability` responde si al menos un mensajero de la ruta cobra el monto, sin crear ni guardar nada. Envíe la sucursal (`branch_id`), el destino (`dropoff` con los códigos del catálogo), el peso (`weight_grams`) y el monto (`cod_amount`):
+
+  ```json
+  {
+    "success": true,
+    "data": {
+      "available": true,
+      "courier_count": 2,
+      "accepted_ranges": [{"min_amount": "1.00", "max_amount": "1000.00"}]
+    },
+    "msg": "COD availability"
+  }
+  ```
+
+  `accepted_ranges` es la unión exacta de los rangos que cobran los mensajeros de la ruta, sea cual sea el monto consultado: si el total cambia después (un descuento, un cupón), puede compararlo contra esos rangos sin volver a preguntar. La respuesta trae sólo montos, sin nombres ni comisiones de mensajeros. Si ningún mensajero cobra en efectivo en esa ruta, responde `200` con `available: false` y `accepted_ranges: []`.
+- **Cualquier respuesta que no sea 2xx significa «no lo ofrezca».** Una mensajería caída, inalcanzable o que rechaza la credencial del espacio de trabajo responde `503`, nunca `available: false`: no la interprete como un sí ni como un no definitivo.
+
 ## Qué necesita {#qué-necesitas}
 
 - Las credenciales y los dos tokens de [Inicio rápido](/docs/saas/1platform-api/inicio-rapido).
@@ -46,6 +68,7 @@ Estados: `draft`, `quoted`, `dispatched`, `picked_up`, `delivered`, `failed`, `c
 | `GET /businesses/{businessId}/deliveries` | Listar envíos; `status=active` muestra todo lo que no terminó |
 | `GET /businesses/{businessId}/deliveries/{deliveryId}` | Un envío con su línea de tiempo |
 | `PATCH /businesses/{businessId}/deliveries/{deliveryId}` | Editar un envío en `draft` |
+| `POST /businesses/{businessId}/deliveries/cod-availability` | Saber si algún mensajero cobra un monto contra entrega, sin crear nada |
 | `POST /businesses/{businessId}/deliveries/{deliveryId}/quote` | Cotizar con la mensajería |
 | `POST /businesses/{businessId}/deliveries/{deliveryId}/return-to-draft` | Retirar la cotización y volver a `draft` |
 | `POST /businesses/{businessId}/deliveries/{deliveryId}/dispatch` | Despachar con flota propia o con la mensajería |

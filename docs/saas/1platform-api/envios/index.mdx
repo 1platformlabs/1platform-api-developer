@@ -35,19 +35,7 @@ Estados: `draft`, `quoted`, `dispatched`, `picked_up`, `delivered`, `failed`, `c
 Un envío con mensajería puede llevar un monto que el mensajero cobra al destinatario al entregar (`cod_amount`, en la moneda del espacio de trabajo). Sólo se acepta si su espacio de trabajo tiene el pago contra entrega habilitado; si no, responde `409` `delivery_cod_not_allowed`.
 
 - **El límite lo pone cada mensajero.** No hay un tope fijo de la plataforma: cada mensajero de la ruta cobra montos dentro de su propio rango. Al cotizar, sólo quedan los mensajeros que cobran ese monto, y el precio de la cotización ya incluye el costo de cobrarlo. Si ninguno lo cobra, la cotización responde `409` `delivery_cod_not_allowed`. El monto debe ser mayor que `0`; un monto fuera de lo razonable se rechaza con `422`.
-- **Pregunte antes de ofrecerlo.** `POST /businesses/{businessId}/deliveries/cod-availability` responde si al menos un mensajero de la ruta cobra el monto, sin crear ni guardar nada. Envíe la sucursal (`branch_id`), el destino (`dropoff` con los códigos del catálogo), el peso (`weight_grams`) y el monto (`cod_amount`):
-
-  ```json
-  {
-    "success": true,
-    "data": {
-      "available": true,
-      "courier_count": 2,
-      "accepted_ranges": [{"min_amount": "1.00", "max_amount": "1000.00"}]
-    },
-    "msg": "COD availability"
-  }
-  ```
+- **Pregunte antes de ofrecerlo.** `POST /businesses/{businessId}/deliveries/cod-availability` responde si al menos un mensajero de la ruta cobra el monto, sin crear ni guardar nada. Envíe la sucursal (`branch_id`), el destino (`dropoff` con los códigos del catálogo), el peso (`weight_grams`) y el monto (`cod_amount`). La respuesta dice si alguno lo cobra (`available`), cuántos (`courier_count`) y qué rangos aceptan (`accepted_ranges`); la forma exacta está en la [Referencia de API → Deliveries](/api-reference/1platform-api#tag/deliveries).
 
   `accepted_ranges` es la unión exacta de los rangos que cobran los mensajeros de la ruta, sea cual sea el monto consultado: si el total cambia después (un descuento, un cupón), puede compararlo contra esos rangos sin volver a preguntar. La respuesta trae sólo montos, sin nombres ni comisiones de mensajeros. Si ningún mensajero cobra en efectivo en esa ruta, responde `200` con `available: false` y `accepted_ranges: []`.
 - **Cualquier respuesta que no sea 2xx significa «no lo ofrezca».** Una mensajería caída, inalcanzable o que rechaza la credencial del espacio de trabajo responde `503`, nunca `available: false`: no la interprete como un sí ni como un no definitivo.

@@ -1,0 +1,105 @@
+---
+title: Lealtad
+description: Cuente visitas o compras de sus clientes en una tarjeta de sellos y premie al completarla con un cupón de un solo uso, desde su espacio de trabajo o desde sus tiendas.
+sidebar_position: 1
+---
+
+import PromptParaAgente from '@site/src/components/PromptParaAgente';
+
+# Lealtad
+
+<p className="lead">Lealtad es una tarjeta de sellos. Usted reporta cada visita o compra de un cliente y el servidor suma un sello; al completar la tarjeta emite un cupón de un solo uso como premio. Usted decide quién es el cliente, qué cuenta como una visita y cómo avisarle: el servidor cuenta y premia.</p>
+
+<PromptParaAgente slug="lealtad" />
+
+## Disponibilidad
+
+Lealtad se habilita por espacio de trabajo y **depende de Cupones**: el premio es un cupón de su propio emisor, así que con Cupones apagado Lealtad responde `403` `LOYALTY_DISABLED`. En una tienda, además, la plataforma debe haberla registrado y habilitado para Lealtad; si no, las rutas de tienda responden `404` `LOYALTY_STORE_NOT_ENABLED`.
+
+## El modelo {#modelo}
+
+- **Programa.** Cada emisor (su espacio o cada una de sus tiendas) tiene a lo sumo **un programa vivo**. Define la meta de sellos (`goal`, de 2 a 20), el monto mínimo de compra que cuenta (`min_amount_minor`, en unidades menores), la moneda, el tope diario (`max_per_day`: `1` o `null`), la zona horaria (`timezone`, por defecto `America/Guatemala`) y el premio. Un segundo programa vivo responde `409` `LOYALTY_PROGRAM_EXISTS`.
+- **Premio.** Es un cupón: `percentage` (entero de 1 hasta el máximo del servicio) o `fixed` (centavos, sin superar el mínimo de compra), con una vigencia de 1 a 365 días (`valid_days`). El cupón nace activo y es de **un solo uso** por cliente.
+- **Miembro atestiguado.** El servidor no verifica quién es su cliente: usted lo **atestigua** al reportar su identidad. Los tipos son `phone` (formato E.164 estricto, con `+` y de 8 a 15 dígitos), `email` y `external` (texto opaco de hasta 128 caracteres, por ejemplo su propio identificador). El servidor no envía mensajes: avisar al cliente de su progreso y de su premio le corresponde a usted.
+- **Evento.** Cada visita o compra se reporta con `POST …/events` y la cabecera `Idempotency-Key`, que es el identificador único del evento (`event_ref`, de 1 a 128 caracteres entre letras, dígitos y `. _ : -`). Repetir el mismo evento devuelve el mismo resultado con `200`; el mismo `event_ref` con otro cuerpo responde `409` `LOYALTY_EVENT_CONFLICT`. Un evento por debajo del mínimo o en otra moneda queda `ignored` con su motivo y no cuenta. `occurred_at` debe caer entre 30 días atrás y 5 minutos adelante.
+- **Tope diario.** Con `max_per_day: 1`, sólo el primer evento de cada día local del miembro cuenta; los demás quedan `ignored` con el motivo `daily_cap`.
+- **Reversión.** `POST …/events/{event_ref}/reverse` deshace un evento (una compra reembolsada, por ejemplo). Es idempotente y responde `200` siempre. Si el sello pertenece a una tarjeta ya cerrada, el cliente conserva el cupón que recibió y queda con un sello **por pagar** (`owed_stamps`) que el próximo sello absorbe. Si la reversión llega antes que el evento, se reserva el `event_ref` y el evento posterior responde `reversed` sin contar.
+- **Cobro por premio.** Cada premio emitido de una tienda, o de un espacio con precio mayor que cero, se cobra una vez, igual que un cupón de un solo uso. Si la deuda de cobros pendientes de un programa llega a su límite, el programa responde `409` `LOYALTY_PROGRAM_PAUSED` y **no guarda el evento**: reintente con la misma clave cuando el cobro se confirme y no pierde el sello.
+
+## Qué necesita {#qué-necesitas}
+
+Hay dos superficies con credenciales distintas.
+
+**Espacio de trabajo** (`/api/v1/loyalty`). Las credenciales y los dos tokens de [Inicio rápido](/docs/saas/1platform-api/inicio-rapido): `Authorization: Bearer ak-…` y `x-user-token: sk-…`. El programa pertenece al usuario, como los cupones de espacio. Las escrituras no están disponibles al ver la cuenta como otra persona (`403`).
+
+**Tienda** (`/api/v1/integrations/loyalty/stores/{slug}`). Una llave de servicio `Authorization: Bearer ak-svc-…` con la capacidad `loyalty.store`, que emite la plataforma. Es una llave sin token de usuario, pensada para el servidor de su tienda; guárdela sólo en él. Tiene tope de eventos por hora y de premios por día para acotar el daño de una llave filtrada.
+
+## Registrar un evento {#evento}
+
+```bash
+curl -X POST https://api.1platform.pro/api/v1/loyalty/programs/$PROGRAM_ID/events \
+  -H "Authorization: Bearer ak-…" \
+  -H "x-user-token: sk-…" \
+  -H "Idempotency-Key: visita-8812" \
+  -H "Content-Type: application/json" \
+  -d '{"identity":{"kind":"phone","value":"+50255551234"},"amount_minor":12000,"currency":"GTQ","occurred_at":"2026-12-01T19:00:00Z"}'
+```
+
+Responde `201` al registrar y `200` en un reintento, con el mismo cuerpo. Los campos que importan:
+
+- `status` es `counted`, `ignored` o `reversed`. Si es `ignored`, `reason` es `below_min`, `daily_cap` o `currency_mismatch`.
+- `stamps` y `goal` informan el avance de la tarjeta abierta.
+- `owed_stamps` es la deuda de sellos por reversiones; `absorbed` indica que este sello la pagó en lugar de sumar.
+- Al completar la tarjeta, `reward` trae el premio: `id`, `state` (`issued` o `pending`), `type`, `value_minor`, y `code` y `expires_at`. Con `state` `pending` el cupón se está emitiendo y `code` y `expires_at` llegan en `null`: consulte al miembro más tarde para obtenerlos.
+
+## Consultar a un miembro {#miembro}
+
+`GET …/member?identity=email:ana@x.com` (el formato es `tipo:valor`) devuelve siempre `200` con la misma forma, exista o no el miembro, para que la consulta no revele quién es cliente. Informa `stamps`, `goal`, `owed_stamps`, `cards_completed` y la lista `rewards`, con `id`, `state`, `code` y `expires_at` por premio. Una identidad desconocida devuelve ceros y `rewards` vacío. El `code` sólo aparece con `state` `issued`. Sin programa vivo responde `404` `LOYALTY_PROGRAM_NOT_FOUND`. Esta consulta tiene su propio límite de frecuencia: no la use para sondear en un ciclo.
+
+## Revertir un evento {#reversion}
+
+La respuesta lleva `event_ref`, `status` `reversed` y `effect`. `effect` es `stamp_removed` (se quitó un sello de la tarjeta abierta), `stamp_owed` (queda un sello por pagar) o `none` (el evento no había contado, ya estaba revertido, o se reservó el `event_ref` por anticipado).
+
+## Programa de una tienda {#tiendas}
+
+La tienda administra su programa con la misma forma que el espacio, pero con `PUT /program` (completo, sin `id`): crea el programa si no hay uno vivo (`201`) y si no lo actualiza (`200`). La moneda no cambia después: intentarlo responde `422` `LOYALTY_INVALID` con `reason` `currency_immutable`.
+
+## Operaciones
+
+| Espacio de trabajo | Para qué |
+|---|---|
+| `POST /loyalty/programs` · `GET /loyalty/programs` | Crear el programa y listar los programas (el vivo y los archivados recientes) |
+| `GET /loyalty/programs/{id}` · `PATCH /loyalty/programs/{id}` | Consultar y editar; `status` pausa, reactiva o archiva (archivar es final) |
+| `POST /loyalty/programs/{id}/events` | Registrar un evento (exige `Idempotency-Key`) |
+| `POST /loyalty/programs/{id}/events/{event_ref}/reverse` | Revertir un evento |
+| `GET /loyalty/programs/{id}/member` | Progreso y premios de un miembro |
+
+| Tienda (`/integrations/loyalty/stores/{slug}`) | Para qué |
+|---|---|
+| `GET /program` · `PUT /program` | Consultar y crear o actualizar el programa de la tienda |
+| `POST /events` | Registrar un evento (exige `Idempotency-Key`) |
+| `POST /events/{event_ref}/reverse` | Revertir un evento |
+| `GET /member` | Progreso y premios de un miembro |
+
+El detalle de cada operación se publica en la [Referencia de API](/api-reference/1platform-api) cuando Lealtad esté activo en producción.
+
+## Errores
+
+Los errores llegan como `{"success": false, "code": "...", "message": "..."}`, con `data.reason` cuando la validación de negocio lo informa. Nunca responden `502` ni `504`.
+
+| Código | Estado | Significa |
+|---|---|---|
+| `LOYALTY_DISABLED` | 403 | Lealtad o Cupones está apagado en su espacio de trabajo |
+| `LOYALTY_PROGRAM_NOT_FOUND` | 404 | No hay un programa vivo (o es de otro emisor) |
+| `LOYALTY_STORE_NOT_ENABLED` | 404 | La tienda no está registrada, está apagada o no tiene Lealtad habilitada |
+| `LOYALTY_PROGRAM_EXISTS` | 409 | Ya existe un programa vivo para este emisor |
+| `LOYALTY_EVENT_CONFLICT` | 409 | El mismo `event_ref` llegó con otro cuerpo |
+| `LOYALTY_PROGRAM_PAUSED` | 409 | El programa está pausado o tiene demasiados cobros pendientes; el evento no se guardó |
+| `LOYALTY_INVALID` | 422 | Una regla de negocio rechaza la solicitud; `data.reason` indica cuál |
+| `LOYALTY_RATE_LIMITED` | 429 | Se superó el tope de eventos por hora o de premios por día; el evento no se guardó |
+
+Los valores de `data.reason` de `LOYALTY_INVALID` son `goal_out_of_range`, `valid_days_out_of_range`, `reward_percentage_out_of_range`, `reward_fixed_above_min`, `currency_immutable`, `identity_invalid`, `occurred_at_out_of_window` y `program_archived`.
+
+## Con el servidor MCP
+
+Lealtad **no** está en el servidor MCP: es una vertical que mueve saldo y sus operaciones, lecturas incluidas, quedan fuera. Impleméntela por REST; la documentación de esta página sí se consulta con `docs_search` y `docs_get_page`.

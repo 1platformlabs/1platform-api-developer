@@ -2,6 +2,11 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Lealtad
+
+- Nueva sección «Lealtad»: tarjeta de sellos por visita o compra con miembros atestiguados por el integrador (`phone`, `email`, `external`), eventos idempotentes con `Idempotency-Key`, tope diario, premio como cupón de un solo uso, reversión, cobro por premio emitido y dos superficies (espacio de trabajo con dos tokens y tienda con llave de servicio `loyalty.store`). Incluye prompt y skill `lealtad`. Lealtad no está en el servidor MCP.
+- Pendiente del despliegue del API: refrescar la OpenAPI de PROD con `pnpm fetch-openapi` (aún no trae las operaciones de Lealtad) y enlazar la referencia por operación.
+
 ## [Unreleased] — Redes sociales
 
 - Nueva sección «Redes sociales»: conectar cuentas, subir medios, crear borradores, elegir Publicación, Reel o Historia por red (`network_options.instagram|facebook.format`, reglas en `format_rules` de `GET /social/config`), la combinación por clave del `PATCH`, programar con o sin aprobación, estados y retenciones de cada destino y cobro por destino confirmado. Incluye prompt y skill `redes-sociales`.

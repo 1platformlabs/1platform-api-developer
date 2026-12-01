@@ -1,0 +1,91 @@
+---
+title: Plan de anuncios
+description: Pida el plan de anuncios de un sitio, consulte su estado y lea el paquete entregado, que se cobra sólo al entregarse.
+sidebar_position: 2
+---
+
+# Plan de anuncios
+
+<p className="lead">Pida el plan de anuncios de un sitio web: el equipo de la plataforma revisa el sitio, la competencia y las políticas de la red de anuncios, y le entrega un paquete con el semáforo de riesgo, el destino recomendado, los conceptos de anuncio, el cumplimiento, el escalado y la hoja de ruta. Se cobra una sola vez, al entregarse.</p>
+
+## Disponibilidad
+
+El plan está **encendido por espacio de trabajo**: lo habilita el equipo de la plataforma. Antes de pedir, consulte `GET /ads/packages/quote`. Si `available` es `false`, el pedido no está disponible para su espacio de trabajo y `reason` dice por qué:
+
+| `reason` | Qué significa |
+|---|---|
+| `unavailable` | El plan no está habilitado para su espacio de trabajo |
+| `studio_off` | El servicio está pausado en la plataforma |
+| `billing_off` | Su espacio de trabajo no tiene el cobro habilitado; el plan nunca se entrega gratis |
+| `no_billing` | Su cuenta no tiene saldo configurado |
+| `payer_debt` | Hay una deuda abierta que primero hay que saldar |
+| `open_orders` | Alcanzó el máximo de pedidos abiertos |
+| `insufficient_balance` | El saldo no alcanza para el precio |
+
+El `reason` es orientativo: la autoridad es la respuesta de `POST /ads/packages`.
+
+## Cómo funciona
+
+1. **Cotizar.** `GET /ads/packages/quote` devuelve el precio vigente (`amount`, `currency`) y el `template_id` que fija ese precio.
+2. **Pedir.** `POST /ads/packages` con la URL del sitio, el país y, si quiere, el presupuesto diario que piensa invertir. Envíe el `expected_amount` y el `template_id` que recibió al cotizar: si el precio cambió entre la cotización y el pedido, la respuesta es `409` `studio_price_changed` y hay que volver a cotizar. **Exige el header `Idempotency-Key`**: si repite la clave con el mismo cuerpo, recibe el mismo pedido. Pedir no cobra nada.
+3. **Esperar.** El pedido pasa por `received` (en cola) → `processing` (preparándose) → `delivered` (listo). Se prepara en horario de atención. **Si en 72 horas no está listo, se cancela sin cobro** (`cancelled_reason: expired`).
+4. **Leer.** `GET /ads/packages/{package_id}` devuelve el paquete en `paquete` cuando el pedido está `delivered`. El cobro ocurre en ese momento, una sola vez.
+5. **Cancelar.** `POST /ads/packages/{package_id}/cancel` cancela sin cobro mientras el pedido sigue en cola. Si ya se está preparando o se entregó, responde `409`.
+
+Si el rubro del sitio no se puede anunciar en la red de anuncios, el plan se entrega igual con el semáforo en rojo y ningún concepto listo para lanzar: usted paga por la evaluación.
+
+## Qué necesita
+
+- Las credenciales y los dos tokens de [Inicio rápido](/docs/saas/1platform-api/inicio-rapido).
+- El módulo de Publicidad habilitado para el usuario (`403` si no).
+- **Saldo** suficiente para el precio. Ver [Saldo y consumo](/docs/saas/1platform-api/plataforma/saldo-y-consumo).
+- Una URL `https` pública. Direcciones IP privadas, puertos no estándar, URLs con usuario y contraseña o de más de 2048 caracteres responden `422` `ads_package_url_invalid`.
+
+## Ejemplo
+
+Pedir el plan:
+
+```bash
+curl -X POST https://api.1platform.pro/api/v1/ads/packages \
+  -H "Authorization: Bearer ak-..." \
+  -H "x-user-token: sk-..." \
+  -H "Idempotency-Key: 7b0c1f9e-3d2a-4f55-9b1e-2a8c6d4e9f01" \
+  -H "Content-Type: application/json" \
+  -d '{"website_url":"https://ejemplo.gt","country":"GT","daily_budget_usd":"15","expected_amount":"199.00","template_id":"6720a1b2c3d4e5f601234567"}'
+```
+
+Respuesta (`201`):
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "6730a1b2c3d4e5f601234567",
+    "status": "received",
+    "website_url": "https://ejemplo.gt",
+    "country": "GT",
+    "daily_budget_usd": "15",
+    "price": { "amount": "199.00", "currency": "USD" },
+    "cancelled_reason": null,
+    "created_at": "2026-12-01T18:00:00Z",
+    "delivered_at": null,
+    "cancelled_at": null,
+    "paquete": null,
+    "omitted_links": []
+  }
+}
+```
+
+Cuando el pedido está `delivered`, `paquete` trae el plan completo: `semaforo` (`verde`, `amarillo` o `rojo`, con su `porque`), `destino`, `conceptos` (cada uno con `titulo`, `gancho`, `texto`, `estado` y su `url` de destino), `cumplimiento`, `plan`, `escalado`, `roadmap`, `preguntas` y `files` (los documentos en texto). Los enlaces de `paquete` apuntan sólo al dominio del sitio pedido o a la red de anuncios; un enlace que no cumple se entrega como `null` y su ruta aparece en `omitted_links`.
+
+## Operaciones
+
+| Operación | Para qué |
+|---|---|
+| `GET /ads/packages/quote` | Precio vigente y si el plan está disponible para su espacio de trabajo |
+| `POST /ads/packages` | Pedir el plan (con `Idempotency-Key`); no cobra |
+| `GET /ads/packages` | Listar sus pedidos, del más nuevo al más viejo (`skip`, `limit` ≤ 50) |
+| `GET /ads/packages/{package_id}` | Estado del pedido y, si se entregó, el paquete |
+| `POST /ads/packages/{package_id}/cancel` | Cancelar sin cobro un pedido que sigue en cola |
+
+Todas las operaciones: [Referencia de API → Ads](/api-reference/1platform-api#tag/ads).

@@ -39,6 +39,6 @@ Use la skill `1platform-hub`. Lealtad se habilita por espacio de trabajo y depen
    y `GET /member`. Cada premio emitido se cobra a la tienda o al espacio: no ejecute eventos de prueba contra una
    cuenta real sin confirmación del desarrollador.
 7. Errores: `LOYALTY_PROGRAM_PAUSED` (`409`, el evento no se guardó: reintente con la misma clave), `LOYALTY_RATE_LIMITED`
-   (`429`), `LOYALTY_INVALID` (`422`, con `data.reason`) y `LOYALTY_PROGRAM_NOT_FOUND` o `LOYALTY_STORE_NOT_ENABLED` (`404`).
+   (`429`), `LOYALTY_UNAVAILABLE` (`503`, no se pudo completar: reintente con la misma clave), `LOYALTY_INVALID` (`422`, con `data.reason`) y `LOYALTY_PROGRAM_NOT_FOUND` o `LOYALTY_STORE_NOT_ENABLED` (`404`).
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/lealtad.md

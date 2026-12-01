@@ -2,6 +2,10 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Cobro por factura certificada
+
+- Facturación electrónica: nueva sección «Costo por factura certificada» en la guía de emisión. Cada factura certificada (por `POST /businesses/{businessId}/invoices` o por la facturación automática de cobros) se cobra después de certificar a la cuenta pagadora del espacio; las rechazadas no se cobran, las anuladas sí, y el saldo nunca bloquea emitir (el cobro queda pendiente). Aparece en `getBalanceHistory` como `invoice_certified`. Sin cambios en el contrato de emisión. Actualiza prompt y skill `facturacion-electronica`.
+
 ## [Unreleased] — Redes sociales
 
 - Nueva sección «Redes sociales»: conectar cuentas, subir medios, crear borradores, elegir Publicación, Reel o Historia por red (`network_options.instagram|facebook.format`, reglas en `format_rules` de `GET /social/config`), la combinación por clave del `PATCH`, programar con o sin aprobación, estados y retenciones de cada destino y cobro por destino confirmado. Incluye prompt y skill `redes-sociales`.

@@ -27,6 +27,7 @@ explícita del desarrollador.
 5. `GET /api/v1/businesses/{businessId}/invoices/{invoiceId}` (`getInvoice`) para el resultado certificado y
    `GET /api/v1/businesses/{businessId}/invoices/{invoiceId}/pdf` para el PDF.
 6. `DELETE /api/v1/businesses/{businessId}/invoices/{invoiceId}` (`cancelInvoice`) para anular.
+7. Costo: cada factura certificada tiene un costo por factura certificada, cobrado después de certificar a la cuenta pagadora del espacio (no a quien emitió). Rechazadas no se cobran; certificada y anulada sí, sin reembolso. El saldo nunca bloquea emitir: sin fondos el cobro queda pendiente. Aparece en `getBalanceHistory` como `invoice_certified` y en el estado de cuenta bajo `invoicing`. No hay campos nuevos ni precio publicado.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/facturacion-electronica/emitir-una-factura.md
 

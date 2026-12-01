@@ -30,7 +30,8 @@ Implemente la emisión de facturas electrónicas FEL de Guatemala a nombre de un
    sólo con la confirmación explícita del desarrollador.
 5. Consulte el resultado certificado con `GET /api/v1/businesses/{businessId}/invoices/{invoiceId}` (`getInvoice`) y
    descargue el PDF con `GET /api/v1/businesses/{businessId}/invoices/{invoiceId}/pdf`.
-6. Anular (`DELETE /api/v1/businesses/{businessId}/invoices/{invoiceId}`, `cancelInvoice`) también es un acto fiscal.
+6. Cada factura certificada tiene un costo por factura certificada, cobrado después de certificar a la cuenta pagadora del espacio (no a quien emitió). Rechazadas no se cobran; certificada y anulada sí. El saldo no bloquea emitir: sin fondos el cobro queda pendiente. Se ve en `getBalanceHistory` como `invoice_certified`. El contrato de emisión no cambió; no invente precios.
+7. Anular (`DELETE /api/v1/businesses/{businessId}/invoices/{invoiceId}`, `cancelInvoice`) también es un acto fiscal.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/facturacion-electronica/emitir-una-factura.md
 

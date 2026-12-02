@@ -1,13 +1,13 @@
 ---
 name: correo-transaccional
-description: Enviar avisos individuales desde una dirección verificada, con idempotencia, y consultar cupos y entrega con la 1Platform API.
+description: Enviar avisos individuales desde una dirección verificada, con idempotencia, y consultar cupos y entrega con la One Platform API.
 ---
 
 # Correo transaccional
 
 ## Consulta con el MCP
 
-Antes de implementar, use el MCP de 1Platform: busque el tema con `docs_search` y lea
+Antes de implementar, use el MCP de One Platform: busque el tema con `docs_search` y lea
 `/docs/saas/1platform-api/correo-transaccional` mediante `docs_get_page`.
 Use `api_get_operation` con cada `operationId` de la guía para comprobar el contrato vigente. Las consultas de
 documentación no requieren claves. Si el MCP no está conectado, siga
@@ -28,6 +28,6 @@ Requiere la skill `1platform-hub`. El servicio viene apagado: mientras no esté 
 4. `GET /api/v1/transactional-email/messages/{message_id}` para el estado y los intentos, y
    `GET /api/v1/transactional-email/messages` para el historial.
 
-Con el servidor MCP (toolset `correo`): remitentes, plantillas, cupos y mensajes. El MCP no envía correos.
+Con el servidor MCP (toolset `email`): remitentes, plantillas, cupos y mensajes. El MCP no envía correos.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/correo-transaccional.md

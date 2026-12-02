@@ -1,13 +1,13 @@
 ---
 name: envios
-description: Registrar, cotizar, despachar, rastrear y cancelar envíos de un comercio con la 1Platform API.
+description: Registrar, cotizar, despachar, rastrear y cancelar envíos de un comercio con la One Platform API.
 ---
 
 # Envíos
 
 ## Consulta con el MCP
 
-Antes de implementar, use el MCP de 1Platform: busque el tema con `docs_search` y lea
+Antes de implementar, use el MCP de One Platform: busque el tema con `docs_search` y lea
 `/docs/saas/1platform-api/envios` mediante `docs_get_page`.
 Use `api_get_operation` con cada `operationId` de la guía para comprobar el contrato vigente. Las consultas de
 documentación no requieren claves. Si el MCP no está conectado, siga
@@ -36,4 +36,4 @@ Requiere la skill `1platform-hub`. El código de error de Envíos viaja en `data
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/envios.md
 
-El toolset `envios` sólo consulta envíos; registrar, cotizar y despachar se implementa por REST.
+El toolset `shipping` sólo consulta envíos; registrar, cotizar y despachar se implementa por REST.

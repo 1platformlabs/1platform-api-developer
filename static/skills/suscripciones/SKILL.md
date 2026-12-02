@@ -1,13 +1,13 @@
 ---
 name: suscripciones
-description: Configurar planes y clientes de un comercio, emitir invitaciones a un plan y seguir sus cobros recurrentes con la 1Platform API.
+description: Configurar planes y clientes de un comercio, emitir invitaciones a un plan y seguir sus cobros recurrentes con la One Platform API.
 ---
 
 # Suscripciones
 
 ## Consulta con el MCP
 
-Antes de implementar, use el MCP de 1Platform: busque el tema con `docs_search` y lea
+Antes de implementar, use el MCP de One Platform: busque el tema con `docs_search` y lea
 `/docs/saas/1platform-api/suscripciones` mediante `docs_get_page`.
 Use `api_get_operation` con cada `operationId` de la guía para comprobar el contrato vigente. Las consultas de
 documentación no requieren claves. Si el MCP no está conectado, siga
@@ -29,7 +29,7 @@ responden `503` `subscriptions_disabled`. Las renovaciones se cobran automática
 5. `GET /api/v1/businesses/{businessId}/subscriptions` y
    `GET /api/v1/businesses/{businessId}/subscriptions/{subscriptionId}` para lo vendido.
 
-Con el servidor MCP (toolset `suscripciones`): leer planes, suscripciones y clientes; crear, editar, publicar y
+Con el servidor MCP (toolset `subscriptions`): leer planes, suscripciones y clientes; crear, editar, publicar y
 archivar planes, crear y editar clientes, emitir una invitación y cancelar una suscripción.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/suscripciones.md

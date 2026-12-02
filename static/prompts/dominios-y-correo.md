@@ -2,7 +2,7 @@
 
 ## Antes de implementar con el MCP
 
-Use el MCP de 1Platform antes de escribir código. Busque el producto con `docs_search`; use `docs_get_page`
+Use el MCP de One Platform antes de escribir código. Busque el producto con `docs_search`; use `docs_get_page`
 para leer `/docs/saas/1platform-api/dominios-y-correo` y las skills `/skills/1platform-hub/SKILL`, `/skills/dominios-y-correo/SKILL`.
 Consulte `api_get_operation` con el `operationId` de cada llamada que vaya a implementar: valide método, ruta,
 campos, autenticación y errores. No invente operaciones cuando el contrato no las encuentre.
@@ -26,11 +26,14 @@ Use la skill `1platform-hub`. Sin los módulos de Dominios y Correo, la respuest
    sólo con confirmación del desarrollador. Un dominio comprado en otro lado se conecta con
    `POST /api/v1/domains/external` y se comprueba con `POST /api/v1/domains/{domain_id}/verify`.
 3. `PUT /api/v1/domains/{domain_id}/dns` **reemplaza todos** los registros: envíe siempre la lista completa.
-4. Correo: `POST /api/v1/domains/{domain_id}/mail/addresses` crea la dirección. `GET /api/v1/mail/threads` y
-   `GET /api/v1/mail/threads/{thread_id}` leen las conversaciones. Iniciar o responder envía correo real y exige
+4. Correo: `POST /api/v1/domains/{domain_id}/mail/addresses` crea la dirección; un dominio admite varias, hasta su
+   tope (`409` `mail_address_limit`, con el tope en `data.limit`). `GET /api/v1/mail/threads` y
+   `GET /api/v1/mail/threads/{thread_id}` leen las conversaciones; para la bandeja de una sola dirección pase
+   `address_id` y `folder` (`inbox`, `unread`, `starred`, `sent`, `archived`), y `GET /api/v1/mail/threads/counts`
+   da los contadores de cada carpeta. Iniciar o responder envía correo real y exige
    `Idempotency-Key`: sólo con confirmación del desarrollador.
 
-Con el servidor MCP (toolset `dominios` y `correo`): dominios, disponibilidad, precios, transferencias, registros de
+Con el servidor MCP (toolsets `domains` y `email`): dominios, disponibilidad, precios, transferencias, registros de
 correo y conversaciones, sólo lectura. Registrar, renovar, cambiar DNS y enviar correo se hace por la API.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/dominios-y-correo.md

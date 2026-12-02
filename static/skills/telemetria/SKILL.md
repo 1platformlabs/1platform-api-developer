@@ -1,13 +1,13 @@
 ---
 name: telemetria
-description: Medir errores, rendimiento y disponibilidad de un sitio o aplicación y definir avisos con la 1Platform API.
+description: Medir errores, rendimiento y disponibilidad de un sitio o aplicación y definir avisos con la One Platform API.
 ---
 
 # Telemetría
 
 ## Consulta con el MCP
 
-Antes de implementar, use el MCP de 1Platform: busque el tema con `docs_search` y lea
+Antes de implementar, use el MCP de One Platform: busque el tema con `docs_search` y lea
 `/docs/saas/1platform-api/telemetria` mediante `docs_get_page`.
 Use `api_get_operation` con cada `operationId` de la guía para comprobar el contrato vigente. Las consultas de
 documentación no requieren claves. Si el MCP no está conectado, siga
@@ -29,7 +29,7 @@ Requiere la skill `1platform-hub`. Telemetría la enciende el equipo de la plata
 5. Avisos: `POST /api/v1/users/telemetry/projects/{project_id}/alert-rules` y monitores con
    `POST /api/v1/users/telemetry/projects/{project_id}/monitors`.
 
-Con el servidor MCP (toolset `telemetria`): proyectos, errores, último evento, registros, rendimiento y uso, y marcar
+Con el servidor MCP (toolset `telemetry`): proyectos, errores, último evento, registros, rendimiento y uso, y marcar
 un error como resuelto o ignorado. Crear proyectos, monitores y reglas se hace por la API.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/telemetria.md

@@ -1,13 +1,13 @@
 ---
 name: links-de-pago
-description: Crear, consultar, listar y cancelar links de pago de un comercio con la 1Platform API.
+description: Crear, consultar, listar y cancelar links de pago de un comercio con la One Platform API.
 ---
 
 # Links de pago
 
 ## Consulta con el MCP
 
-Antes de implementar, use el MCP de 1Platform: busque el tema con `docs_search` y lea
+Antes de implementar, use el MCP de One Platform: busque el tema con `docs_search` y lea
 `/docs/saas/1platform-api/links-de-pago` mediante `docs_get_page`.
 Use `api_get_operation` con cada `operationId` de la guía para comprobar el contrato vigente. Las consultas de
 documentación no requieren claves. Si el MCP no está conectado, siga
@@ -36,4 +36,4 @@ Requiere la skill `1platform-hub` (tokens, entornos y errores).
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/links-de-pago.md
 
-El toolset `pagos` permite leer, crear y cancelar links; crear mediante MCP omite `customer_email` y no envía el enlace por correo.
+El toolset `payments` permite leer, crear y cancelar links; crear mediante MCP omite `customer_email` y no envía el enlace por correo.

@@ -1,13 +1,13 @@
 ---
 name: ventas
-description: Definir qué se vende, seguir a cada prospecto en el embudo y cerrar la venta cobrando la reserva con la 1Platform API.
+description: Definir qué se vende, seguir a cada prospecto en el embudo y cerrar la venta cobrando la reserva con la One Platform API.
 ---
 
 # Ventas
 
 ## Consulta con el MCP
 
-Antes de implementar, use el MCP de 1Platform: busque el tema con `docs_search` y lea
+Antes de implementar, use el MCP de One Platform: busque el tema con `docs_search` y lea
 `/docs/saas/1platform-api/ventas` mediante `docs_get_page`.
 Use `api_get_operation` con cada `operationId` de la guía para comprobar el contrato vigente. Las consultas de
 documentación no requieren claves. Si el MCP no está conectado, siga
@@ -27,7 +27,7 @@ Requiere la skill `1platform-hub`. Ventas lo habilita el equipo de la plataforma
    manual (`PATCH /api/v1/sales/leads/{leadId}/control`): sólo con confirmación del desarrollador.
 5. `GET /api/v1/sales/report` para el embudo, las ventas cerradas y su costo.
 
-Con el servidor MCP (toolset `ventas`): preparación, canales, ofertas, prospectos, tablero y reporte, sólo lectura. El
+Con el servidor MCP (toolset `sales`): preparación, canales, ofertas, prospectos, tablero y reporte, sólo lectura. El
 MCP no escribe a prospectos ni crea cobros de reserva.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/ventas.md

@@ -2,6 +2,51 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Cobro por factura certificada
+
+- Facturación electrónica: nueva sección «Costo por factura certificada» en la guía de emisión. Cada factura certificada (por `POST /businesses/{businessId}/invoices` o por la facturación automática de cobros) se cobra después de certificar a la cuenta pagadora del espacio; las rechazadas no se cobran, las anuladas sí, y el saldo nunca bloquea emitir (el cobro queda pendiente). Aparece en `getBalanceHistory` como `invoice_certified`. Sin cambios en el contrato de emisión. Actualiza prompt y skill `facturacion-electronica`.
+
+## [Unreleased] — Redes sociales
+
+- Nueva sección «Redes sociales»: conectar cuentas, subir medios, crear borradores, elegir Publicación, Reel o Historia por red (`network_options.instagram|facebook.format`, reglas en `format_rules` de `GET /social/config`), la combinación por clave del `PATCH`, programar con o sin aprobación, estados y retenciones de cada destino y cobro por destino confirmado. Incluye prompt y skill `redes-sociales`.
+- OpenAPI de 1platform-api refrescada a PROD v5.189.0.
+
+## [Unreleased] — Varias direcciones de correo por dominio
+
+- Dominios y correo: un dominio admite varias direcciones, cada una se desactiva por
+  separado. Nuevos desenlaces de `POST /domains/{domain_id}/mail/addresses`:
+  `409` `mail_address_limit` (tope por dominio, en `data.limit`) y `409`
+  `mail_provider_domain_limit` (el dominio no se pudo habilitar; no queda dirección).
+- Bandeja por dirección: `GET /mail/threads` acepta `address_id` (sólo estrecha) y
+  `folder` (`inbox`, `unread`, `starred`, `sent`, `archived`); nueva
+  `GET /mail/threads/counts` con `{total, unread}` por carpeta; cada conversación
+  trae `address_id` y `starred`, y `PATCH /mail/threads/{thread_id}` acepta `starred`.
+
+## [Unreleased] — Crecimiento
+
+- Nueva sección «Crecimiento»: catálogo de servicios de alcance, perfiles y sitios a verificar, cotización sin cobro, pedidos con `Idempotency-Key` obligatoria, estados, aceptación, cambios, reportes y reposiciones, con sus códigos `growth_*`. Incluye prompt y skill `crecimiento`.
+- Sin toolset en el servidor MCP (pedir y operar mueven saldo). Las rutas de staff de Crecimiento no se documentan.
+
+## [Unreleased] — Base de conocimiento
+
+- Nueva sección «Base de conocimiento»: subir documentos (PDF, DOCX, TXT o Markdown) con audiencia pública o interna, seguir su indexación, sincronizar preguntas frecuentes y sitios, probar la búsqueda (se cobra), medir el uso de 30 días, reindexar y borrar, y encender la base en un agente (`knowledge_enabled`, `knowledge_audience`, con tope de gasto mensual). Incluye prompt y skill `base-de-conocimiento`.
+
+## [Unreleased] — Cupones
+
+- Nueva sección «Cupones»: crear cupones porcentuales o de monto fijo, listarlos, editarlos (pausar, reactivar, archivar), emitir lotes de hasta 500 códigos únicos con `Idempotency-Key`, exportarlos en CSV, comprobar qué descontaría un código sin efecto y administrar los cupones de sus tiendas. Incluye prompt y skill `cupones`, y el toolset `cupones` del servidor MCP.
+- El canje de saldo y el protocolo de reserva y confirmación de las tiendas no se documentan aquí: son de la plataforma.
+
+## [Unreleased] — Contenido con la marca One Platform
+
+- Las guías, referencias, prompts, skills y `llms.txt` dicen «One Platform» y «One Platform API». Se conservan «1Platform Labs» (razón social), las cabeceras `X-1Platform-*`, los dominios, las rutas, los nombres de skill y el spec versionado.
+- El encabezado «En qué se diferencia de la One Platform API» de Atlas conserva su ancla anterior.
+- Nueva tarjeta para compartir enlaces (antes era la de Docusaurus) y favicon de One Platform; se retiran los recursos por defecto de Docusaurus sin uso.
+- `check:brand-name` (y su self-test) impide que «1Platform» vuelva a las fuentes o al build.
+
+## [Unreleased] — Tiendas en dirección de la plataforma
+
+- «Sitios web y contenido» deja de decir que `POST /provisioning/tenants` es sólo para un dominio: una tienda puede crearse sin dominio, en una dirección de la plataforma. Nueva sección «Tienda sin dominio propio» en «Publicar un sitio con su dominio» con `GET /provisioning/platform-address`, el alta sin dominio y `PUT|DELETE /users/websites/{website_id}/custom-domain` (errores, estados de la conexión y nameservers de ejemplo). Disponible según la decisión de la plataforma (hoy no todas las cuentas la tienen habilitada; conectar un dominio propio requiere activación).
+
 ## [Unreleased] — One Platform
 
 - La cabecera, el footer y la portada usan One Platform con el símbolo original. Se conserva la razón social y las rutas técnicas.

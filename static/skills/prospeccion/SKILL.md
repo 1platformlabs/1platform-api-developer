@@ -1,13 +1,13 @@
 ---
 name: prospeccion
-description: Definir objetivos de prospección, cargar prospectos, revisar los borradores que prepara el agente y registrar envíos y respuestas con la 1Platform API.
+description: Definir objetivos de prospección, cargar prospectos, revisar los borradores que prepara el agente y registrar envíos y respuestas con la One Platform API.
 ---
 
 # Prospección
 
 ## Consulta con el MCP
 
-Antes de implementar, use el MCP de 1Platform: busque el tema con `docs_search` y lea
+Antes de implementar, use el MCP de One Platform: busque el tema con `docs_search` y lea
 `/docs/saas/1platform-api/prospeccion` mediante `docs_get_page`.
 Use `api_get_operation` con cada `operationId` de la guía para comprobar el contrato vigente. Las consultas de
 documentación no requieren claves. Si el MCP no está conectado, siga
@@ -29,7 +29,7 @@ plataforma; apagada, `403` con `data.code` `prospecting_disabled`.
    tercero real, sólo con confirmación del desarrollador y con el objetivo en modo real.
 6. Un `409` trae `data.code`; los topes diarios son `prospecting_daily_cap`, no `429`.
 
-Con el servidor MCP (toolset `prospeccion`): objetivos, preparación, embudo, métricas y prospectos sin datos de
+Con el servidor MCP (toolset `prospecting`): objetivos, preparación, embudo, métricas y prospectos sin datos de
 contacto; alta e importación de prospectos. El MCP no aprueba, envía, marca enviado, cambia el modo, traspasa,
 excluye empresas ni lee datos de contacto.
 

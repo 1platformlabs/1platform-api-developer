@@ -32,9 +32,17 @@ Requiere la skill `1platform-hub`. Redes sociales se habilita por espacio de tra
    publicación en cola para salir en la red, donde se cobra: no lo ejecute sin confirmación del desarrollador.
 6. `GET /api/v1/social/posts/{post_id}` muestra cada destino (`targets`): estado, formato, `permalink`, `failure_code`
    y `hold_reason`. Un destino `uncertain` se resuelve con `POST /api/v1/social/targets/{target_id}/resolve`.
+7. Borradores desde otras secciones (si `source_drafts_enabled`): `POST /api/v1/social/posts/from-studio-asset`
+   (`asset_id`, `format`), `POST /api/v1/social/posts/from-site-blog-post` (`website_id`, `locale`, `slug`, `format`)
+   y `POST /api/v1/social/posts/from-sales-offer` (`offer_id`, `link`, `format`, `locale`). Nacen sin cuentas de
+   destino, con `origin`; repetir devuelve el mismo borrador (`reused: true`). Crear el borrador no se cobra.
+8. `submit` y `approve` devuelven `warnings` (`social_balance_short` sólo para quien paga); `POST /api/v1/social/balance-outlook`
+   lo anticipa sin efectos. `POST /api/v1/social/comments/{comment_id}/lead` (si `comment_leads_enabled`) crea un cliente
+   potencial de Ventas que sólo referencia el comentario: no lo ejecute sin confirmación del desarrollador.
 
 Con el servidor MCP (toolset `social`): leer configuración, cuentas, publicaciones, calendario, comentarios y analítica;
-crear y editar un borrador con su formato, programarlo, moverlo y cancelarlo. Publicar al instante, aprobar y
-responder comentarios van por REST.
+crear y editar un borrador con su formato, programarlo, moverlo y cancelarlo. Publicar al instante, aprobar,
+responder comentarios, los borradores desde otras secciones, el anticipo de saldo y el comentario a cliente potencial
+van por REST.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/redes-sociales.md

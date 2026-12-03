@@ -195,6 +195,9 @@ seguir ese redirect. No reemplazar el fingerprint por un mero HTTP 200 ni una
 coincidencia temporal anterior al estado terminal.
 
 `check:public-ui` lee HTML real, metadatos, CTA, búsqueda, accesibilidad y budgets.
+Desde 2026-12-02 el JS se mide en tres partes: arranque (`main` + `runtime~main`), compartido
+(todo chunk que no es contenido de una página) y por página (cada chunk MDX ≤ 12 KiB). Una página
+nueva ya no exige subir un tope; sí lo exige una dependencia nueva o una página que se infla.
 Sus capturas son evidencia de revisión separada: comprobar dimensiones no acredita el
 contenido. Archivar diferencias y comparaciones actuales en la épica.
 

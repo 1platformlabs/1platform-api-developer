@@ -24,22 +24,19 @@ const CSS_DIR = join(BUILD, 'assets', 'css');
 const SNAPSHOT_DIR = join(ROOT, 'tests', 'visual', 'infrastructure-branding');
 
 const BOOT_JS_BUDGET = 180 * 1024;
-// The total grows with the page count: every doc is its own lazily-loaded
-// chunk, fetched only when visited (the boot budget above is what every page
-// pays). Measured 2026-10-01: origin/main 378,806 gzip bytes over 38 docs; the
-// per-product reorganisation 416,177 over 50 docs. SRV-07 adds nine guide
-// pages and one product category (2026-10-06): 445,308 gzip bytes over 62 docs (53 in the base).
-// The 2026-10-20 code-grounded audit corrected all 63 pages: 468,566 gzip bytes
-// (453,307 before), the growth spread over per-page doc chunks; main.js and
-// runtime~main.js did not grow. Raised to 470 KiB by owner decision.
-// 2026-11-04: the AI/MCP integration (#90) left main at the limit and the Nube
-// guide (#91) adds its own 2,596-byte doc chunk: 483,816 gzip bytes. Raised to
-// 475 KiB by owner decision.
-// 2026-11-22: the Prospección product page (vertical-prospeccion, PRS-13) adds its
-// own doc chunk: 489,761 gzip bytes (main 484,088 with the same PROD OpenAPI).
-// Raised to 480 KiB by owner decision.
-// This content allowance does not raise the boot or CSS budgets.
-const TOTAL_JS_BUDGET = 500 * 1024; // 480→500 KiB por decisión del dueño (2026-11-24, cupones-motor-core): el total suma el JS de cada página de docs
+// First-party JS beyond boot is split in two budgets instead of one growing total.
+// Until 2026-12-02 a single TOTAL_JS_BUDGET summed every chunk, doc pages'
+// own content chunks included, so each new page pushed it over (owner decisions on 2026-10-20, 11-04,
+// 11-22 and 11-24; 516,937 > 512,000 measured 2026-12-02 over 72 doc pages).
+// Measured 2026-12-02 on origin/main 687752a: 251,253 gzip bytes shared and
+// 268,892 in 72 doc-content chunks, the largest 6,755.
+// - SHARED_JS_BUDGET: every chunk that is not a doc page's content (framework,
+//   search, theme, sidebar metadata). Pages do not grow it; a dependency does.
+// - DOC_CHUNK_BUDGET: each doc page's content chunk, loaded only when that page
+//   is visited. A new page is free; one page that bloats is red.
+// Owner request 2026-12-02 («resuelve el peso»).
+const SHARED_JS_BUDGET = 260 * 1024;
+const DOC_CHUNK_BUDGET = 12 * 1024;
 const CSS_BUDGET = 25 * 1024;
 
 const SNAPSHOT_REQUIREMENTS = [
@@ -74,6 +71,11 @@ function imageDimensions(bytes) {
   return invalid;
 }
 
+/** A doc page's compiled MDX module: Docusaurus exports its frontMatter and toc. */
+function isDocContentChunk(source) {
+  return source.includes('frontMatter:()=>') && source.includes('contentTitle:()=>');
+}
+
 function gzipFiles(directory, predicate) {
   return readdirSync(directory)
     .filter(predicate)
@@ -95,7 +97,7 @@ function auditAccess(name, html) {
   return findings;
 }
 
-function audit({docsHtml, quickHtml, apiHtml, css, bootJs, totalJs, totalCss, snapshotDimensions}) {
+function audit({docsHtml, quickHtml, apiHtml, css, bootJs, sharedJs, docChunks, totalCss, snapshotDimensions}) {
   const findings = [];
   const requireText = (code, haystack, needle) => {
     if (!haystack.includes(needle)) findings.push(`${code}: missing ${needle}`);
@@ -167,8 +169,11 @@ function audit({docsHtml, quickHtml, apiHtml, css, bootJs, totalJs, totalCss, sn
   if (bootJs > BOOT_JS_BUDGET) {
     findings.push(`BOOT_JS_BUDGET: ${bootJs} > ${BOOT_JS_BUDGET} gzip bytes`);
   }
-  if (totalJs > TOTAL_JS_BUDGET) {
-    findings.push(`TOTAL_JS_BUDGET: ${totalJs} > ${TOTAL_JS_BUDGET} gzip bytes`);
+  if (sharedJs > SHARED_JS_BUDGET) {
+    findings.push(`SHARED_JS_BUDGET: ${sharedJs} > ${SHARED_JS_BUDGET} gzip bytes`);
+  }
+  for (const {name, bytes} of docChunks) {
+    if (bytes > DOC_CHUNK_BUDGET) findings.push(`DOC_CHUNK_BUDGET: ${name} ${bytes} > ${DOC_CHUNK_BUDGET} gzip bytes`);
   }
   if (totalCss > CSS_BUDGET) {
     findings.push(`CSS_BUDGET: ${totalCss} > ${CSS_BUDGET} gzip bytes`);
@@ -208,7 +213,8 @@ if (process.argv.includes('--self-test')) {
     apiHtml: '<meta name="robots" content="noindex">',
     css: '',
     bootJs: BOOT_JS_BUDGET + 1,
-    totalJs: TOTAL_JS_BUDGET + 1,
+    sharedJs: SHARED_JS_BUDGET + 1,
+    docChunks: [{name: 'page.js', bytes: DOC_CHUNK_BUDGET + 1}, {name: 'ok.js', bytes: DOC_CHUNK_BUDGET}],
     totalCss: CSS_BUDGET + 1,
     snapshotDimensions: Object.fromEntries(
       SNAPSHOT_REQUIREMENTS.map(({code}) => [code, {width: 0, height: 0}]),
@@ -221,9 +227,16 @@ if (process.argv.includes('--self-test')) {
     'DOC_ACCESS_NAV', 'API_ACCESS_NAV', 'DOC_ACCESS_FOOTER', 'API_ACCESS_FOOTER',
     'DOC_PRIMARY_CTA', 'DOC_API_CTA', 'DOC_CTA_SEMANTICS', 'DOC_LEAD', 'DOC_PRODUCTS', 'DOC_SECTIONS', 'API_LANG', 'API_CANONICAL',
     'API_HREFLANG_ES', 'API_HREFLANG_DEFAULT', 'API_SHELL', 'API_SEARCH',
-    'REDUCED_MOTION', 'FOCUS_VISIBLE', 'COLLAPSED_SEARCH_QUERY', 'COLLAPSED_SEARCH_QUERY_MOBILE', 'SCALAR_CODE_SURFACE', 'SCALAR_MARKDOWN_CODE', 'BOOT_JS_BUDGET', 'TOTAL_JS_BUDGET',
+    'REDUCED_MOTION', 'FOCUS_VISIBLE', 'COLLAPSED_SEARCH_QUERY', 'COLLAPSED_SEARCH_QUERY_MOBILE', 'SCALAR_CODE_SURFACE', 'SCALAR_MARKDOWN_CODE', 'BOOT_JS_BUDGET', 'SHARED_JS_BUDGET', 'DOC_CHUNK_BUDGET',
     'CSS_BUDGET', 'GUIDE_PROFILE', 'GUIDE_APP_JWT', 'GUIDE_USER_JWT', 'DOC_ONE_H1', 'API_ONE_H1', 'DOC_INDEXABLE', 'API_INDEXABLE', ...SNAPSHOT_REQUIREMENTS.map(({code}) => code),
   ];
+  if (!findings.includes(`DOC_CHUNK_BUDGET: page.js ${DOC_CHUNK_BUDGET + 1} > ${DOC_CHUNK_BUDGET} gzip bytes`) ||
+      findings.some((finding) => finding.includes('ok.js'))) {
+    console.error('self-test failed: DOC_CHUNK_BUDGET must flag only the chunk over the limit');
+    process.exit(1);
+  }
+  assert.equal(isDocContentChunk('(e,s,o){o.r(s),o.d(s,{assets:()=>l,contentTitle:()=>r,default:()=>x,frontMatter:()=>a,metadata:()=>d,toc:()=>t})'), true);
+  assert.equal(isDocContentChunk('t.exports=JSON.parse(\'{"version":{"pluginId":"default"}}\')'), false);
   const silent = expected.filter((code) => !codes.has(code));
   if (silent.length) {
     console.error(`self-test failed: checks went quiet: ${silent.join(', ')}`);
@@ -275,7 +288,16 @@ const bootJs = bootNames.reduce(
   (total, name) => total + gzipSync(readFileSync(join(JS_DIR, name))).length,
   0,
 );
-const totalJs = gzipFiles(JS_DIR, (name) => name.endsWith('.js'));
+const chunkSizes = jsFiles.map((name) => {
+  const source = readFileSync(join(JS_DIR, name));
+  return {name, bytes: gzipSync(source).length, doc: isDocContentChunk(source.toString('utf8'))};
+});
+const docChunks = chunkSizes.filter((chunk) => chunk.doc);
+const sharedJs = chunkSizes.filter((chunk) => !chunk.doc).reduce((total, chunk) => total + chunk.bytes, 0);
+if (docChunks.length === 0) {
+  console.error('preflight failed: no doc-content chunk found; the MDX export shape changed, update isDocContentChunk');
+  process.exit(1);
+}
 const totalCss = gzipFiles(CSS_DIR, (name) => name.endsWith('.css'));
 const snapshotDimensions = Object.fromEntries(
   SNAPSHOT_REQUIREMENTS.map(({code, name}) => {
@@ -283,7 +305,7 @@ const snapshotDimensions = Object.fromEntries(
   }),
 );
 
-const findings = audit({docsHtml, quickHtml, apiHtml, css, bootJs, totalJs, totalCss, snapshotDimensions});
+const findings = audit({docsHtml, quickHtml, apiHtml, css, bootJs, sharedJs, docChunks, totalCss, snapshotDimensions});
 if (findings.length) {
   findings.forEach((finding) => console.error(`FAIL ${finding}`));
   process.exit(1);
@@ -291,6 +313,8 @@ if (findings.length) {
 
 console.log('ok   docs and API reference public contracts');
 console.log(`ok   first-party boot JS ${bootJs}/${BOOT_JS_BUDGET} gzip bytes`);
-console.log(`ok   total first-party JS ${totalJs}/${TOTAL_JS_BUDGET} gzip bytes`);
+console.log(`ok   shared first-party JS ${sharedJs}/${SHARED_JS_BUDGET} gzip bytes`);
+const largestDoc = docChunks.reduce((max, chunk) => (chunk.bytes > max.bytes ? chunk : max));
+console.log(`ok   ${docChunks.length} doc-content chunks, largest ${largestDoc.bytes}/${DOC_CHUNK_BUDGET} gzip bytes (${largestDoc.name})`);
 console.log(`ok   compiled CSS ${totalCss}/${CSS_BUDGET} gzip bytes`);
 console.log(`ok   ${SNAPSHOT_REQUIREMENTS.length} review artifacts at their declared viewports (dimensions only; fidelity is a separate browser review)`);

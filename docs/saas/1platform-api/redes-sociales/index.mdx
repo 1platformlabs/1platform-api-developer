@@ -52,7 +52,7 @@ curl -X POST "$API_URL/api/v1/social/posts" \
   -H "Authorization: Bearer $APP_TOKEN" \
   -H "x-user-token: $USER_TOKEN" \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: lanzamiento-otono-2026-0001" \
+  -H "Idempotency-Key: $POST_IDEMPOTENCY_KEY" \
   -d '{
     "text": "Nuevo lanzamiento",
     "media_ids": ["<media_id_del_video>"],
@@ -90,6 +90,22 @@ Un destino pasa por `scheduled` y, mientras se publica, por estados intermedios.
 - Un destino con `hold_reason` está retenido: por el saldo de quien paga (`insufficient_balance`, `payer_debt`, `payer_pending_resolution`), por la cuenta (`account_needs_reconnect`), por la red o porque Reels e Historias se apagaron (`format_unavailable`). Si la causa es el pago, otra persona puede pagarlo con `POST /social/targets/{target_id}/reassign-payer`.
 - Sólo un destino `published` se cobra. El precio es el vigente cuando la red lo confirma.
 
+## Desde otras secciones {#desde-otras-secciones}
+
+Con `source_drafts_enabled` de `GET /social/config` encendido (si no, `403` `social_source_drafts_disabled`), tres operaciones crean un borrador **sin cuentas de destino** desde otra sección:
+
+- `POST /social/posts/from-studio-asset` (`asset_id`, `format`: `post`, `reel` o `story`): copia una pieza `ready` del Estudio como medio del portafolio; usa su cuota (`429` `social_media_quota`).
+- `POST /social/posts/from-site-blog-post` (`website_id`, `locale`, `slug`, `format`: `feed` o `short`): adapta un artículo publicado del blog de su sitio, con su enlace y su imagen.
+- `POST /social/posts/from-sales-offer` (`offer_id`, `link`: `booking` o `checkout`, `format`, `locale`): comparte una oferta activa de Ventas con su propio enlace de agenda o su página en la tienda; sin enlace, `409` `social_source_link_missing` con `data.reason`.
+
+Repetir con la misma fuente devuelve el mismo borrador (`200`, `reused: true`) hasta que se publica, falla o se cancela; no envíe `Idempotency-Key`. `media_note` explica cuando no hay imagen. La publicación trae `origin` (`kind`: `studio_asset`, `site_blog_post` o `sales_offer`; `ref`; `via`), que el cuerpo no puede fijar. Crear el borrador no se cobra.
+
+## Saldo, comentarios y perfiles {#saldo-comentarios-perfiles}
+
+- `submit` y `approve` devuelven `warnings`; a quien paga le avisa `social_balance_short` (`posts_short`, `has_debt`). Programar nunca se rechaza por saldo. `POST /social/balance-outlook` (`publish_at`, `account_ids`) lo anticipa sin efectos: `covers`, o `null` para quien no pagaría.
+- `POST /social/comments/{comment_id}/lead` (`offer_id`) crea un cliente potencial de Ventas que sólo referencia el comentario; repetirlo devuelve el mismo (`created: false`). Lo encienden `comment_leads_enabled` y el dueño o un administrador del portafolio.
+- `GET /social/accounts` trae `profile_url`, el perfil público de cada cuenta, o `null`.
+
 ## Operaciones
 
 | Operación | Para qué |
@@ -99,6 +115,8 @@ Un destino pasa por `scheduled` y, mientras se publica, por estados intermedios.
 | `POST /social/accounts` · `GET /social/accounts` · `DELETE /social/accounts/{account_id}` | Agregar, listar y desconectar cuentas |
 | `POST /social/media` | Subir una imagen o un video |
 | `POST /social/posts` · `GET /social/posts` | Crear un borrador y listar publicaciones |
+| `POST /social/posts/from-studio-asset` · `/from-site-blog-post` · `/from-sales-offer` | Borrador desde otra sección |
+| `POST /social/balance-outlook` · `POST /social/comments/{comment_id}/lead` | Anticipar saldo; comentario a cliente potencial |
 | `GET /social/posts/{post_id}` · `PATCH /social/posts/{post_id}` · `DELETE /social/posts/{post_id}` | Consultar, editar y borrar |
 | `POST /social/posts/{post_id}/submit` | Programar o enviar a aprobación |
 | `POST /social/posts/{post_id}/approve` · `POST /social/posts/{post_id}/reject` | Aprobar o devolver |
@@ -129,4 +147,4 @@ Los errores llegan como `{"success": false, "data": {"code": "..."}, "msg": "...
 
 ## Con el servidor MCP
 
-El toolset `social` lee la configuración, los portafolios, las cuentas, las publicaciones, el calendario, los comentarios y la analítica, **crea y edita** un borrador (con su formato por red), lo **programa**, lo **mueve** y lo **cancela**. Publicar al instante, aprobar y responder comentarios se hacen por REST.
+El toolset `social` lee la configuración, los portafolios, las cuentas, las publicaciones, el calendario, los comentarios y la analítica, **crea y edita** un borrador (con su formato por red), lo **programa**, lo **mueve** y lo **cancela**. Publicar al instante, aprobar, responder comentarios y las operaciones de [otras secciones](#desde-otras-secciones) y [saldo y comentarios](#saldo-comentarios-perfiles) se hacen por REST.

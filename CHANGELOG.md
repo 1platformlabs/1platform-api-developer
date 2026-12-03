@@ -2,6 +2,22 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Redes sociales desde y hacia otras secciones
+
+- Redes sociales: borradores desde otras secciones — `POST /social/posts/from-studio-asset`, `/from-site-blog-post` y `/from-sales-offer`, con `origin` en la publicación, `source_drafts_enabled` en `GET /social/config`, `media_note`, reutilización por fuente y sus códigos `social_source_*`.
+- Redes sociales: `warnings` con `social_balance_short` al programar o aprobar, `POST /social/balance-outlook` (anticipo sin efectos), `POST /social/comments/{comment_id}/lead` con `comment_leads_enabled`, y `profile_url` en `GET /social/accounts`. Actualiza prompt y skill `redes-sociales`.
+- Servidor MCP: estas cinco operaciones quedan fuera del toolset `social`; `profile_url` y `warnings` llegan a las herramientas existentes.
+- OpenAPI de 1platform-api refrescada a PROD.
+
+## [Unreleased] — Cobro embebido
+
+- Nueva guía «Cobro embebido» (Plataforma, enlazada desde Links de pago): registrar el dominio donde se embebe la página de cobro (`GET/POST /payment-embed-domains`, `DELETE /payment-embed-domains/{entry_id}`), sus estados (`pending`, `active`, `rejected`, `removal_pending`), qué va en el `src` del iframe (la `payment_url` de la transacción), `allow="payment"` y que hasta que el estado sea `active` el cobro puede no cargar. Links de pago deja de decir «sin integrar nada en su sitio»; prompt y skill `links-de-pago` actualizados.
+- OpenAPI de 1platform-api refrescada a PROD v5.203.0.
+
+## [Unreleased] — Cobro por factura certificada
+
+- Facturación electrónica: nueva sección «Costo por factura certificada» en la guía de emisión. Cada factura certificada (por `POST /businesses/{businessId}/invoices` o por la facturación automática de cobros) se cobra después de certificar a la cuenta pagadora del espacio; las rechazadas no se cobran, las anuladas sí, y el saldo nunca bloquea emitir (el cobro queda pendiente). Aparece en `getBalanceHistory` como `invoice_certified`. Sin cambios en el contrato de emisión. Actualiza prompt y skill `facturacion-electronica`.
+
 ## [Unreleased] — Redes sociales
 
 - Nueva sección «Redes sociales»: conectar cuentas, subir medios, crear borradores, elegir Publicación, Reel o Historia por red (`network_options.instagram|facebook.format`, reglas en `format_rules` de `GET /social/config`), la combinación por clave del `PATCH`, programar con o sin aprobación, estados y retenciones de cada destino y cobro por destino confirmado. Incluye prompt y skill `redes-sociales`.

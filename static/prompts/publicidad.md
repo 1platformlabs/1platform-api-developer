@@ -32,6 +32,14 @@ documentada no acreditan campañas operativas. Compruebe la habilitación del es
 5. Consulte `GET /api/v1/ads/campaigns/{campaign_id}/results`; distinga ausencia de datos de resultados en cero.
 6. Cerrar con `POST /api/v1/ads/campaigns/{campaign_id}/close` inicia la liquidación; no prometa devolución inmediata.
 
+Conversaciones por WhatsApp (objetivo `messages`, sólo si `GET /api/v1/ads/objectives` lo lista): la campaña lleva
+`sales_channel_id`, `daily_budget` (texto decimal) y `ads` de 2 a 6 anuncios (`code`, `headline`, `body`,
+`prefill_message`, `image_hash`); `creative` y `destination_url` están prohibidos. Suba cada imagen (JPG o PNG)
+con `POST /api/v1/ads/campaigns/{campaign_id}/images` (multipart, campo `file`) y asigne su `image_hash` con `PATCH`.
+Fije el presupuesto diario con `PUT /api/v1/ads/campaigns/{campaign_id}/daily-budget`: el saldo asignado debe cubrirlo
+(`daily_coverage`; si no, `ads_daily_budget_not_covered`), y la campaña se pausa sola con `paused_reason: funds_low`.
+`GET .../results` trae `by_ad`. Detalle: https://developer.1platform.pro/docs/saas/1platform-api/publicidad/conversaciones-por-whatsapp
+
 El MCP no expone herramientas de gestión de campañas. Use sus herramientas de documentación para implementar
 el cliente REST; el toolset `analytics` consulta métricas e ingresos de sitios y no sustituye esta integración.
 

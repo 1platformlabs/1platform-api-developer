@@ -1,0 +1,149 @@
+---
+title: Conversaciones por WhatsApp
+description: Cree campañas cuyo objetivo es que la persona le escriba por WhatsApp, con varios anuncios, imágenes, presupuesto diario con cobertura y resultados por anuncio.
+sidebar_position: 3
+---
+
+# Conversaciones por WhatsApp
+
+<p className="lead">El objetivo <code>messages</code> lleva a la persona que ve el anuncio a una conversación de WhatsApp con el número de su espacio de trabajo. Una campaña trae de 2 a 6 anuncios, cada uno con su imagen y su código, y se financia con un presupuesto diario que se cubre con su saldo y se pausa solo si el saldo baja.</p>
+
+## Disponibilidad
+
+El objetivo `messages` está **encendido por espacio de trabajo**. Consulte `GET /ads/objectives`: sólo lo incluye si su espacio lo tiene habilitado. `GET /ads/settings` agrega `messages_enabled`, `max_ads_per_campaign` (6), `max_image_bytes` (8 388 608) y `daily_overspend_factor` (1.25), para que su cliente calcule la cobertura antes de crear. Con el objetivo apagado, crear una campaña `messages` responde `404`.
+
+## Cómo funciona
+
+1. **Elegir el número.** La conversación llega al número de WhatsApp de un canal de ventas de su espacio de trabajo (`sales_channel_id`). Si el canal no existe, `404` `sales_channel_not_found`; si no se conoce su teléfono, `409` `sales_channel_phone_unknown`.
+2. **Crear el borrador.** `POST /ads/campaigns` con `objective: "messages"`, `daily_budget`, las fechas y la lista `ads`. En esta rama `creative` y `destination_url` están **prohibidos** (`422` `ads_payload_invalid`), y `ends_at` debe superar a `starts_at` en más de 24 horas.
+3. **Subir las imágenes.** `POST /ads/campaigns/{campaign_id}/images`, multipart con el campo `file` (JPG o PNG). Devuelve un `image_hash` que se asigna a cada anuncio con `PATCH /ads/campaigns/{campaign_id}`.
+4. **Fijar el presupuesto diario.** `PUT /ads/campaigns/{campaign_id}/daily-budget`. El monto debe estar cubierto por el saldo (ver cobertura).
+5. **Publicar.** `POST /ads/campaigns/{campaign_id}/publish`. Cada anuncio debe tener imagen y el número debe estar vinculado a su página.
+6. **Medir.** `GET /ads/campaigns/{campaign_id}/results` incluye `by_ad`, con el rendimiento de cada anuncio.
+
+## Varios anuncios por campaña
+
+`ads` lleva de 2 a `max_ads_per_campaign` (6) elementos:
+
+| Campo | Regla |
+|---|---|
+| `code` | `^[A-Z0-9-]{1,12}$`, único en la campaña |
+| `headline` | 2 a 120 caracteres |
+| `body` | 2 a 500 caracteres |
+| `prefill_message` | 2 a 160 caracteres; es el texto que ya aparece escrito en WhatsApp. Si falta, el servidor usa `Hola, vi el anuncio` seguido del `code` |
+| `image_hash` | Opcional al crear; obligatorio para publicar |
+| `key` | Sólo en `PATCH`: conserve la `key` de un anuncio existente para no perder su historial |
+
+`PATCH /ads/campaigns/{campaign_id}` con `ads` **reemplaza la lista completa**, y sólo funciona en `draft`. El código del anuncio viaja en el mensaje prellenado: así sabe cuál anuncio originó cada conversación.
+
+```bash
+curl -X POST https://api.1platform.pro/api/v1/ads/campaigns \
+  -H "Authorization: Bearer ak-..." \
+  -H "x-user-token: sk-..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Tanda 1",
+    "objective": "messages",
+    "audience": {"country": "GT"},
+    "sales_channel_id": "6720a1b2c3d4e5f601234567",
+    "daily_budget": "60.00",
+    "starts_at": "2026-12-05T12:00:00Z",
+    "ends_at": "2026-12-19T06:00:00Z",
+    "ads": [
+      {"code": "OP-C1", "headline": "Cotice hoy por WhatsApp", "body": "Cuéntenos qué necesita y le respondemos.", "prefill_message": "Hola, vi el anuncio OP-C1"},
+      {"code": "OP-C2", "headline": "Atención directa", "body": "Escríbanos y reciba su cotización."}
+    ]
+  }'
+```
+
+La respuesta (`201`) trae la campaña en `draft`. Campos nuevos de `AdsCampaignResponse`:
+
+| Campo | Significado |
+|---|---|
+| `ads` | Siempre presente: `key`, `code`, `headline`, `body`, `prefill_message`, `image_hash`. En campañas anteriores es un solo elemento derivado (`key: "legacy"`) |
+| `budget_kind` | `daily` o `lifetime` |
+| `daily_budget` | Monto diario como texto decimal, o `null` |
+| `daily_budget_pending` | `true` mientras un cambio de presupuesto diario espera aplicarse |
+| `sales_channel_id`, `whatsapp_phone_e164` | Canal y número que recibe las conversaciones |
+| `paused_reason` | `manual`, `funds_low` o `null` |
+| `daily_coverage` | Cobertura del presupuesto diario (ver abajo); `null` si no es diaria |
+| `can_set_daily_budget` | Si el presupuesto diario se puede cambiar ahora |
+| `destination_url` | `null` en `messages` |
+
+Los montos siempre viajan como texto decimal (`"60.00"`).
+
+## Subir una imagen
+
+```bash
+curl -X POST https://api.1platform.pro/api/v1/ads/campaigns/6720a1b2c3d4e5f601239999/images \
+  -H "Authorization: Bearer ak-..." \
+  -H "x-user-token: sk-..." \
+  -F "file=@anuncio-1.jpg;type=image/jpeg"
+```
+
+Respuesta (`201`): `image_hash` (identificador de la imagen que se asigna al anuncio), `width` y `height` en píxeles.
+
+Errores: `404` si la campaña no es suya; `409` `ads_campaign_not_editable` si ya no es un borrador; `413` `ads_image_too_large` sobre `max_image_bytes`; `422` `ads_image_invalid` si no es un JPG o PNG legible; `503` `ads_provider_unavailable`.
+
+## Presupuesto diario y cobertura
+
+Con `budget_kind: "daily"` no se compromete un monto cerrado: la plataforma gasta hasta el presupuesto diario, que puede excederse hasta `daily_overspend_factor` en un día. Por eso el saldo asignado a la campaña debe **cubrir** los días restantes:
+
+- `required_amount = daily_budget × días_restantes × factor + daily_budget`
+- `available_amount = asignado − gastado` (mínimo 0)
+- `missing_amount = max(0, required_amount − available_amount)`
+- `covered_days = floor(max(0, available_amount − daily_budget) / (daily_budget × factor))`
+
+Todos viajan en `daily_coverage` como texto decimal salvo `covered_days`. Asigne la diferencia con `POST /ads/campaigns/{campaign_id}/fund` (con `Idempotency-Key`).
+
+```bash
+curl -X PUT https://api.1platform.pro/api/v1/ads/campaigns/6720a1b2c3d4e5f601239999/daily-budget \
+  -H "Authorization: Bearer ak-..." \
+  -H "x-user-token: sk-..." \
+  -H "Content-Type: application/json" \
+  -d '{"daily_budget": "72.00"}'
+```
+
+Devuelve la campaña completa. Si el saldo asignado no cubre el nuevo monto, `409` `ads_daily_budget_not_covered` con `data.details.missing_amount`.
+
+### Pausa automática
+
+Si el saldo disponible baja de lo que necesita la campaña, la plataforma la **pausa** y deja `paused_reason: "funds_low"`. Una pausa suya queda como `manual`. Para reanudar, vuelva a cubrir la campaña y llame a `POST /ads/campaigns/{campaign_id}/resume`.
+
+## Resultados por anuncio
+
+`GET /ads/campaigns/{campaign_id}/results` suma `by_ad`, vacío en los objetivos anteriores. Cada elemento trae `key`, `code`, `spend`, `impressions`, `clicks`, `conversations`, `cost_per_conversation` y `leads`.
+
+
+`cost_per_conversation` es `null` cuando el anuncio aún no tiene conversaciones. Los demás campos de `results` no cambian.
+
+## Errores
+
+Los datos extra de un error viajan en `data.details`.
+
+| Código | Estado | Cuándo |
+|---|---|---|
+| `ads_payload_invalid` | 422 | Cuerpo incoherente con el objetivo; en publicar, un anuncio sin imagen (`data.details.code` trae su código) |
+| `ads_daily_budget_below_minimum` | 422 | Presupuesto diario bajo el mínimo (`data.details.minimum_amount`) |
+| `ads_daily_budget_not_covered` | 409 | El saldo asignado no cubre el presupuesto (`data.details.missing_amount`); también al publicar y al reanudar |
+| `ads_not_daily_campaign` | 409 | Se fijó un presupuesto diario en una campaña que no lo es |
+| `ads_whatsapp_not_linked_to_page` | 409 | Al publicar: el número de WhatsApp no está vinculado a su página |
+| `ads_sales_channel_not_ready` | 409 | Al publicar o reanudar: el canal de ventas no puede recibir conversaciones |
+| `sales_channel_not_found` | 404 | El canal indicado no existe en su espacio de trabajo |
+| `sales_channel_phone_unknown` | 409 | El canal no tiene teléfono conocido |
+| `ads_campaign_not_editable` | 409 | Subir imagen a una campaña que ya no es borrador |
+| `ads_image_too_large` | 413 | La imagen supera `max_image_bytes` |
+| `ads_image_invalid` | 422 | La imagen no es JPG ni PNG legible |
+| `ads_provider_unavailable` | 503 | La integración no está disponible |
+
+## Operaciones
+
+| Operación | Para qué |
+|---|---|
+| `POST /ads/campaigns` | Crear el borrador `messages` con sus anuncios |
+| `PATCH /ads/campaigns/{campaign_id}` | Reemplazar `ads` o cambiar `daily_budget` (sólo `draft`) |
+| `POST /ads/campaigns/{campaign_id}/images` | Subir una imagen (`uploadAdsCampaignImage`) |
+| `PUT /ads/campaigns/{campaign_id}/daily-budget` | Cambiar el presupuesto diario (`setAdsCampaignDailyBudget`) |
+| `GET /ads/campaigns/{campaign_id}/results` | Resultados, con `by_ad` |
+
+Todas las operaciones: [Referencia de API → Ads](/api-reference/1platform-api#tag/ads). El flujo general de financiación, publicación y cierre está en [Publicidad](/docs/saas/1platform-api/publicidad).

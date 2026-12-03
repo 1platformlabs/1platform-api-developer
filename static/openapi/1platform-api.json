@@ -3,7 +3,7 @@
   "info": {
     "title": "1Platform API",
     "description": "# 1Platform API\n\nREST API powering the **1Platform** platform — content generation, SEO tooling, billing, invoicing, and third-party integrations.\n\n---\n\n## Authentication\n\n1Platform uses a **two-token** authentication model:\n\n| Token | Header | How to obtain | Purpose |\n|-------|--------|---------------|---------|\n| **App token** | `Authorization: Bearer <token>` | `POST /api/v1/auth/token` with your App API key | Identifies the calling application |\n| **User token** | `x-user-token: <token>` | `POST /api/v1/users/token` with the user API key | Identifies the end user |\n\nMost endpoints require **both** tokens. Exceptions are noted per endpoint.\n\n## Quickstart\n\n```bash\n# 1. Get an app token\ncurl -X POST https://api.1platform.pro/api/v1/auth/token \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"apiKey\": \"APP_API_KEY_EXAMPLE\"}'\n\n# 2. Get a user token (requires app token)\ncurl -X POST https://api.1platform.pro/api/v1/users/token \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"apiKey\": \"USER_API_KEY_EXAMPLE\"}'\n\n# 3. Call any protected endpoint (requires both tokens)\ncurl https://api.1platform.pro/api/v1/users/profile \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"x-user-token: $USER_TOKEN\"\n```\n\n## Base URL\n\nAll endpoints are prefixed with `/api/v1/`.\n\n## Rate Limits\n\n| Category | Limit |\n|----------|-------|\n| Health | 100 req/min |\n| Auth | 10 req/min |\n| Read operations | 50 req/min |\n| Write operations | 20 req/min |\n| Keyword generation | 10 req/min |\n| Content generation | 5 req/min |\n| Indexing | 20 req/min |\n| Agent runs | 10 req/min |\n| Agent wizard | 20 req/min |\n| Agent CRUD | 30 req/min |\n| Agent metrics | 10 req/min |\n| Client logs | 10 req/min |\n| Analytics reads | 30 req/min |\n| Analytics writes | 10 req/min |\n| Analytics reports | 20 req/min |\n| Analytics realtime | 10 req/min |\n| Analytics events | 10 req/min |\n\n## Response Format\n\nAll endpoints return a standard wrapper (except webhooks):\n\n```json\n{\n  \"success\": true,\n  \"data\": { ... },\n  \"msg\": \"Operation completed successfully\"\n}\n```\n",
-    "version": "PRODv5.205.0"
+    "version": "PRODv5.207.0"
   },
   "servers": [
     {
@@ -45051,6 +45051,781 @@
         },
         "x-rate-limit": [
           "200/minute"
+        ]
+      }
+    },
+    "/api/v1/ads/packages/quote": {
+      "get": {
+        "tags": [
+          "Ads"
+        ],
+        "summary": "Price and availability of the ads plan",
+        "description": "Whether your workspace can order an ads plan now, its price in your balance currency (fee included) and the `template_id` that fixes that price. When `available` is false, `reason` says why (`unavailable`, `billing_off`, `payer_debt`, `open_orders`, `insufficient_balance`, `studio_off`, `no_billing`); it is informative, the order is the authority.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "operationId": "getAdsPackageQuote",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Quote",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "available": true,
+                    "template_id": "6720a1b2c3d4e5f601234567",
+                    "amount": "199.00",
+                    "currency": "USD"
+                  },
+                  "msg": "Quote retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/ads/packages": {
+      "post": {
+        "tags": [
+          "Ads"
+        ],
+        "summary": "Order the ads plan of a website",
+        "description": "Nothing is charged now: the price is sealed and charged once, when the plan is delivered. Send the `expected_amount` and `template_id` of the quote (a changed price answers 409 `studio_price_changed`; quote again) and an `Idempotency-Key` header (16-64 printable characters): the same key and content return the same plan. A plan not ready within 72 hours is cancelled without a charge.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "operationId": "createAdsPackage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "16-64 characters",
+              "title": "Idempotency-Key"
+            },
+            "description": "16-64 characters"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdsPackageCreateIn"
+              },
+              "example": {
+                "website_url": "https://ejemplo.gt",
+                "country": "GT",
+                "daily_budget_usd": "15",
+                "expected_amount": "199.00",
+                "template_id": "6720a1b2c3d4e5f601234567"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Idempotent replay",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6730a1b2c3d4e5f601234567",
+                    "status": "received",
+                    "website_url": "https://ejemplo.gt",
+                    "country": "GT",
+                    "daily_budget_usd": "15",
+                    "price": {
+                      "amount": "199.00",
+                      "currency": "USD"
+                    },
+                    "created_at": "2026-12-01T18:00:00Z",
+                    "omitted_links": []
+                  },
+                  "msg": "Plan already ordered"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Plan ordered",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6730a1b2c3d4e5f601234567",
+                    "status": "received",
+                    "website_url": "https://ejemplo.gt",
+                    "country": "GT",
+                    "daily_budget_usd": "15",
+                    "price": {
+                      "amount": "199.00",
+                      "currency": "USD"
+                    },
+                    "created_at": "2026-12-01T18:00:00Z",
+                    "omitted_links": []
+                  },
+                  "msg": "Plan ordered"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Available balance is short",
+            "x-error-codes": [
+              "studio_insufficient_balance"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "403": {
+            "description": "The ads plan is not available for this workspace",
+            "x-error-codes": [
+              "module_disabled",
+              "ads_package_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Debt, limit, price changed or key reused",
+            "x-error-codes": [
+              "studio_payer_debt",
+              "studio_open_orders_limit",
+              "studio_price_changed",
+              "studio_idempotency_conflict"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Invalid website or field",
+            "x-error-codes": [
+              "ads_package_url_invalid",
+              "studio_input_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "x-error-codes": [
+              "studio_error"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "503": {
+            "description": "Temporarily unavailable",
+            "x-error-codes": [
+              "studio_busy",
+              "studio_unavailable",
+              "studio_price_missing"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "40/minute"
+        ]
+      },
+      "get": {
+        "tags": [
+          "Ads"
+        ],
+        "summary": "Your ads plans",
+        "description": "Your ads plans, newest first (page ≤ 50). The delivered plan itself is only on the detail.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "operationId": "listAdsPackages",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Page size",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Page size"
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 0,
+              "description": "Offset",
+              "default": 0,
+              "title": "Skip"
+            },
+            "description": "Offset"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plans",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "id": "6730a1b2c3d4e5f601234567",
+                        "status": "received",
+                        "website_url": "https://ejemplo.gt",
+                        "country": "GT",
+                        "daily_budget_usd": "15",
+                        "price": {
+                          "amount": "199.00",
+                          "currency": "USD"
+                        },
+                        "created_at": "2026-12-01T18:00:00Z",
+                        "omitted_links": []
+                      }
+                    ],
+                    "total": 1
+                  },
+                  "msg": "Plans retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/ads/packages/{package_id}": {
+      "get": {
+        "tags": [
+          "Ads"
+        ],
+        "summary": "One of your ads plans",
+        "description": "State of the plan and, once `delivered`, the plan itself in `paquete` (already checked by the server: links outside your website and the ads network are left out and listed in `omitted_links`).\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "operationId": "getAdsPackage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Plan id",
+              "title": "Package Id"
+            },
+            "description": "Plan id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plan",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6730a1b2c3d4e5f601234567",
+                    "status": "received",
+                    "website_url": "https://ejemplo.gt",
+                    "country": "GT",
+                    "daily_budget_usd": "15",
+                    "price": {
+                      "amount": "199.00",
+                      "currency": "USD"
+                    },
+                    "created_at": "2026-12-01T18:00:00Z",
+                    "omitted_links": []
+                  },
+                  "msg": "Plan retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not one of your plans",
+            "x-error-codes": [
+              "studio_order_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Files cannot be read right now",
+            "x-error-codes": [
+              "studio_storage_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/ads/packages/{package_id}/cancel": {
+      "post": {
+        "tags": [
+          "Ads"
+        ],
+        "summary": "Cancel an ads plan still in the queue",
+        "description": "Cancels without a charge while the plan is `received`. Once it is being prepared or delivered the answer is 409.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "operationId": "cancelAdsPackage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Plan id",
+              "title": "Package Id"
+            },
+            "description": "Plan id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancelled",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6730a1b2c3d4e5f601234567",
+                    "status": "cancelled",
+                    "website_url": "https://ejemplo.gt",
+                    "country": "GT",
+                    "daily_budget_usd": "15",
+                    "price": {
+                      "amount": "199.00",
+                      "currency": "USD"
+                    },
+                    "cancelled_reason": "customer_cancelled",
+                    "created_at": "2026-12-01T18:00:00Z",
+                    "cancelled_at": "2026-12-01T18:05:00Z",
+                    "omitted_links": []
+                  },
+                  "msg": "Plan cancelled"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not one of your plans",
+            "x-error-codes": [
+              "studio_order_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Already being prepared, delivered or cancelled",
+            "x-error-codes": [
+              "studio_order_not_cancellable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "120/minute"
         ]
       }
     },
@@ -98133,6 +98908,760 @@
                 }
               }
             }
+          }
+        },
+        "x-rate-limit": [
+          "480/minute"
+        ]
+      }
+    },
+    "/api/v1/integrations/ads-packages/orders/actionable": {
+      "get": {
+        "tags": [
+          "Ads Plans Agent"
+        ],
+        "summary": "Ads plans the worker may produce",
+        "description": "`received` plans with attempts left and queued less than 72 h, oldest first.\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` with capability `ads.package.produce` and platform scope.",
+        "operationId": "listActionableAdsPackages",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5,
+              "minimum": 1,
+              "description": "Page size",
+              "default": 5,
+              "title": "Limit"
+            },
+            "description": "Page size"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`",
+              "title": "Authorization"
+            },
+            "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plans",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "id": "6730a1b2c3d4e5f601234567",
+                      "template_id": "6730a1b2c3d4e5f601234567",
+                      "kind": "package",
+                      "created_at": "2026-12-01T18:00:00Z"
+                    }
+                  ],
+                  "msg": "Plans retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service credential",
+            "x-error-codes": [
+              "service_key_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "403": {
+            "description": "Missing capability or wrong scope",
+            "x-error-codes": [
+              "service_capability_missing",
+              "service_scope_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "480/minute"
+        ]
+      }
+    },
+    "/api/v1/integrations/ads-packages/orders/{order_id}/claim": {
+      "post": {
+        "tags": [
+          "Ads Plans Agent"
+        ],
+        "summary": "Claim an ads plan",
+        "description": "10-minute lease, renewable with heartbeat. Each claim spends one of the plan's 5 attempts; a refusal (409) is final for that plan.\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` with capability `ads.package.produce` and platform scope.",
+        "operationId": "claimAdsPackage",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Order id",
+              "title": "Order Id"
+            },
+            "description": "Order id"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`",
+              "title": "Authorization"
+            },
+            "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Claimed",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6730a1b2c3d4e5f601234567",
+                    "claim_id": "c1a2b3c4d5e6f708a1b2c3d4e5f60718",
+                    "lease_until": "2026-12-01T18:10:00Z",
+                    "website_url": "https://ejemplo.gt",
+                    "country": "GT",
+                    "daily_budget_usd": "15",
+                    "agent_attempts": 1
+                  },
+                  "msg": "Plan claimed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service credential",
+            "x-error-codes": [
+              "service_key_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "403": {
+            "description": "Missing capability or wrong scope",
+            "x-error-codes": [
+              "service_capability_missing",
+              "service_scope_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "404": {
+            "description": "Not found or not an ads plan",
+            "x-error-codes": [
+              "studio_order_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Taken, out of attempts or too old",
+            "x-error-codes": [
+              "studio_order_taken"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "480/minute"
+        ]
+      }
+    },
+    "/api/v1/integrations/ads-packages/orders/{order_id}/heartbeat": {
+      "post": {
+        "tags": [
+          "Ads Plans Agent"
+        ],
+        "summary": "Renew the lease",
+        "description": "Renew while the plan is being produced (every ≤ 240 s).\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` with capability `ads.package.produce` and platform scope.",
+        "operationId": "heartbeatAdsPackage",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Order id",
+              "title": "Order Id"
+            },
+            "description": "Order id"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`",
+              "title": "Authorization"
+            },
+            "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentHeartbeatIn"
+              },
+              "example": {
+                "claim_id": "c1a2b3c4d5e6f708a1b2c3d4e5f60718"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Renewed",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "lease_until": "2026-12-01T18:20:00Z"
+                  },
+                  "msg": "Lease renewed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service credential",
+            "x-error-codes": [
+              "service_key_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "403": {
+            "description": "Missing capability or wrong scope",
+            "x-error-codes": [
+              "service_capability_missing",
+              "service_scope_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "404": {
+            "description": "Not found",
+            "x-error-codes": [
+              "studio_order_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Claim lost",
+            "x-error-codes": [
+              "studio_claim_lost"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "480/minute"
+        ]
+      }
+    },
+    "/api/v1/integrations/ads-packages/orders/{order_id}/release": {
+      "post": {
+        "tags": [
+          "Ads Plans Agent"
+        ],
+        "summary": "Give an ads plan back, or give it up",
+        "description": "`give_up: false` puts the plan back in the queue (the attempt is already spent). `give_up: true` cancels it without a charge with an enumerated `reason` and tells the customer. Losing against a delivery already made answers `delivered`: treat it as a success.\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` with capability `ads.package.produce` and platform scope.",
+        "operationId": "releaseAdsPackage",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Order id",
+              "title": "Order Id"
+            },
+            "description": "Order id"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`",
+              "title": "Authorization"
+            },
+            "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdsPackageReleaseIn"
+              },
+              "example": {
+                "claim_id": "c1a2b3c4d5e6f708a1b2c3d4e5f60718",
+                "note": "",
+                "give_up": true,
+                "reason": "site_unreachable"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Released",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6730a1b2c3d4e5f601234567",
+                    "status": "received"
+                  },
+                  "msg": "Plan released"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service credential",
+            "x-error-codes": [
+              "service_key_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "403": {
+            "description": "Missing capability or wrong scope",
+            "x-error-codes": [
+              "service_capability_missing",
+              "service_scope_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "404": {
+            "description": "Not found",
+            "x-error-codes": [
+              "studio_order_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Claim lost",
+            "x-error-codes": [
+              "studio_claim_lost"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "480/minute"
+        ]
+      }
+    },
+    "/api/v1/integrations/ads-packages/orders/{order_id}/deliver": {
+      "post": {
+        "tags": [
+          "Ads Plans Agent"
+        ],
+        "summary": "Deliver an ads plan",
+        "description": "The plan itself (`paquete.json`, ≤ 2 MiB; larger bodies answer 413 before parsing). Checked before anything is stored: schema, secrets and links. Links outside the website and the ads network are left out (`omitted_links`), never refused. One charge; a repeated delivery with the same claim answers 200 without charging again.\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` with capability `ads.package.produce` and platform scope.",
+        "operationId": "deliverAdsPackage",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Order id",
+              "title": "Order Id"
+            },
+            "description": "Order id"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`",
+              "title": "Authorization"
+            },
+            "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdsPackageDeliverIn"
+              },
+              "example": {
+                "claim_id": "c1a2b3c4d5e6f708a1b2c3d4e5f60718",
+                "paquete": {
+                  "schema_version": 1
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Delivered",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6730a1b2c3d4e5f601234567",
+                    "status": "delivered",
+                    "omitted_links": []
+                  },
+                  "msg": "Plan delivered"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid service credential",
+            "x-error-codes": [
+              "service_key_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "403": {
+            "description": "Missing capability or wrong scope",
+            "x-error-codes": [
+              "service_capability_missing",
+              "service_scope_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "404": {
+            "description": "Not found",
+            "x-error-codes": [
+              "studio_order_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Claim lost or delivery in progress",
+            "x-error-codes": [
+              "studio_claim_lost",
+              "studio_delivery_in_progress"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "413": {
+            "description": "Body over 2 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The plan does not meet the expected format",
+            "x-error-codes": [
+              "ads_package_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable",
+            "x-error-codes": [
+              "studio_storage_unavailable",
+              "studio_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
           }
         },
         "x-rate-limit": [
@@ -153854,16 +155383,16 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "pattern": "^(video|image)$"
+                  "pattern": "^(video|image|package)$"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "video | image",
+              "description": "video | image | package",
               "title": "Kind"
             },
-            "description": "video | image"
+            "description": "video | image | package"
           },
           {
             "name": "limit",
@@ -155109,7 +156638,7 @@
           "Platform Admin"
         ],
         "summary": "Take an order",
-        "description": "`received → processing`; the customer sees «Se está procesando · ~15 min». 409 when someone else (or the agent) took it first.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "description": "`received → processing`; the customer sees «Se está procesando · ~15 min». 409 when someone else (or the agent) took it first, or when it is an ads plan (produced by the agent only; staff can only cancel it).\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
         "operationId": "claimStudioOrder",
         "security": [
           {
@@ -155234,9 +156763,10 @@
             "x-error-code-location": "root_or_data"
           },
           "409": {
-            "description": "Already taken",
+            "description": "Already taken, or an ads plan",
             "x-error-codes": [
-              "studio_order_taken"
+              "studio_order_taken",
+              "ads_package_staff_cancel_only"
             ],
             "content": {
               "application/json": {
@@ -200275,6 +201805,142 @@
         ],
         "title": "AdsObjective",
         "description": "OUR catalogue, not the provider's.\n\nThe translation objective → provider optimisation goal is a white-list\nresolved SERVER-side (D-5): the merchant picks an outcome in their own\nwords and never sees, nor can inject, a provider parameter."
+      },
+      "AdsPackageCreateIn": {
+        "properties": {
+          "website_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 10,
+            "title": "Website Url",
+            "description": "Your website (public https address)"
+          },
+          "country": {
+            "type": "string",
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Country",
+            "description": "Country where you sell (ISO 3166-1 alpha-2)"
+          },
+          "daily_budget_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Budget Usd",
+            "description": "Daily budget you have in mind, in USD (optional; \"15\" and 15.0 are the same)"
+          },
+          "expected_amount": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Expected Amount",
+            "description": "The price you were quoted"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 24
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id",
+            "description": "`template_id` returned by the quote"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "website_url",
+          "country",
+          "expected_amount"
+        ],
+        "title": "AdsPackageCreateIn"
+      },
+      "AdsPackageDeliverIn": {
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Claim Id",
+            "description": "Claim id"
+          },
+          "paquete": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Paquete",
+            "description": "The plan (`paquete.json`, schema_version 1)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "claim_id",
+          "paquete"
+        ],
+        "title": "AdsPackageDeliverIn"
+      },
+      "AdsPackageReleaseIn": {
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Claim Id",
+            "description": "Claim id"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Note",
+            "description": "Internal note; never shown to the customer",
+            "default": ""
+          },
+          "give_up": {
+            "type": "boolean",
+            "title": "Give Up",
+            "description": "True cancels the plan without a charge; false gives it back to retry",
+            "default": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "site_unreachable",
+                  "package_invalid",
+                  "checker_failed",
+                  "agent_gave_up"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why it gives up (default agent_gave_up)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "claim_id"
+        ],
+        "title": "AdsPackageReleaseIn"
       },
       "AdsPlatformCredentialsRequest": {
         "properties": {
@@ -253069,10 +254735,11 @@
             "type": "string",
             "enum": [
               "video",
-              "image"
+              "image",
+              "package"
             ],
             "title": "Kind",
-            "description": "video | image"
+            "description": "video | image | package (package: category ads_package, producer agent)"
           },
           "category": {
             "type": "string",
@@ -253082,7 +254749,8 @@
               "product_photo",
               "poster",
               "marketplace",
-              "motion"
+              "motion",
+              "ads_package"
             ],
             "title": "Category",
             "description": "Catalog category"
@@ -253202,7 +254870,8 @@
                   "product_photo",
                   "poster",
                   "marketplace",
-                  "motion"
+                  "motion",
+                  "ads_package"
                 ]
               },
               {
@@ -253320,7 +254989,7 @@
               }
             ],
             "title": "Visible App Ids",
-            "description": "Workspaces that see it; [] clears to all"
+            "description": "Workspaces that see it; [] clears to all. A published package needs at least one: unpublish it to switch the last workspace off"
           },
           "producer": {
             "anyOf": [
@@ -287065,6 +288734,10 @@
     {
       "name": "Creative Studio Agent",
       "description": "The surface the studio production agent uses. Authenticated with a service credential alone (`Authorization: Bearer SERVICE_API_KEY_EXAMPLE`), platform scope and capability `studio.produce`: list actionable orders (no links), claim with a renewable lease, record the generation, give an order back with a note, and deliver by link."
+    },
+    {
+      "name": "Ads Plans Agent",
+      "description": "The surface the ads-plan worker uses. Authenticated with a service credential alone (`Authorization: Bearer SERVICE_API_KEY_EXAMPLE`), platform scope and capability `ads.package.produce`: list the plans waiting, claim one with a renewable lease (5 claims at most, 72 h in the queue at most), give it back or cancel it without a charge, and deliver the plan itself (≤ 2 MiB), checked by the server before anything is stored or charged."
     },
     {
       "name": "Heatmaps",

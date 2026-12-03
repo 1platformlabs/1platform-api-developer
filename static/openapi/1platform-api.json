@@ -3,7 +3,7 @@
   "info": {
     "title": "1Platform API",
     "description": "# 1Platform API\n\nREST API powering the **1Platform** platform — content generation, SEO tooling, billing, invoicing, and third-party integrations.\n\n---\n\n## Authentication\n\n1Platform uses a **two-token** authentication model:\n\n| Token | Header | How to obtain | Purpose |\n|-------|--------|---------------|---------|\n| **App token** | `Authorization: Bearer <token>` | `POST /api/v1/auth/token` with your App API key | Identifies the calling application |\n| **User token** | `x-user-token: <token>` | `POST /api/v1/users/token` with the user API key | Identifies the end user |\n\nMost endpoints require **both** tokens. Exceptions are noted per endpoint.\n\n## Quickstart\n\n```bash\n# 1. Get an app token\ncurl -X POST https://api.1platform.pro/api/v1/auth/token \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"apiKey\": \"APP_API_KEY_EXAMPLE\"}'\n\n# 2. Get a user token (requires app token)\ncurl -X POST https://api.1platform.pro/api/v1/users/token \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"apiKey\": \"USER_API_KEY_EXAMPLE\"}'\n\n# 3. Call any protected endpoint (requires both tokens)\ncurl https://api.1platform.pro/api/v1/users/profile \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"x-user-token: $USER_TOKEN\"\n```\n\n## Base URL\n\nAll endpoints are prefixed with `/api/v1/`.\n\n## Rate Limits\n\n| Category | Limit |\n|----------|-------|\n| Health | 100 req/min |\n| Auth | 10 req/min |\n| Read operations | 50 req/min |\n| Write operations | 20 req/min |\n| Keyword generation | 10 req/min |\n| Content generation | 5 req/min |\n| Indexing | 20 req/min |\n| Agent runs | 10 req/min |\n| Agent wizard | 20 req/min |\n| Agent CRUD | 30 req/min |\n| Agent metrics | 10 req/min |\n| Client logs | 10 req/min |\n| Analytics reads | 30 req/min |\n| Analytics writes | 10 req/min |\n| Analytics reports | 20 req/min |\n| Analytics realtime | 10 req/min |\n| Analytics events | 10 req/min |\n\n## Response Format\n\nAll endpoints return a standard wrapper (except webhooks):\n\n```json\n{\n  \"success\": true,\n  \"data\": { ... },\n  \"msg\": \"Operation completed successfully\"\n}\n```\n",
-    "version": "PRODv5.207.0"
+    "version": "PRODv5.209.1"
   },
   "servers": [
     {
@@ -5978,6 +5978,367 @@
         },
         "x-rate-limit": [
           "200/minute"
+        ]
+      }
+    },
+    "/api/v1/users/websites/{website_id}/card-payments": {
+      "get": {
+        "tags": [
+          "Websites"
+        ],
+        "summary": "Read whether a store's card payments are paused",
+        "description": "Whether buyers of your store can pay by card right now, who changed it last and when, whether the store's WhatsApp checkout button is ready (pausing requires it) and whether it offers cash on delivery (which keeps working while card payments are paused).\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 200 req/min\n- Only the owner of the store site can read it\n\n**cURL example:**\n```bash\ncurl https://api.1platform.pro/api/v1/users/websites/<WEBSITE_ID>/card-payments \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"x-user-token: $USER_TOKEN\"\n```",
+        "operationId": "getWebsiteCardPayments",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "website_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Website ID",
+              "examples": [
+                "507f1f77bcf86cd799439011"
+              ],
+              "title": "Website Id"
+            },
+            "description": "Website ID"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The store's card payments state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_CardPaymentsStateOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "paused": true,
+                    "changed_at": "2026-12-02T15:04:00Z",
+                    "changed_by": "platform",
+                    "whatsapp_ready": true,
+                    "cash_on_delivery_enabled": false
+                  },
+                  "msg": "Card payments retrieved successfully"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account belongs to no workspace (`STORE_CARD_PAYMENTS_WORKSPACE_REQUIRED`), the websites module is off for the workspace, or — on `PUT` only — the request comes from an admin viewing the panel as the owner (impersonation)",
+            "x-error-codes": [
+              "STORE_CARD_PAYMENTS_WORKSPACE_REQUIRED",
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "404": {
+            "description": "`WEBSITE_NOT_FOUND` — not one of your stores: another user's site, a site that is not a store, or a store whose identity is not verified",
+            "x-error-codes": [
+              "WEBSITE_NOT_FOUND"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "WEBSITE_NOT_FOUND"
+                  },
+                  "msg": "Website not found",
+                  "code": "WEBSITE_NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`STORE_CARD_PAYMENTS_UNAVAILABLE` — the store's card payments could not be read or the change could not be confirmed. The `PUT` is idempotent: retry it",
+            "x-error-codes": [
+              "STORE_CARD_PAYMENTS_UNAVAILABLE"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "STORE_CARD_PAYMENTS_UNAVAILABLE"
+                  },
+                  "msg": "We could not confirm the change to card payments. Try again.",
+                  "code": "STORE_CARD_PAYMENTS_UNAVAILABLE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "200/minute"
+        ]
+      },
+      "put": {
+        "tags": [
+          "Websites"
+        ],
+        "summary": "Pause or resume a store's card payments",
+        "description": "Pause card payments when you cannot charge cards (for example during an incident) and resume them when it is over. While paused, buyers cannot pay online: the cart and checkout offer WhatsApp instead, and cash on delivery when the store has it. Orders already created keep their payment link.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- Only the owner of the store site can change it; an admin viewing the panel as the owner can read it but not change it (403)\n- Pausing requires the store's WhatsApp checkout button to be ready (`409 STORE_CARD_PAUSE_NEEDS_WHATSAPP`); resuming never requires anything\n- Idempotent: sending the current value changes nothing and returns the state\n\n**cURL example:**\n```bash\ncurl -X PUT https://api.1platform.pro/api/v1/users/websites/<WEBSITE_ID>/card-payments \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"x-user-token: $USER_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"paused\": true}'\n```",
+        "operationId": "updateWebsiteCardPayments",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "website_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Website ID",
+              "examples": [
+                "507f1f77bcf86cd799439011"
+              ],
+              "title": "Website Id"
+            },
+            "description": "Website ID"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardPaymentsSwitchRequest"
+              },
+              "example": {
+                "paused": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change is applied; the store's card payments state as it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_CardPaymentsStateOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "paused": true,
+                    "changed_at": "2026-12-02T15:04:00Z",
+                    "changed_by": "platform",
+                    "whatsapp_ready": true,
+                    "cash_on_delivery_enabled": false
+                  },
+                  "msg": "Card payments updated successfully"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account belongs to no workspace (`STORE_CARD_PAYMENTS_WORKSPACE_REQUIRED`), the websites module is off for the workspace, or — on `PUT` only — the request comes from an admin viewing the panel as the owner (impersonation)",
+            "x-error-codes": [
+              "STORE_CARD_PAYMENTS_WORKSPACE_REQUIRED",
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "404": {
+            "description": "`WEBSITE_NOT_FOUND` — not one of your stores: another user's site, a site that is not a store, or a store whose identity is not verified",
+            "x-error-codes": [
+              "WEBSITE_NOT_FOUND"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "WEBSITE_NOT_FOUND"
+                  },
+                  "msg": "Website not found",
+                  "code": "WEBSITE_NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "`STORE_CARD_PAUSE_NEEDS_WHATSAPP` — the store's WhatsApp checkout button is not ready (enable it and add a WhatsApp contact channel with a phone number)",
+            "x-error-codes": [
+              "STORE_CARD_PAUSE_NEEDS_WHATSAPP"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "STORE_CARD_PAUSE_NEEDS_WHATSAPP"
+                  },
+                  "msg": "Card payments can only be paused when the store offers checkout by WhatsApp",
+                  "code": "STORE_CARD_PAUSE_NEEDS_WHATSAPP"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Invalid body: `paused` must be a boolean and nothing else is accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`STORE_CARD_PAYMENTS_UNAVAILABLE` — the store's card payments could not be read or the change could not be confirmed. The `PUT` is idempotent: retry it",
+            "x-error-codes": [
+              "STORE_CARD_PAYMENTS_UNAVAILABLE"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "STORE_CARD_PAYMENTS_UNAVAILABLE"
+                  },
+                  "msg": "We could not confirm the change to card payments. Try again.",
+                  "code": "STORE_CARD_PAYMENTS_UNAVAILABLE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
         ]
       }
     },
@@ -150071,6 +150432,227 @@
         ]
       }
     },
+    "/api/v1/platform/collections": {
+      "get": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Approved collections by workspace and currency (staff)",
+        "description": "Money that came in through payments over a bounded range, by workspace and currency: every approved collection, **including balance top-ups** of the workspace's users — so a workspace that collects without consuming shows up here and not in consumption. Defaults to the current month.\n\n**A collection belongs to the workspace of its payer.** A payer with no workspace, or one that no longer exists, is reported under `unattributed` and included in `totals`.\n\n**The range is by creation of the collection**, not by its approval.\n\n**Amounts are grouped by currency and never added across them**; each sum is exact and rendered once.\n\nThe range is capped at 92 days and `limit` at 200.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`\n\n**Rate limit:** 240 req/min",
+        "operationId": "getPlatformCollections",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 10,
+                  "maxLength": 10,
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive first UTC day, YYYY-MM-DD. Defaults to the first of the month that `to_date` falls in.",
+              "title": "From Date"
+            },
+            "description": "Inclusive first UTC day, YYYY-MM-DD. Defaults to the first of the month that `to_date` falls in."
+          },
+          {
+            "name": "to_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 10,
+                  "maxLength": 10,
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive last UTC day, YYYY-MM-DD. Defaults to today.",
+              "title": "To Date"
+            },
+            "description": "Inclusive last UTC day, YYYY-MM-DD. Defaults to today."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "How many workspace rows come back. The totals always cover the whole range.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "How many workspace rows come back. The totals always cover the whole range."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collections aggregate for the range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_PlatformCollectionsReport_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "generated_at": "2026-11-28T12:00:00Z",
+                    "period": {
+                      "from_date": "2026-11-01",
+                      "to_date": "2026-11-28",
+                      "days": 28
+                    },
+                    "totals": [
+                      {
+                        "currency": "GTQ",
+                        "collections": 2,
+                        "amount": "150.00"
+                      },
+                      {
+                        "currency": "USD",
+                        "collections": 12,
+                        "amount": "345.00"
+                      }
+                    ],
+                    "workspaces_total": 2,
+                    "truncated": false,
+                    "by_workspace": [
+                      {
+                        "app_id": "507f1f77bcf86cd799439011",
+                        "name": "Bower",
+                        "slug": "bower",
+                        "status": "active",
+                        "collections": 10,
+                        "by_currency": [
+                          {
+                            "currency": "USD",
+                            "collections": 10,
+                            "amount": "300.00"
+                          }
+                        ]
+                      },
+                      {
+                        "app_id": "507f1f77bcf86cd799439012",
+                        "name": "Acme Co",
+                        "slug": "acme-co",
+                        "status": "active",
+                        "collections": 3,
+                        "by_currency": [
+                          {
+                            "currency": "GTQ",
+                            "collections": 2,
+                            "amount": "150.00"
+                          },
+                          {
+                            "currency": "USD",
+                            "collections": 1,
+                            "amount": "40.00"
+                          }
+                        ]
+                      }
+                    ],
+                    "unattributed": {
+                      "collections": 1,
+                      "by_currency": [
+                        {
+                          "currency": "USD",
+                          "collections": 1,
+                          "amount": "5.00"
+                        }
+                      ]
+                    }
+                  },
+                  "msg": "Collections retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Staff member without full access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Range inverted, malformed or wider than the declared maximum",
+            "x-error-codes": [
+              "platform_range_too_wide"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
     "/api/v1/platform/consumption/export": {
       "get": {
         "tags": [
@@ -155221,6 +155803,418 @@
         ]
       }
     },
+    "/api/v1/platform/store-links": {
+      "get": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "List store links (staff)",
+        "description": "Every store linked by staff to a workspace owner, active and revoked, most recently changed first (at most 200).\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, staff with full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "listPlatformStoreLinks",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_StoreLinkListOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "id": "6740a1b2c3d4e5f600000010",
+                        "tenant_slug": "bower-dashboard",
+                        "tenant_id": "0b6f3c2e-5d1a-4e8f-9a7b-2c4d6e8f0a1b",
+                        "app_id": "6740a1b2c3d4e5f600000001",
+                        "app_name": "Bower",
+                        "owner_user_id": "6740a1b2c3d4e5f600000002",
+                        "owner_email": "owner@example.com",
+                        "display_name": "bowerfans.com",
+                        "status": "active",
+                        "created_at": "2026-11-28T15:00:00Z"
+                      }
+                    ],
+                    "total": 1
+                  },
+                  "msg": "Store links retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Staff member without full access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Link an existing store to a workspace owner (staff)",
+        "description": "Links a store that already exists in the store service to the workspace of its owner, who then sees its sales and balance in Data. The slug is verified against the store service and the store id it reports is stored.\n\n- The owner must be an active user of that workspace (422).\n- A store has one link at most: linking an active one is 409; linking a revoked one reactivates the same link, with the same id.\n- If the store service cannot answer now, the answer is 503 and nothing is stored — never 404.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, staff with full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "createPlatformStoreLink",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreLinkCreateRequest"
+              },
+              "example": {
+                "tenant_slug": "bower-dashboard",
+                "app_id": "6740a1b2c3d4e5f600000001",
+                "owner_user_id": "6740a1b2c3d4e5f600000002",
+                "display_name": "bowerfans.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Store linked (or its revoked link reactivated)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_StoreLinkOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6740a1b2c3d4e5f600000010",
+                    "tenant_slug": "bower-dashboard",
+                    "tenant_id": "0b6f3c2e-5d1a-4e8f-9a7b-2c4d6e8f0a1b",
+                    "app_id": "6740a1b2c3d4e5f600000001",
+                    "app_name": "Bower",
+                    "owner_user_id": "6740a1b2c3d4e5f600000002",
+                    "owner_email": "owner@example.com",
+                    "display_name": "bowerfans.com",
+                    "status": "active",
+                    "created_at": "2026-11-28T15:00:00Z"
+                  },
+                  "msg": "Store linked"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Staff member without full access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The store service does not serve that slug, or the workspace does not exist",
+            "x-error-codes": [
+              "platform_store_link_tenant_unavailable",
+              "platform_store_link_app_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "That store is already linked",
+            "x-error-codes": [
+              "platform_store_link_exists"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The owner is not an active user of that workspace, or the body is invalid",
+            "x-error-codes": [
+              "platform_store_link_owner_mismatch"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The store service could not verify the slug now; nothing was stored",
+            "x-error-codes": [
+              "platform_store_link_source_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/store-links/{link_id}/revoke": {
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Revoke a store link (staff)",
+        "description": "The owner stops seeing the store in Data and its scheduled reports stop delivering it. The link is kept as `revoked` (never deleted); revoking a revoked link answers it as it is.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, staff with full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "revokePlatformStoreLink",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "link_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Store link id (24 hex)",
+              "title": "Link Id"
+            },
+            "description": "Store link id (24 hex)"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store link revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_StoreLinkOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6740a1b2c3d4e5f600000010",
+                    "tenant_slug": "bower-dashboard",
+                    "tenant_id": "0b6f3c2e-5d1a-4e8f-9a7b-2c4d6e8f0a1b",
+                    "app_id": "6740a1b2c3d4e5f600000001",
+                    "app_name": "Bower",
+                    "owner_user_id": "6740a1b2c3d4e5f600000002",
+                    "owner_email": "owner@example.com",
+                    "display_name": "bowerfans.com",
+                    "status": "revoked",
+                    "created_at": "2026-11-28T15:00:00Z",
+                    "revoked_at": "2026-11-29T10:00:00Z"
+                  },
+                  "msg": "Store link revoked"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Staff member without full access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No store link with that id",
+            "x-error-codes": [
+              "platform_store_link_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
     "/api/v1/platform/config/store_payouts": {
       "patch": {
         "tags": [
@@ -155335,6 +156329,557 @@
                 }
               }
             }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/stores/card-payments": {
+      "get": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Search the active stores to pause or resume their card payments (staff)",
+        "description": "The active store sites of the platform, oldest first, filtered by `q` (part of the slug or of the site name, case-insensitive). Read from the platform's own records: the card payments state of each store is read when one is opened.\n\nPage with `cursor` = the previous page's `next_cursor`.\n\n**Full console access only.**\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "operationId": "listPlatformStoreCardPayments",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the slug or of the site name (case-insensitive).",
+              "examples": [
+                "aurum"
+              ],
+              "title": "Q"
+            },
+            "description": "Part of the slug or of the site name (case-insensitive)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Rows per page, at most 50.",
+              "examples": [
+                20
+              ],
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Rows per page, at most 50."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{24}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The previous page's `next_cursor`.",
+              "examples": [
+                "507f1f77bcf86cd799439011"
+              ],
+              "title": "Cursor"
+            },
+            "description": "The previous page's `next_cursor`."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of active store sites",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_StoreCardPaymentsPage_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "slug": "aurum-labs",
+                        "site_name": "Aurum Labs",
+                        "website_id": "507f1f77bcf86cd799439011",
+                        "app_id": "507f1f77bcf86cd799439013"
+                      }
+                    ],
+                    "next_cursor": "507f1f77bcf86cd799439011"
+                  },
+                  "msg": "Stores retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Staff without full console access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "200/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/stores/{slug}/card-payments": {
+      "get": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Read whether a store's card payments are paused (staff)",
+        "description": "Whether buyers of the store can pay by card right now, who changed it last and when (`store_admin` from the store's admin, `platform` from the owner's panel or the console), whether its WhatsApp checkout button is ready and whether it offers cash on delivery.\n\n**Full console access only.**\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "operationId": "getPlatformStoreCardPayments",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "The store's slug (lowercase letters, digits and hyphens, starting with a letter). It must name exactly one active store site; otherwise 404.",
+              "examples": [
+                "aurum-labs"
+              ],
+              "title": "Slug"
+            },
+            "description": "The store's slug (lowercase letters, digits and hyphens, starting with a letter). It must name exactly one active store site; otherwise 404."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The store's card payments state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_CardPaymentsStateOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "paused": true,
+                    "changed_at": "2026-12-02T15:04:00Z",
+                    "changed_by": "platform",
+                    "whatsapp_ready": true,
+                    "cash_on_delivery_enabled": false
+                  },
+                  "msg": "Card payments retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Staff without full console access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`STORE_NOT_FOUND` — the slug does not name exactly one active store site (unknown, malformed, claimed by more than one site, or the store answered that it is not that store)",
+            "x-error-codes": [
+              "STORE_NOT_FOUND"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "STORE_NOT_FOUND"
+                  },
+                  "msg": "Store not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "409": {
+            "description": "`STORE_IDENTITY_UNVERIFIED` — the store site has no verified store identity; the store is not called",
+            "x-error-codes": [
+              "STORE_IDENTITY_UNVERIFIED"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "STORE_IDENTITY_UNVERIFIED"
+                  },
+                  "msg": "This store's identity is not verified yet"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`STORE_CARD_PAYMENTS_UNAVAILABLE` — the state could not be read or the change could not be confirmed. The `PUT` is idempotent: retry it",
+            "x-error-codes": [
+              "STORE_CARD_PAYMENTS_UNAVAILABLE"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "STORE_CARD_PAYMENTS_UNAVAILABLE"
+                  },
+                  "msg": "We could not confirm the change to card payments. Try again."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          }
+        },
+        "x-rate-limit": [
+          "200/minute"
+        ]
+      },
+      "put": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Pause or resume a store's card payments (staff)",
+        "description": "Pause a store's card payments during an incident even if the merchant does not, and resume them afterwards. While paused, buyers cannot pay online: the cart and checkout offer WhatsApp, and cash on delivery when the store has it. Orders already created keep their payment link.\n\nPausing requires the store's WhatsApp checkout button to be ready (**409** `STORE_CARD_PAUSE_NEEDS_WHATSAPP`); resuming never requires anything. Idempotent: the current value changes nothing. Every confirmed change leaves an audit row `store.card_payments_switched` (a refused or unconfirmed call leaves none); the authoritative record of who changed it and when is the store's own.\n\n**Full console access only.**\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "operationId": "setPlatformStoreCardPayments",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "The store's slug (lowercase letters, digits and hyphens, starting with a letter). It must name exactly one active store site; otherwise 404.",
+              "examples": [
+                "aurum-labs"
+              ],
+              "title": "Slug"
+            },
+            "description": "The store's slug (lowercase letters, digits and hyphens, starting with a letter). It must name exactly one active store site; otherwise 404."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardPaymentsSwitchRequest"
+              },
+              "example": {
+                "paused": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Applied; the store's card payments state as it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_CardPaymentsStateOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "paused": true,
+                    "changed_at": "2026-12-02T15:04:00Z",
+                    "changed_by": "platform",
+                    "whatsapp_ready": true,
+                    "cash_on_delivery_enabled": false
+                  },
+                  "msg": "Card payments updated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Staff without full console access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthHTTPErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`STORE_NOT_FOUND` — the slug does not name exactly one active store site (unknown, malformed, claimed by more than one site, or the store answered that it is not that store)",
+            "x-error-codes": [
+              "STORE_NOT_FOUND"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "STORE_NOT_FOUND"
+                  },
+                  "msg": "Store not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "409": {
+            "description": "`STORE_CARD_PAUSE_NEEDS_WHATSAPP` — the store's WhatsApp checkout button is not ready; `STORE_IDENTITY_UNVERIFIED` — the store site has no verified store identity (the store is not called)",
+            "x-error-codes": [
+              "STORE_CARD_PAUSE_NEEDS_WHATSAPP",
+              "STORE_IDENTITY_UNVERIFIED"
+            ],
+            "content": {
+              "application/json": {
+                "examples": {
+                  "needs_whatsapp": {
+                    "summary": "The store's WhatsApp checkout button is not ready",
+                    "value": {
+                      "success": false,
+                      "data": {
+                        "code": "STORE_CARD_PAUSE_NEEDS_WHATSAPP"
+                      },
+                      "msg": "Card payments can only be paused when the store offers checkout by WhatsApp"
+                    }
+                  },
+                  "identity_unverified": {
+                    "summary": "The store site has no verified store identity",
+                    "value": {
+                      "success": false,
+                      "data": {
+                        "code": "STORE_IDENTITY_UNVERIFIED"
+                      },
+                      "msg": "This store's identity is not verified yet"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "422": {
+            "description": "Invalid body: `paused` must be a boolean and nothing else is accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`STORE_CARD_PAYMENTS_UNAVAILABLE` — the state could not be read or the change could not be confirmed. The `PUT` is idempotent: retry it",
+            "x-error-codes": [
+              "STORE_CARD_PAYMENTS_UNAVAILABLE"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "STORE_CARD_PAYMENTS_UNAVAILABLE"
+                  },
+                  "msg": "We could not confirm the change to card payments. Try again."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
           }
         },
         "x-rate-limit": [
@@ -210101,6 +211646,99 @@
           "reason": "Invoice issued with incorrect receptor information"
         }
       },
+      "CardPaymentsStateOut": {
+        "properties": {
+          "paused": {
+            "type": "boolean",
+            "title": "Paused",
+            "description": "Whether card payments are paused (buyers cannot pay online).",
+            "examples": [
+              true
+            ]
+          },
+          "changed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At",
+            "description": "When card payments were last paused or resumed (ISO-8601 with time zone). Absent or null when they were never switched.",
+            "examples": [
+              "2026-12-02T15:04:00Z"
+            ]
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "store_admin",
+                  "platform"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By",
+            "description": "Who made the last change: `store_admin` (from the store's own admin) or `platform` (from this panel or the platform staff). Null when never switched.",
+            "examples": [
+              "platform"
+            ]
+          },
+          "whatsapp_ready": {
+            "type": "boolean",
+            "title": "Whatsapp Ready",
+            "description": "Whether the store's WhatsApp checkout button is ready (enabled, with a WhatsApp contact channel that has a phone number). Pausing requires it.",
+            "examples": [
+              true
+            ]
+          },
+          "cash_on_delivery_enabled": {
+            "type": "boolean",
+            "title": "Cash On Delivery Enabled",
+            "description": "Whether the store offers cash on delivery, which keeps working while card payments are paused.",
+            "examples": [
+              false
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "paused",
+          "whatsapp_ready",
+          "cash_on_delivery_enabled"
+        ],
+        "title": "CardPaymentsStateOut",
+        "description": "Whether a store's card payments are paused, and what the store offers meanwhile."
+      },
+      "CardPaymentsSwitchRequest": {
+        "properties": {
+          "paused": {
+            "type": "boolean",
+            "title": "Paused",
+            "description": "`true` pauses card payments: buyers can no longer pay online and checkout offers WhatsApp (and cash on delivery, when the store has it). `false` resumes them. Pausing requires the store's WhatsApp checkout button to be ready; resuming never requires anything. Sending the current value changes nothing.",
+            "examples": [
+              true
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "paused"
+        ],
+        "title": "CardPaymentsSwitchRequest",
+        "description": "Pause or resume the card payments of a store.",
+        "example": {
+          "paused": true
+        }
+      },
       "CashOutConfigPatchRequest": {
         "properties": {
           "values": {
@@ -212501,6 +214139,42 @@
         ],
         "title": "CollectionCommission",
         "description": "What the platform kept from one collection, and what is left for the merchant."
+      },
+      "CollectionCurrencyAmount": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "ISO 4217 code the money was collected in",
+            "examples": [
+              "USD"
+            ]
+          },
+          "collections": {
+            "type": "integer",
+            "title": "Collections",
+            "description": "Approved collections in this currency",
+            "examples": [
+              12
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Their sum, as a decimal string",
+            "examples": [
+              "345.00"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "collections",
+          "amount"
+        ],
+        "title": "CollectionCurrencyAmount",
+        "description": "Approved collections in one currency."
       },
       "CollectionFeeAgreementOut": {
         "properties": {
@@ -238445,6 +240119,66 @@
         "title": "PlatformCashOutConfigRequest",
         "description": "A PARTIAL write of the platform-wide cash-out leaves (D-6).\n\nEvery field optional, and only the ones SENT are written\n(`model_dump(exclude_unset=True)`), so turning the deferral switch on cannot\nwipe the list of platform-operated workspaces. An empty body and an\nexplicit `null` are both refused with 422: the first would leave an audit\nrow that says nothing changed, and the second has no meaning for any of\nthese leaves (`[]` empties the list; `false` turns the switch off)."
       },
+      "PlatformCollectionsReport": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At",
+            "description": "When the aggregate was computed"
+          },
+          "period": {
+            "$ref": "#/components/schemas/ConsumptionPeriod",
+            "description": "The window covered, by creation of the collection"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionCurrencyAmount"
+            },
+            "type": "array",
+            "title": "Totals",
+            "description": "One entry per currency over the WHOLE range, including the unattributed bucket. An empty list means no approved collection at all."
+          },
+          "workspaces_total": {
+            "type": "integer",
+            "title": "Workspaces Total",
+            "description": "Workspaces with at least one approved collection in the range",
+            "examples": [
+              3
+            ]
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "description": "True when the aggregate hit its group ceiling and the totals are partial (same meaning as in consumption). A list cut by `limit` is told by `workspaces_total` being larger than `by_workspace`, not by this flag",
+            "examples": [
+              false
+            ]
+          },
+          "by_workspace": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceCollections"
+            },
+            "type": "array",
+            "title": "By Workspace",
+            "description": "Ranked by number of collections, capped by `limit`"
+          },
+          "unattributed": {
+            "$ref": "#/components/schemas/UnattributedCollections",
+            "description": "Collections whose payer resolves to no workspace"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "period",
+          "workspaces_total",
+          "truncated",
+          "unattributed"
+        ],
+        "title": "PlatformCollectionsReport",
+        "description": "Money that came in through payments, by workspace and currency (top-ups included)."
+      },
       "PlatformConfigPatch": {
         "properties": {
           "dashboard": {
@@ -255658,6 +257392,96 @@
         "title": "StoreBlogArticlesResponse",
         "description": "A page of agent-written store blog articles."
       },
+      "StoreCardPaymentsPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StoreCardPaymentsRow"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Active store sites of this page, oldest first."
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor` to read the next page; null on the last page.",
+            "examples": [
+              "507f1f77bcf86cd799439011"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "StoreCardPaymentsPage",
+        "description": "One page of active store sites."
+      },
+      "StoreCardPaymentsRow": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "The store's slug (its identifier in the console).",
+            "examples": [
+              "aurum-labs"
+            ]
+          },
+          "site_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Name",
+            "description": "The site's display name.",
+            "examples": [
+              "Aurum Labs"
+            ]
+          },
+          "website_id": {
+            "type": "string",
+            "title": "Website Id",
+            "description": "The Core website ID of the store site.",
+            "examples": [
+              "507f1f77bcf86cd799439011"
+            ]
+          },
+          "app_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Id",
+            "description": "Workspace (App) ID of the site's owner; null when the owner has none.",
+            "examples": [
+              "507f1f77bcf86cd799439013"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "website_id"
+        ],
+        "title": "StoreCardPaymentsRow",
+        "description": "One active store site, as the staff search lists it (no call to the store per row)."
+      },
       "StoreChromeSpec": {
         "properties": {
           "nav": {
@@ -256165,6 +257989,205 @@
         ],
         "title": "StoreLegalPagesSpec",
         "description": "Both documents or neither: a shop that publishes terms and no\nprivacy policy is a worse state than one that publishes neither, and\nthe store fills in a branded default for whatever is absent."
+      },
+      "StoreLinkCreateRequest": {
+        "properties": {
+          "tenant_slug": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "title": "Tenant Slug",
+            "description": "Slug of the store, exactly as the store service knows it",
+            "examples": [
+              "bower-dashboard"
+            ]
+          },
+          "app_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "App Id",
+            "description": "Workspace the store belongs to",
+            "examples": [
+              "6740a1b2c3d4e5f600000001"
+            ]
+          },
+          "owner_user_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Owner User Id",
+            "description": "Owner who will see the store; must be an active user of that workspace",
+            "examples": [
+              "6740a1b2c3d4e5f600000002"
+            ]
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Display Name",
+            "description": "Name the owner sees in Data",
+            "examples": [
+              "bowerfans.com"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenant_slug",
+          "app_id",
+          "owner_user_id",
+          "display_name"
+        ],
+        "title": "StoreLinkCreateRequest",
+        "description": "Link an existing store to the workspace of its owner."
+      },
+      "StoreLinkListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StoreLinkOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "At most 200 links, active and revoked"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Links stored in total, including any beyond the 200 listed",
+            "examples": [
+              1
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "total"
+        ],
+        "title": "StoreLinkListOut",
+        "description": "Every store link, most recently changed first."
+      },
+      "StoreLinkOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Link id (24 hex). It is also the store's id in Data and never changes",
+            "examples": [
+              "6740a1b2c3d4e5f600000010"
+            ]
+          },
+          "tenant_slug": {
+            "type": "string",
+            "title": "Tenant Slug",
+            "description": "Store slug",
+            "examples": [
+              "bower-dashboard"
+            ]
+          },
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id",
+            "description": "Store id reported by the store service when it was linked",
+            "examples": [
+              "0b6f3c2e-5d1a-4e8f-9a7b-2c4d6e8f0a1b"
+            ]
+          },
+          "app_id": {
+            "type": "string",
+            "title": "App Id",
+            "description": "Workspace the store is linked to",
+            "examples": [
+              "6740a1b2c3d4e5f600000001"
+            ]
+          },
+          "app_name": {
+            "type": "string",
+            "title": "App Name",
+            "description": "Workspace display name; empty when it no longer resolves",
+            "examples": [
+              "Bower"
+            ]
+          },
+          "owner_user_id": {
+            "type": "string",
+            "title": "Owner User Id",
+            "description": "Owner who sees the store",
+            "examples": [
+              "6740a1b2c3d4e5f600000002"
+            ]
+          },
+          "owner_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Email",
+            "description": "Owner's sign-in email; null when it no longer resolves",
+            "examples": [
+              "owner@example.com"
+            ]
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name",
+            "description": "Name the owner sees in Data",
+            "examples": [
+              "bowerfans.com"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "revoked"
+            ],
+            "title": "Status",
+            "description": "`active` counts in Data; `revoked` does not",
+            "examples": [
+              "active"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When this store was first linked"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At",
+            "description": "When it was revoked; null while active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tenant_slug",
+          "tenant_id",
+          "app_id",
+          "app_name",
+          "owner_user_id",
+          "display_name",
+          "status",
+          "created_at"
+        ],
+        "title": "StoreLinkOut",
+        "description": "One store link, active or revoked."
       },
       "StoreLogoSpec": {
         "properties": {
@@ -258988,6 +261011,38 @@
           "msg"
         ],
         "title": "SuccessResponse[BusinessResponse]"
+      },
+      "SuccessResponse_CardPaymentsStateOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/CardPaymentsStateOut",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[CardPaymentsStateOut]"
       },
       "SuccessResponse_CatalogItem_": {
         "properties": {
@@ -262893,6 +264948,38 @@
         ],
         "title": "SuccessResponse[PlatformAuditPageOut]"
       },
+      "SuccessResponse_PlatformCollectionsReport_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlatformCollectionsReport",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[PlatformCollectionsReport]"
+      },
       "SuccessResponse_PlatformConsumptionReport_": {
         "properties": {
           "success": {
@@ -265293,6 +267380,38 @@
         ],
         "title": "SuccessResponse[StoreBlogArticlesResponse]"
       },
+      "SuccessResponse_StoreCardPaymentsPage_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/StoreCardPaymentsPage",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[StoreCardPaymentsPage]"
+      },
       "SuccessResponse_StoreInvoiceOut_": {
         "properties": {
           "success": {
@@ -265356,6 +267475,70 @@
           "msg"
         ],
         "title": "SuccessResponse[StoreIssuerOut]"
+      },
+      "SuccessResponse_StoreLinkListOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/StoreLinkListOut",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[StoreLinkListOut]"
+      },
+      "SuccessResponse_StoreLinkOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/StoreLinkOut",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[StoreLinkOut]"
       },
       "SuccessResponse_SubtaskResponse_": {
         "properties": {
@@ -279294,6 +281477,32 @@
         "type": "object",
         "title": "TypePatch"
       },
+      "UnattributedCollections": {
+        "properties": {
+          "collections": {
+            "type": "integer",
+            "title": "Collections",
+            "description": "Approved collections with no resolvable workspace",
+            "examples": [
+              0
+            ]
+          },
+          "by_currency": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionCurrencyAmount"
+            },
+            "type": "array",
+            "title": "By Currency",
+            "description": "One entry per currency; never added together"
+          }
+        },
+        "type": "object",
+        "required": [
+          "collections"
+        ],
+        "title": "UnattributedCollections",
+        "description": "Approved collections whose payer belongs to no workspace that still exists.\n\nReported rather than dropped: the money came in, so leaving it out would\nunder-count the period."
+      },
       "UnattributedConsumption": {
         "properties": {
           "operations": {
@@ -287643,6 +289852,68 @@
         ],
         "title": "WorkspaceActivityOut",
         "description": "Activity and module adoption for one workspace over a bounded period."
+      },
+      "WorkspaceCollections": {
+        "properties": {
+          "app_id": {
+            "type": "string",
+            "title": "App Id",
+            "description": "Workspace identifier",
+            "examples": [
+              "507f1f77bcf86cd799439011"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Workspace display name",
+            "examples": [
+              "Bower"
+            ]
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "Workspace slug",
+            "examples": [
+              "bower"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Workspace status",
+            "examples": [
+              "active"
+            ]
+          },
+          "collections": {
+            "type": "integer",
+            "title": "Collections",
+            "description": "Approved collections in the range, every currency",
+            "examples": [
+              10
+            ]
+          },
+          "by_currency": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionCurrencyAmount"
+            },
+            "type": "array",
+            "title": "By Currency",
+            "description": "One entry per currency; never added together"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app_id",
+          "name",
+          "slug",
+          "status",
+          "collections"
+        ],
+        "title": "WorkspaceCollections",
+        "description": "One workspace's approved collections over the requested range."
       },
       "WorkspaceConsumption": {
         "properties": {

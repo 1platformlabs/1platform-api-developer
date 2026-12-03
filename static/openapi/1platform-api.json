@@ -3,7 +3,7 @@
   "info": {
     "title": "1Platform API",
     "description": "# 1Platform API\n\nREST API powering the **1Platform** platform — content generation, SEO tooling, billing, invoicing, and third-party integrations.\n\n---\n\n## Authentication\n\n1Platform uses a **two-token** authentication model:\n\n| Token | Header | How to obtain | Purpose |\n|-------|--------|---------------|---------|\n| **App token** | `Authorization: Bearer <token>` | `POST /api/v1/auth/token` with your App API key | Identifies the calling application |\n| **User token** | `x-user-token: <token>` | `POST /api/v1/users/token` with the user API key | Identifies the end user |\n\nMost endpoints require **both** tokens. Exceptions are noted per endpoint.\n\n## Quickstart\n\n```bash\n# 1. Get an app token\ncurl -X POST https://api.1platform.pro/api/v1/auth/token \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"apiKey\": \"APP_API_KEY_EXAMPLE\"}'\n\n# 2. Get a user token (requires app token)\ncurl -X POST https://api.1platform.pro/api/v1/users/token \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"apiKey\": \"USER_API_KEY_EXAMPLE\"}'\n\n# 3. Call any protected endpoint (requires both tokens)\ncurl https://api.1platform.pro/api/v1/users/profile \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"x-user-token: $USER_TOKEN\"\n```\n\n## Base URL\n\nAll endpoints are prefixed with `/api/v1/`.\n\n## Rate Limits\n\n| Category | Limit |\n|----------|-------|\n| Health | 100 req/min |\n| Auth | 10 req/min |\n| Read operations | 50 req/min |\n| Write operations | 20 req/min |\n| Keyword generation | 10 req/min |\n| Content generation | 5 req/min |\n| Indexing | 20 req/min |\n| Agent runs | 10 req/min |\n| Agent wizard | 20 req/min |\n| Agent CRUD | 30 req/min |\n| Agent metrics | 10 req/min |\n| Client logs | 10 req/min |\n| Analytics reads | 30 req/min |\n| Analytics writes | 10 req/min |\n| Analytics reports | 20 req/min |\n| Analytics realtime | 10 req/min |\n| Analytics events | 10 req/min |\n\n## Response Format\n\nAll endpoints return a standard wrapper (except webhooks):\n\n```json\n{\n  \"success\": true,\n  \"data\": { ... },\n  \"msg\": \"Operation completed successfully\"\n}\n```\n",
-    "version": "PRODv5.203.0"
+    "version": "PRODv5.205.0"
   },
   "servers": [
     {
@@ -41430,7 +41430,7 @@
           "Deliveries"
         ],
         "summary": "Create a delivery",
-        "description": "Register a shipment for a business. The pickup point is COPIED from the branch at creation time (it is not accepted in the body): if the branch address changes tomorrow, yesterday's shipment keeps the address it actually left from.\n\n`package.description` is optional: omitted, the business's default description is stored, and if the business has none, a generic platform text — the response always carries the resolved text.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (branch admin)\n- **Rate limit:** 80 req/min\n- `fee` is an informative reference — nothing is charged or debited.\n- `cod_amount` (optional) is the cash the courier collects from the recipient. It needs cash on delivery enabled for the workspace (409 `delivery_cod_not_allowed`) and must be greater than zero and within the workspace's ceiling (422 `delivery_cod_amount_invalid`). It is fixed at creation and the quote includes the courier's collection commission.",
+        "description": "Register a shipment for a business. The pickup point is COPIED from the branch at creation time (it is not accepted in the body): if the branch address changes tomorrow, yesterday's shipment keeps the address it actually left from.\n\n`package.description` is optional: omitted, the business's default description is stored, and if the business has none, a generic platform text — the response always carries the resolved text.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (branch admin)\n- **Rate limit:** 80 req/min\n- `fee` is an informative reference — nothing is charged or debited.\n- `cod_amount` (optional) is the cash the courier collects from the recipient. It needs cash on delivery enabled for the workspace (409 `delivery_cod_not_allowed`), must be greater than zero (422 `delivery_cod_amount_invalid`) and at most 100000. There is no workspace ceiling: whether a courier collects the amount is decided by the couriers of the route when the shipment is quoted (409 `delivery_cod_not_allowed` if none does) — check it beforehand with `POST /businesses/{businessId}/deliveries/cod-availability`. It is fixed at creation and the quote includes the courier's collection commission.",
         "operationId": "createDelivery",
         "security": [
           {
@@ -41612,7 +41612,7 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "Validation failed, the package exceeds the weight cap (`delivery_invalid_payload`), or `cod_amount` is zero or above the workspace's ceiling (`delivery_cod_amount_invalid`)",
+            "description": "Validation failed (including `cod_amount` above 100000), the package exceeds the weight cap (`delivery_invalid_payload`), or `cod_amount` is zero or negative (`delivery_cod_amount_invalid`)",
             "x-error-codes": [
               "delivery_invalid_payload",
               "delivery_cod_amount_invalid"
@@ -41868,6 +41868,201 @@
         },
         "x-rate-limit": [
           "200/minute"
+        ]
+      }
+    },
+    "/api/v1/businesses/{businessId}/deliveries/cod-availability": {
+      "post": {
+        "tags": [
+          "Deliveries"
+        ],
+        "summary": "Check whether a courier collects an amount on delivery",
+        "description": "Ask, BEFORE creating anything, whether at least one courier of the route collects `cod_amount` from the recipient on delivery. Nothing is created or stored: the answer is computed from a shipment that exists only for the question, leaving from the branch's pickup point to the destination's catalogue codes.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (any role on the business)\n- **Rate limit:** 240 req/min per credential pair and server worker (the service runs 4 workers behind a shared store, so up to 240 req/min in total).\n- `available` is `true` when at least one courier collects the amount; `courier_count` says how many.\n- `accepted_ranges` is the exact union of the amount ranges the couriers of the route collect — whatever `cod_amount` was — so a total that changes later (a discount, a coupon) can be checked against it without asking again. Amounts only: no courier names, ids or commissions.\n- No courier of the route collects cash ⇒ `200` with `available: false` and `accepted_ranges: []`. A courier service that is down, unreachable or refuses the workspace's credential is a `503`, never `available: false`: a client deciding whether to offer cash on delivery must treat any non-2xx answer as \"do not offer it\".",
+        "operationId": "checkDeliveryCodAvailability",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "businessId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The business (commerce) id",
+              "title": "Businessid"
+            },
+            "description": "The business (commerce) id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodAvailabilityRequest"
+              },
+              "example": {
+                "branch_id": "6510bbbb000000000000c001",
+                "dropoff": {
+                  "state_code": "67d9ee5cf6cd88278d0f8c90",
+                  "city_code": "67da13052ad4b82d06fedbee",
+                  "area_code": "6a04bc5fe664d7777efc3642"
+                },
+                "weight_grams": 240,
+                "cod_amount": "450.00"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answer computed; nothing was created. When no courier of the route collects cash: `{\"available\": false, \"courier_count\": 0, \"accepted_ranges\": []}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_CodAvailabilityResponse_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "available": true,
+                    "courier_count": 4,
+                    "accepted_ranges": [
+                      {
+                        "min_amount": "1.00",
+                        "max_amount": "7663.97"
+                      }
+                    ]
+                  },
+                  "msg": "COD availability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Branch does not belong to this business",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Business or branch not found / not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Cash on delivery is not enabled for this workspace (`delivery_cod_not_allowed`), or the branch has no pickup point configured (`branch_pickup_missing`)",
+            "x-error-codes": [
+              "delivery_cod_not_allowed",
+              "branch_pickup_missing"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation failed, the parcel exceeds the workspace's weight cap (`delivery_invalid_payload`), or a point has no coordinates (`delivery_location_required`)",
+            "x-error-codes": [
+              "delivery_invalid_payload",
+              "delivery_location_required"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Delivery feature disabled, no courier service configured, or the courier service failed or refused the credential (`delivery_dispatch_unavailable`, `delivery_dispatch_failed`)",
+            "x-error-codes": [
+              "delivery_feature_disabled",
+              "delivery_dispatch_unavailable",
+              "delivery_dispatch_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
         ]
       }
     },
@@ -107761,6 +107956,195 @@
                   "success": false,
                   "msg": "The content check is unavailable, retry later",
                   "code": "client_news_gate_unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          }
+        },
+        "x-rate-limit": [
+          "40/minute"
+        ]
+      }
+    },
+    "/api/v1/integrations/newsletter/client-issues/{issue_id}/pdf": {
+      "get": {
+        "tags": [
+          "Newsletter"
+        ],
+        "summary": "Render one frozen client news edition as its presentation PDF",
+        "description": "The edition FROZEN under `issue_id` (`YYYY-Wnn`, `YYYY-Snn` or the legacy `YYYY-Fnn`), rendered as the 16:9 presentation PDF that the client mail attaches: a cover with the counts, an overview, one slide per highlight with its example, the improvements and a closing slide. The text is the frozen edition, re-checked like a replay, so the file never carries what the mail would not send. The same edition always yields the same bytes. Nothing is stored and nothing is mailed.\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` with capability `newsletter.publish` and platform scope.",
+        "operationId": "renderClientNewsIssuePdf",
+        "parameters": [
+          {
+            "name": "issue_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 8,
+              "description": "Edition id as frozen by the server: `YYYY-Wnn`, `YYYY-Fnn` or `YYYY-Snn`.",
+              "title": "Issue Id"
+            },
+            "description": "Edition id as frozen by the server: `YYYY-Wnn`, `YYYY-Fnn` or `YYYY-Snn`."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`",
+              "title": "Authorization"
+            },
+            "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The edition as a PDF (`Content-Disposition: attachment; filename=\"novedades-<issue_id>.pdf\"`)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid, revoked or EXPIRED service credential",
+            "x-error-codes": [
+              "service_key_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "msg": "The service credential is not valid",
+                  "code": "service_key_invalid"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "403": {
+            "description": "Missing capability or wrong scope",
+            "x-error-codes": [
+              "service_capability_missing",
+              "service_scope_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "examples": {
+                  "capability": {
+                    "summary": "The credential does not carry `newsletter.publish`",
+                    "value": {
+                      "success": false,
+                      "msg": "This credential is not allowed to perform that action",
+                      "code": "service_capability_missing"
+                    }
+                  },
+                  "scope": {
+                    "summary": "Tenant-scoped credential on a platform-scoped route",
+                    "value": {
+                      "success": false,
+                      "msg": "This credential is not valid for this scope",
+                      "code": "service_scope_invalid"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "404": {
+            "description": "No edition was frozen under that id",
+            "x-error-codes": [
+              "client_news_issue_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "msg": "No client news edition was frozen under that id",
+                  "code": "client_news_issue_not_found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "409": {
+            "description": "The frozen edition no longer passes the content check: it is held and has no PDF",
+            "x-error-codes": [
+              "client_news_issue_held"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "msg": "This edition is held by the content check",
+                  "code": "client_news_issue_held"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many calls in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The content check is unavailable, or the PDF could not be generated — retry",
+            "x-error-codes": [
+              "client_news_error",
+              "client_news_gate_unavailable",
+              "client_news_pdf_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "msg": "The client news PDF could not be generated",
+                  "code": "client_news_pdf_unavailable"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
@@ -210249,6 +210633,182 @@
         "title": "CloseResultOut",
         "description": "What happened to one workspace in this run."
       },
+      "CodAcceptedRange": {
+        "properties": {
+          "min_amount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Min Amount",
+            "description": "Smallest amount of the interval (inclusive), as a decimal string.",
+            "examples": [
+              "1.00"
+            ]
+          },
+          "max_amount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Max Amount",
+            "description": "Largest amount of the interval (inclusive), as a decimal string.",
+            "examples": [
+              "7663.97"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "min_amount",
+          "max_amount"
+        ],
+        "title": "CodAcceptedRange",
+        "description": "One interval of amounts that at least one courier of the route collects."
+      },
+      "CodAvailabilityDropoffInput": {
+        "properties": {
+          "state_code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "State Code",
+            "description": "Opaque state code from `GET /deliveries/geo/states`; do not construct it.",
+            "examples": [
+              "67d9ee5cf6cd88278d0f8c90"
+            ]
+          },
+          "city_code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "City Code",
+            "description": "Opaque city code from `GET /deliveries/geo/states`. It supplies the coordinates of the destination.",
+            "examples": [
+              "67da13052ad4b82d06fedbee"
+            ]
+          },
+          "area_code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Area Code",
+            "description": "Opaque third-level code (e.g. poblado/distrito) from `GET /deliveries/geo/states`, the one a real shipment to this address would carry.",
+            "examples": [
+              "6a04bc5fe664d7777efc3642"
+            ]
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "minLength": 5
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address",
+            "description": "Optional street address. Not needed to answer; accepted so a client can send the same destination block it will ship to.",
+            "examples": [
+              "12 calle 3-45 zona 10, Ciudad"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state_code",
+          "city_code",
+          "area_code"
+        ],
+        "title": "CodAvailabilityDropoffInput",
+        "description": "Where the parcel would be delivered — the catalogue codes only.\n\nNo contact and no coordinates: the question is about the ROUTE, and the\ncoordinates are derived from `city_code` exactly as on a real shipment."
+      },
+      "CodAvailabilityRequest": {
+        "properties": {
+          "branch_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Branch Id",
+            "description": "Branch the parcel would leave from. It must belong to the business and have a pickup point.",
+            "examples": [
+              "6510bbbb000000000000c001"
+            ]
+          },
+          "dropoff": {
+            "$ref": "#/components/schemas/CodAvailabilityDropoffInput",
+            "description": "Destination of the parcel (catalogue codes)."
+          },
+          "weight_grams": {
+            "type": "integer",
+            "maximum": 50000,
+            "minimum": 1,
+            "title": "Weight Grams",
+            "description": "Total weight of the parcel in grams. Also capped by the workspace configuration (422 above it).",
+            "examples": [
+              240
+            ]
+          },
+          "cod_amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Cod Amount",
+            "description": "Cash the courier would collect from the recipient, in the shipment's currency, as a decimal string with at most two decimals.",
+            "examples": [
+              "450.00"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "branch_id",
+          "dropoff",
+          "weight_grams",
+          "cod_amount"
+        ],
+        "title": "CodAvailabilityRequest",
+        "description": "``POST /businesses/{businessId}/deliveries/cod-availability``.\n\nNothing is created: the body describes the shipment the client is about to\nsell, and the answer says whether any courier of the route collects\n``cod_amount`` on delivery."
+      },
+      "CodAvailabilityResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "`true` when at least one courier of the route collects `cod_amount`."
+          },
+          "courier_count": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Courier Count",
+            "description": "How many couriers of the route collect `cod_amount`."
+          },
+          "accepted_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/CodAcceptedRange"
+            },
+            "type": "array",
+            "title": "Accepted Ranges",
+            "description": "The exact union of the amount ranges the couriers of the route collect, sorted and non-overlapping — whatever `cod_amount` was. A later total can be checked against it locally, without asking again. Empty when no courier of the route collects cash."
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "courier_count",
+          "accepted_ranges"
+        ],
+        "title": "CodAvailabilityResponse",
+        "description": "Whether cash on delivery can be offered for that amount on that route.\n\nAmounts only: no courier names, ids or commissions."
+      },
       "CollectionCommission": {
         "properties": {
           "amount": {
@@ -216709,7 +217269,8 @@
           "cod_amount": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "number",
+                "maximum": 100000
               },
               {
                 "type": "string",
@@ -216720,7 +217281,7 @@
               }
             ],
             "title": "Cod Amount",
-            "description": "Cash the courier collects from the recipient on delivery, in the shipment's currency, as a decimal string with two decimals. Omit or send null for a shipment without collection. Must be greater than zero and not above the workspace's ceiling (422 `delivery_cod_amount_invalid`); a workspace without cash on delivery answers 409 `delivery_cod_not_allowed`. Fixed at creation: it cannot be edited afterwards, and the quote includes the courier's collection commission.",
+            "description": "Cash the courier collects from the recipient on delivery, in the shipment's currency, as a decimal string with two decimals. Omit or send null for a shipment without collection. Must be greater than zero (422 `delivery_cod_amount_invalid`) and at most 100000 (422, validation); a workspace without cash on delivery answers 409 `delivery_cod_not_allowed`. There is no workspace ceiling: the couriers of the route decide — quoting answers 409 `delivery_cod_not_allowed` when none of them collects this amount. Fixed at creation: it cannot be edited afterwards, and the quote includes the courier's collection commission.",
             "examples": [
               "450.00"
             ]
@@ -257046,6 +257607,38 @@
           "msg"
         ],
         "title": "SuccessResponse[CloseMonthReportOut]"
+      },
+      "SuccessResponse_CodAvailabilityResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/CodAvailabilityResponse",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[CodAvailabilityResponse]"
       },
       "SuccessResponse_CollectionFeeAgreementOut_": {
         "properties": {

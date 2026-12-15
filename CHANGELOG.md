@@ -2,6 +2,12 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Sugerencias de dominios y total multi-año
+
+- Dominios: nueva operación `GET /domains/suggestions` (`suggestDomains`): disponibilidad y precio del nombre pedido y del mismo nombre en otras extensiones, con `register_totals` (total a cobrar por 1 a 10 años). `POST /domains` acepta `expected_total` opcional; si el total vigente es mayor responde `409` `DOMAIN_PRICE_CHANGED` sin cobrar, y un premium con más de 1 año responde `422` `DOMAIN_PREMIUM_YEARS_FIXED`.
+- **Cambio de precio:** los registros por más de 1 año y las renovaciones ahora incluyen el cargo anual de ICANN por cada año; los integradores con `years` mayor que 1 pagan distinto que antes. Consulte el total en `register_totals` o `price_renew`.
+- Servidor MCP: nueva herramienta de sólo lectura `suggestDomains` en el toolset `domains`. Actualiza prompt y skill `dominios-y-correo`.
+
 ## [Unreleased] — Redes sociales desde y hacia otras secciones
 
 - Redes sociales: borradores desde otras secciones — `POST /social/posts/from-studio-asset`, `/from-site-blog-post` y `/from-sales-offer`, con `origin` en la publicación, `source_drafts_enabled` en `GET /social/config`, `media_note`, reutilización por fuente y sus códigos `social_source_*`.

@@ -65,6 +65,50 @@ Como pasa con un cobro, no repita a ciegas una recarga que expiró: revise prime
 | `GET /users/consumption/summary` | Consumo agrupado por tipo de operación en un rango |
 | `GET /users/consumption/{consumption_id}` | Un registro de consumo |
 | `GET /users/consumption/{consumption_id}/receipt.pdf` | Comprobante en PDF de un consumo |
+| `GET /users/billing/statement` | Estado de cuenta de un periodo (ver abajo) |
+| `GET /users/billing/statement/csv` · `/pdf` | El mismo estado de cuenta como archivo |
+
+## Estado de cuenta
+
+`GET /users/billing/statement` resume el dinero de su cuenta en un periodo, **por moneda y sin sumar monedas**: ingresos por canal (bruto, comisión y neto), cada cobro uno por uno en `items`, los costos de la plataforma, la conciliación del saldo retirable (inicial + movimientos = final), los retiros del periodo y su pago anterior. Además trae lo que vale **hoy**: dónde está su dinero (`balances_now`), la comisión por cobro vigente (`rates`) y el saldo de sus tiendas (`stores`). Lo de hoy nunca se suma a las cifras del periodo ni entre sí.
+
+Elija **un** periodo:
+
+| Parámetro | Periodo |
+|---|---|
+| `month=YYYY-MM` | Un mes, en la zona horaria de su espacio (sin parámetros: el mes actual) |
+| `since=last_payout` | Desde que se pagó su último retiro hasta hoy, hasta 366 días |
+| `from=YYYY-MM-DD&to=YYYY-MM-DD` | Un rango de días, ambos incluidos, hasta 366 días y sin fechas futuras |
+
+```bash
+curl "$BASE_URL/users/billing/statement?since=last_payout" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+
+curl "$BASE_URL/users/billing/statement?from=2026-12-04&to=2026-12-15" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+
+curl -o estado.pdf "$BASE_URL/users/billing/statement/pdf?month=2026-11" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+```
+
+`period.kind` dice qué periodo se aplicó (`month`, `since_last_payout` o `range`). Compruébelo antes de usar las cifras: un servidor que no reconozca el parámetro responde el mes actual. Con `since_last_payout`, `period.anchor_payout` trae el pago desde el que empieza.
+
+- `items` lista hasta 2000 cobros por moneda; si hay más, `items_truncated` es `true` y los totales siguen completos.
+- Una tienda que no se puede leer en ese momento llega con `status: "unavailable"`, nunca con saldo cero.
+- No es una factura ni un documento fiscal.
+
+| Código | Causa |
+|---|---|
+| 422 `statement_month_invalid` | `month` mal escrito o futuro |
+| 422 `statement_period_invalid` | Mezcla de periodos, `from` mayor que `to`, más de 366 días o fechas futuras |
+| 422 `statement_no_payout` | `since=last_payout` y todavía no recibió ningún retiro |
+| 422 `statement_too_large` | El periodo tiene demasiados movimientos: pida un periodo más corto |
+| 403 | Bajo suplantación (un administrador viendo como usted) |
+
+El `code` viaja en la raíz del cuerpo de la respuesta.
 
 El plan de su cuenta con la plataforma (`GET /plans`, `GET /users/subscriptions/{subscription_id}`) está en el tag Subscriptions. Ver [Suscripciones](/docs/saas/1platform-api/suscripciones#tu-propio-plan).
 

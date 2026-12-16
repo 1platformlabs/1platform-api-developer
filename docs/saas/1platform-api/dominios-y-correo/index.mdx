@@ -16,13 +16,54 @@ import PromptParaAgente from '@site/src/components/PromptParaAgente';
 
 ### Dominios
 
-1. **Consulta y precio.** `GET /domains/check` dice si un nombre está libre y cuánto cuesta. `GET /domains/pricing` da los precios por terminación.
+1. **Consulta y precio.** `GET /domains/check` dice si un nombre está libre y cuánto cuesta. `GET /domains/suggestions` hace lo mismo con el mismo nombre en otras extensiones (ver [Sugerencias y total a cobrar](#sugerencias-de-dominios)). `GET /domains/pricing` da los precios por terminación.
 2. **Contacto WHOIS.** Registrar exige un perfil de contacto. Si no existe, el registro responde `404`. Créelo una sola vez con `PUT /domains/contact`.
 3. **Registrar, transferir o conectar.**
-   - `POST /domains` registra el dominio y lo cobra del saldo del usuario (`402` si no alcanza).
+   - `POST /domains` registra el dominio y lo cobra del saldo del usuario (`402` si no alcanza). Envíe `expected_total` con el total que mostró al usuario para que un cambio de precio no cobre de más (ver abajo).
    - `POST /domains/transfer` lo trae desde otro registrador con su código EPP. Responde `202` y siga el avance con `GET /domains/{domain_id}/transfer/status`.
    - `POST /domains/external` conecta un dominio comprado en otro lado sin cobrar nada. Sólo se aceptan dominios raíz, no subdominios. La respuesta trae los nameservers que el usuario debe configurar en su proveedor actual. Cuando la delegación esté hecha, `POST /domains/{domain_id}/verify` la comprueba. Puede repetirlo sin riesgo; un `503` significa que no se pudo comprobar, no que falló.
 4. **DNS.** `PUT /domains/{domain_id}/dns` **reemplaza todos** los registros: envíe siempre la lista completa. Si el dominio usa otros nameservers o se conectó en lugar de registrarse aquí, sus registros se administran fuera y la respuesta es `409`.
+
+### Sugerencias y total a cobrar {#sugerencias-de-dominios}
+
+`GET /domains/suggestions?domain=<nombre>` devuelve la disponibilidad y el precio del nombre pedido (`query`) y del mismo nombre en otras extensiones (`suggestions`). Es la misma consulta de un solo nombre que `GET /domains/check`, más las alternativas; no cobra nada y no registra nada.
+
+```bash
+curl "https://api.1platform.pro/api/v1/domains/suggestions?domain=mitienda.com" \
+  -H "Authorization: Bearer ak-..." \
+  -H "x-user-token: sk-..."
+```
+
+La respuesta trae en `data`: `query` (el nombre pedido), `suggestions` (la lista de alternativas) y `registration_simulated`. Cada elemento, de `query` y de `suggestions`, es el mismo resultado de disponibilidad que devuelve `GET /domains/check`: `domain`, `available`, `availability`, `price_register`, `price_renew`, `register_totals`, `currency`, `premium` y `fulfillment`. El cuerpo completo está en la [Referencia de API](/api-reference/1platform-api#tag/domains).
+
+- `suggestions` trae como máximo 20 extensiones, en el orden que define la plataforma, sin el nombre pedido. Puede venir vacía: la lista está apagada, o el nombre pedido tiene más de una etiqueta (por ejemplo `blog.ejemplo.com` o `ejemplo.co.uk`).
+- `availability` es `available`, `taken` o `unverified`; en este último caso `available` es `null` (no se pudo verificar). Un dominio premium o de entrega asistida (`fulfillment: "assisted"`) sólo se registra por 1 año.
+- `register_totals` mapea los años (`"1"` a `"10"`, sólo las duraciones que el registrador vende) al **total a cobrar** por ese plazo. `price_register` es el total a 1 año y `price_renew`, el precio por año de la renovación. Ambos ya incluyen todos los cargos. Son `null` si el dominio está tomado o no tiene precio.
+- Errores: `422` si `domain` no tiene un formato válido o `DOMAIN_SUFFIX_UNSUPPORTED`; `503` `DOMAIN_MANUAL_DISABLED`, `DOMAIN_SERVICE_DISABLED` o `DOMAIN_PROVIDER_UNAVAILABLE`; `429` al exceder el límite (el mismo de `/domains/check`). La ruta nunca responde `404`.
+
+#### Cómo se calcula el total de varios años
+
+El total de `N` años **no es** `N` veces el de un año. Es el total que cobra el registrador por esa duración, más el cargo anual de ICANN por cada año, más el costo de procesamiento del pago. Muestre al usuario `register_totals[String(años)]` tal cual y no lo recalcule. Si `register_totals` es `null` o no trae la clave de esos años, el dominio no se puede registrar por ese plazo.
+
+#### Confirmar el precio al registrar: `expected_total`
+
+`POST /domains` acepta el campo opcional `expected_total` (número mayor que 0 y hasta 100000): el total que usted mostró al usuario. Envíe el mismo valor de `register_totals`.
+
+```bash
+curl -X POST "https://api.1platform.pro/api/v1/domains" \
+  -H "Authorization: Bearer ak-..." \
+  -H "x-user-token: sk-..." \
+  -H "Content-Type: application/json" \
+  -d '{"domain": "mitienda.co", "years": 2, "expected_total": 48.38}'
+```
+
+- Si el total vigente es **igual o menor**, se cobra el total vigente y la respuesta `201` trae `price_paid_usd`: muestre ese valor al confirmar.
+- Si el total vigente es **mayor**, responde `409` `DOMAIN_PRICE_CHANGED` y **no se cobra nada**.
+
+En el `409`, `data` trae `code` (`DOMAIN_PRICE_CHANGED`), `total` (el total vigente), `register_totals`, `price_renew` y `currency`. Muestre el nuevo total y pida otra confirmación antes de reintentar con el valor actualizado.
+
+- Un dominio premium con `years` mayor que 1 responde `422` `DOMAIN_PREMIUM_YEARS_FIXED`, sin cobro: los premium se registran por 1 año.
+- El cuerpo de `POST /domains` no admite campos desconocidos: una versión anterior de la API que no conozca `expected_total` responde `422` con `extra_forbidden` en `body.expected_total`.
 
 ### Correo del negocio
 
@@ -55,8 +96,9 @@ La configuración asistida del DNS (`…/mail/dns-assist`) está **apagada por d
 | Operación | Para qué |
 |---|---|
 | `GET /domains/check` | Disponibilidad y precio de hasta 50 nombres |
+| `GET /domains/suggestions` | Disponibilidad y precios del nombre en otras extensiones, con el total por años |
 | `PUT /domains/contact` | Crear o actualizar el contacto WHOIS |
-| `POST /domains` | Registrar un dominio con el saldo |
+| `POST /domains` | Registrar un dominio con el saldo (con `expected_total` opcional) |
 | `POST /domains/external` | Conectar un dominio comprado en otro lado |
 | `POST /domains/{domain_id}/verify` | Comprobar que el dominio conectado apunta aquí |
 | `GET /domains` | Listar los dominios del usuario |

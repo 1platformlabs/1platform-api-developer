@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.215.0"
+    "version": "PRODv5.216.0"
   },
   "servers": [
     {
@@ -12918,8 +12918,8 @@
         "tags": [
           "Billing & Consumption"
         ],
-        "summary": "Get the Monthly Statement",
-        "description": "Your own money in one month, **by currency and never added across currencies**: income by channel and destination (withdrawable or usage balance) with gross, commission and net; credits taken back; platform costs by service family (net of refunds); processing fees paid on top of top-ups; the reconciliation of the withdrawable balance (opening + lines = closing); and the recorded movements of the usage balance.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- Always the token's user. Refused (403) under impersonation.\n- Computed when asked: a past month can change after a late refund, and `generated_at` says when it was computed.\n- Income counts money **credited** to you, which is a different cut from the collections report (collections by payment date).\n- It is NOT a tax document. CSV and PDF: `/users/billing/statement/csv` and `/users/billing/statement/pdf`.",
+        "summary": "Get the Account Statement",
+        "description": "Your own money in one period, **by currency and never added across currencies**: income by channel and destination (withdrawable or usage balance) with gross, commission and net, and every collection one by one; credits taken back; platform costs by service family (net of refunds); processing fees paid on top of top-ups; the reconciliation of the withdrawable balance (opening + lines = closing); the payouts of the period and your previous payout; the recorded movements of the usage balance; where your money is today; the collection commission that applies today; and your own stores, each from its own ledger.\n\n- **Period:** `month=YYYY-MM` (as before), `since=last_payout`, or `from=YYYY-MM-DD&to=YYYY-MM-DD` — one of them; none ⇒ the current month. `period.kind` says which one was applied.\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- Always the token's user. Refused (403) under impersonation.\n- Computed when asked: a past month can change after a late refund, and `generated_at` says when it was computed.\n- Income counts money **credited** to you, which is a different cut from the collections report (collections by payment date).\n- `balances_now`, `rates` and `stores` are of TODAY and never added to the figures of the period nor to one another. A store that cannot be read now comes as `unavailable`, never as zero.\n- `items` lists at most 2000 collections per currency (`items_truncated`); the totals are always complete.\n- It is NOT a tax document. CSV and PDF: `/users/billing/statement/csv` and `/users/billing/statement/pdf`.",
         "operationId": "getBillingStatement",
         "security": [
           {
@@ -12940,13 +12940,76 @@
                   "type": "null"
                 }
               ],
-              "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`.",
+              "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent (and no other period) ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`.",
               "examples": [
                 "2026-11"
               ],
               "title": "Month"
             },
-            "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`."
+            "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent (and no other period) ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`last_payout`: from the moment your last payout was paid until now (at most the last 366 days). Without any paid payout ⇒ 422 `statement_no_payout`.",
+              "examples": [
+                "last_payout"
+              ],
+              "title": "Since"
+            },
+            "description": "`last_payout`: from the moment your last payout was paid until now (at most the last 366 days). Without any paid payout ⇒ 422 `statement_no_payout`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First local day of a range, `YYYY-MM-DD` (with `to`).",
+              "examples": [
+                "2026-12-04"
+              ],
+              "title": "From"
+            },
+            "description": "First local day of a range, `YYYY-MM-DD` (with `to`)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last local day of a range, `YYYY-MM-DD`, included. `from ≤ to ≤ today`, at most 366 days. Mixing `month`, `since` and `from`/`to` ⇒ 422 `statement_period_invalid`.",
+              "examples": [
+                "2026-12-15"
+              ],
+              "title": "To"
+            },
+            "description": "Last local day of a range, `YYYY-MM-DD`, included. `from ≤ to ≤ today`, at most 366 days. Mixing `month`, `since` and `from`/`to` ⇒ 422 `statement_period_invalid`."
           },
           {
             "name": "x-user-token",
@@ -12982,7 +13045,11 @@
                       "month": "2026-11",
                       "timezone": "America/Guatemala",
                       "from_utc": "2026-11-01T06:00:00Z",
-                      "to_utc": "2026-12-01T06:00:00Z"
+                      "to_utc": "2026-12-01T06:00:00Z",
+                      "kind": "month",
+                      "from_local": "2026-11-01",
+                      "to_local": "2026-11-30",
+                      "clamped": false
                     },
                     "generated_at": "2026-11-27T20:00:00Z",
                     "currencies": [
@@ -13018,7 +13085,41 @@
                         "usage": {
                           "inflows": [],
                           "outflows": []
-                        }
+                        },
+                        "previous_payout": {
+                          "requested_at": "2026-11-20T15:00:00Z",
+                          "released_at": "2026-11-21T17:20:00Z",
+                          "status": "paid",
+                          "amount": "1505.00",
+                          "net_amount": "1475.00",
+                          "fee": "30.00",
+                          "reference": "TRF-2026-1121",
+                          "method_label": "Checking •••• 3628"
+                        },
+                        "payouts": [
+                          {
+                            "requested_at": "2026-11-20T15:00:00Z",
+                            "released_at": "2026-11-21T17:20:00Z",
+                            "status": "paid",
+                            "amount": "1505.00",
+                            "net_amount": "1475.00",
+                            "fee": "30.00",
+                            "reference": "TRF-2026-1121",
+                            "method_label": "Checking •••• 3628"
+                          }
+                        ],
+                        "items": [
+                          {
+                            "credited_at": "2026-11-05T18:00:00Z",
+                            "channel": "payment_link",
+                            "destination": "withdrawable",
+                            "description": "Invitación digital",
+                            "gross": "250.00",
+                            "fee": "12.50",
+                            "net": "237.50"
+                          }
+                        ],
+                        "items_truncated": false
                       },
                       {
                         "currency": "USD",
@@ -13048,7 +13149,63 @@
                               "total": "1.75"
                             }
                           ]
-                        }
+                        },
+                        "payouts": [],
+                        "items": [],
+                        "items_truncated": false
+                      }
+                    ],
+                    "balances_now": [
+                      {
+                        "currency": "GTQ",
+                        "withdrawable": "758.51",
+                        "usage": "0.00",
+                        "payouts_in_process": "0.00",
+                        "payouts_in_process_net": "0.00",
+                        "payouts_in_process_count": 0
+                      },
+                      {
+                        "currency": "USD",
+                        "withdrawable": "0.00",
+                        "usage": "25.45",
+                        "payouts_in_process": "0.00",
+                        "payouts_in_process_net": "0.00",
+                        "payouts_in_process_count": 0
+                      }
+                    ],
+                    "rates": [
+                      {
+                        "currency": "GTQ",
+                        "bps": 653,
+                        "fixed": "1.68",
+                        "source": "default"
+                      }
+                    ],
+                    "stores": [
+                      {
+                        "name": "Aurum Labs",
+                        "status": "ok",
+                        "as_of": "2026-11-27T19:00:00Z",
+                        "period_from_local": "2026-11-01",
+                        "currencies": [
+                          {
+                            "currency": "GTQ",
+                            "available": "480.14",
+                            "pending": "0.00",
+                            "lines": [
+                              {
+                                "entry_type": "store_order_payout",
+                                "total": "738.08"
+                              }
+                            ],
+                            "fees_charged": [
+                              {
+                                "entry_type": "store_commission",
+                                "total": "61.92"
+                              }
+                            ]
+                          }
+                        ]
                       }
                     ]
                   },
@@ -13078,9 +13235,11 @@
             }
           },
           "422": {
-            "description": "Month malformed or in the future (`statement_month_invalid`), or more than 50000 rows in the month (`statement_too_large`). `code` travels at the root of the body.",
+            "description": "Month malformed or in the future (`statement_month_invalid`); period mixed, reversed, longer than 366 days or in the future (`statement_period_invalid`); `since=last_payout` without any paid payout (`statement_no_payout`); or more than 50000 rows in the period (`statement_too_large`). `code` travels at the root of the body.",
             "x-error-codes": [
               "statement_month_invalid",
+              "statement_period_invalid",
+              "statement_no_payout",
               "statement_too_large"
             ],
             "content": {
@@ -13128,8 +13287,8 @@
         "tags": [
           "Billing & Consumption"
         ],
-        "summary": "Download the Monthly Statement (CSV)",
-        "description": "The same statement as `GET /users/billing/statement`, as a spreadsheet: one row per concept with its currency, never a total across currencies.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- **Language:** `Accept-Language` (`es`/`en`), falling back to the workspace's own.\n- File name `estado-de-cuenta-YYYY-MM.csv`. Not a tax document. Refused (403) under impersonation.",
+        "summary": "Download the Account Statement (CSV)",
+        "description": "The same statement as `GET /users/billing/statement`, as a spreadsheet: one row per concept with its currency, never a total across currencies.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- **Language:** `Accept-Language` (`es`/`en`), falling back to the workspace's own.\n- Same period parameters as the JSON. File name by period: `estado-de-cuenta-YYYY-MM.csv`, `estado-de-cuenta-YYYY-MM-DD_YYYY-MM-DD.csv` or `estado-de-cuenta-desde-YYYY-MM-DD.csv`. Not a tax document. Refused (403) under impersonation.",
         "operationId": "downloadBillingStatementCsv",
         "security": [
           {
@@ -13150,13 +13309,76 @@
                   "type": "null"
                 }
               ],
-              "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`.",
+              "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent (and no other period) ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`.",
               "examples": [
                 "2026-11"
               ],
               "title": "Month"
             },
-            "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`."
+            "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent (and no other period) ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`last_payout`: from the moment your last payout was paid until now (at most the last 366 days). Without any paid payout ⇒ 422 `statement_no_payout`.",
+              "examples": [
+                "last_payout"
+              ],
+              "title": "Since"
+            },
+            "description": "`last_payout`: from the moment your last payout was paid until now (at most the last 366 days). Without any paid payout ⇒ 422 `statement_no_payout`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First local day of a range, `YYYY-MM-DD` (with `to`).",
+              "examples": [
+                "2026-12-04"
+              ],
+              "title": "From"
+            },
+            "description": "First local day of a range, `YYYY-MM-DD` (with `to`)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last local day of a range, `YYYY-MM-DD`, included. `from ≤ to ≤ today`, at most 366 days. Mixing `month`, `since` and `from`/`to` ⇒ 422 `statement_period_invalid`.",
+              "examples": [
+                "2026-12-15"
+              ],
+              "title": "To"
+            },
+            "description": "Last local day of a range, `YYYY-MM-DD`, included. `from ≤ to ≤ today`, at most 366 days. Mixing `month`, `since` and `from`/`to` ⇒ 422 `statement_period_invalid`."
           },
           {
             "name": "x-user-token",
@@ -13210,9 +13432,11 @@
             }
           },
           "422": {
-            "description": "Month malformed or in the future (`statement_month_invalid`), or more than 50000 rows in the month (`statement_too_large`). `code` travels at the root of the body.",
+            "description": "Month malformed or in the future (`statement_month_invalid`); period mixed, reversed, longer than 366 days or in the future (`statement_period_invalid`); `since=last_payout` without any paid payout (`statement_no_payout`); or more than 50000 rows in the period (`statement_too_large`). `code` travels at the root of the body.",
             "x-error-codes": [
               "statement_month_invalid",
+              "statement_period_invalid",
+              "statement_no_payout",
               "statement_too_large"
             ],
             "content": {
@@ -13260,8 +13484,8 @@
         "tags": [
           "Billing & Consumption"
         ],
-        "summary": "Download the Monthly Statement (PDF)",
-        "description": "The same statement as `GET /users/billing/statement`, as a document in the workspace's brand.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- **Language:** `Accept-Language` (`es`/`en`), falling back to the workspace's own.\n- File name `estado-de-cuenta-YYYY-MM.pdf`. It is NOT an invoice nor a tax document. Refused (403) under impersonation.",
+        "summary": "Download the Account Statement (PDF)",
+        "description": "The same statement as `GET /users/billing/statement`, as a document in the workspace's brand.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- **Language:** `Accept-Language` (`es`/`en`), falling back to the workspace's own.\n- Same period parameters as the JSON. File name by period: `estado-de-cuenta-YYYY-MM.pdf`, `estado-de-cuenta-YYYY-MM-DD_YYYY-MM-DD.pdf` or `estado-de-cuenta-desde-YYYY-MM-DD.pdf`. It is NOT an invoice nor a tax document. Refused (403) under impersonation.",
         "operationId": "downloadBillingStatementPdf",
         "security": [
           {
@@ -13282,13 +13506,76 @@
                   "type": "null"
                 }
               ],
-              "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`.",
+              "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent (and no other period) ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`.",
               "examples": [
                 "2026-11"
               ],
               "title": "Month"
             },
-            "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`."
+            "description": "Month to report, `YYYY-MM`, cut in the workspace's own time zone. Absent (and no other period) ⇒ the current month. A malformed or future month answers 422 `statement_month_invalid`."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`last_payout`: from the moment your last payout was paid until now (at most the last 366 days). Without any paid payout ⇒ 422 `statement_no_payout`.",
+              "examples": [
+                "last_payout"
+              ],
+              "title": "Since"
+            },
+            "description": "`last_payout`: from the moment your last payout was paid until now (at most the last 366 days). Without any paid payout ⇒ 422 `statement_no_payout`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First local day of a range, `YYYY-MM-DD` (with `to`).",
+              "examples": [
+                "2026-12-04"
+              ],
+              "title": "From"
+            },
+            "description": "First local day of a range, `YYYY-MM-DD` (with `to`)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last local day of a range, `YYYY-MM-DD`, included. `from ≤ to ≤ today`, at most 366 days. Mixing `month`, `since` and `from`/`to` ⇒ 422 `statement_period_invalid`.",
+              "examples": [
+                "2026-12-15"
+              ],
+              "title": "To"
+            },
+            "description": "Last local day of a range, `YYYY-MM-DD`, included. `from ≤ to ≤ today`, at most 366 days. Mixing `month`, `since` and `from`/`to` ⇒ 422 `statement_period_invalid`."
           },
           {
             "name": "x-user-token",
@@ -13342,9 +13629,11 @@
             }
           },
           "422": {
-            "description": "Month malformed or in the future (`statement_month_invalid`), or more than 50000 rows in the month (`statement_too_large`). `code` travels at the root of the body.",
+            "description": "Month malformed or in the future (`statement_month_invalid`); period mixed, reversed, longer than 366 days or in the future (`statement_period_invalid`); `since=last_payout` without any paid payout (`statement_no_payout`); or more than 50000 rows in the period (`statement_too_large`). `code` travels at the root of the body.",
             "x-error-codes": [
               "statement_month_invalid",
+              "statement_period_invalid",
+              "statement_no_payout",
               "statement_too_large"
             ],
             "content": {
@@ -261587,6 +261876,107 @@
         "title": "StaffTokenPair",
         "description": "A staff session.\n\nNamed ``access_token``/``refresh_token`` deliberately: the log redactor\nmasks by FIELD NAME, so a pair that called them anything else would be\nwritten to the request log in the clear."
       },
+      "StatementAnchorPayout": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "ISO 4217 code of the payout",
+            "examples": [
+              "GTQ"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "What you received (net of the payout fee), decimal string",
+            "examples": [
+              "381.01"
+            ]
+          },
+          "released_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Released At",
+            "description": "When it was paid out",
+            "examples": [
+              "2026-12-03T17:20:00Z"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "amount",
+          "released_at"
+        ],
+        "title": "StatementAnchorPayout",
+        "description": "The payout a `since_last_payout` period starts at (D-2)."
+      },
+      "StatementBalancesNow": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "ISO 4217 code",
+            "examples": [
+              "GTQ"
+            ]
+          },
+          "withdrawable": {
+            "type": "string",
+            "title": "Withdrawable",
+            "description": "Available to withdraw now (your next payout), decimal string",
+            "examples": [
+              "6385.90"
+            ]
+          },
+          "usage": {
+            "type": "string",
+            "title": "Usage",
+            "description": "Platform usage balance now, decimal string",
+            "examples": [
+              "78.00"
+            ]
+          },
+          "payouts_in_process": {
+            "type": "string",
+            "title": "Payouts In Process",
+            "description": "Payouts asked for and not paid yet (amount taken), decimal string; NOT part of `withdrawable`",
+            "examples": [
+              "0.00"
+            ]
+          },
+          "payouts_in_process_net": {
+            "type": "string",
+            "title": "Payouts In Process Net",
+            "description": "What you will receive from those payouts, decimal string",
+            "examples": [
+              "0.00"
+            ]
+          },
+          "payouts_in_process_count": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Payouts In Process Count",
+            "description": "How many payouts are in process",
+            "default": 0,
+            "examples": [
+              0
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "withdrawable",
+          "usage",
+          "payouts_in_process",
+          "payouts_in_process_net"
+        ],
+        "title": "StatementBalancesNow",
+        "description": "Where your money is TODAY, in one currency (ECP-04, D-5). Never added across currencies."
+      },
       "StatementCostLine": {
         "properties": {
           "group": {
@@ -261693,6 +262083,39 @@
           "usage": {
             "$ref": "#/components/schemas/StatementUsage",
             "description": "Recorded movements of the usage balance"
+          },
+          "previous_payout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatementPayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your last payout paid in this currency (whenever it was), or null"
+          },
+          "payouts": {
+            "items": {
+              "$ref": "#/components/schemas/StatementPayout"
+            },
+            "type": "array",
+            "title": "Payouts",
+            "description": "Payouts whose movements of the withdrawable balance fall in the period (they add up to its payout lines)"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StatementItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Every collection credited in the period, oldest first"
+          },
+          "items_truncated": {
+            "type": "boolean",
+            "title": "Items Truncated",
+            "description": "True when there were more collections than one statement lists; the totals are still complete",
+            "default": false
           }
         },
         "type": "object",
@@ -261806,6 +262229,195 @@
         "title": "StatementIncomeLine",
         "description": "Money from customers credited in the month, for one channel and destination."
       },
+      "StatementItem": {
+        "properties": {
+          "credited_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Credited At",
+            "description": "When it was credited to you",
+            "examples": [
+              "2026-12-05T18:00:00Z"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "payment_link",
+              "api_charge",
+              "terminal",
+              "reclassify"
+            ],
+            "title": "Channel",
+            "description": "How it was collected (same values as `income.channel`)",
+            "examples": [
+              "api_charge"
+            ]
+          },
+          "destination": {
+            "type": "string",
+            "enum": [
+              "withdrawable",
+              "usage"
+            ],
+            "title": "Destination",
+            "description": "Which balance it went to",
+            "examples": [
+              "withdrawable"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "What it was for, as written when it was charged (may be empty)",
+            "default": "",
+            "examples": [
+              "Invitación digital"
+            ]
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross",
+            "description": "What the customer paid, decimal string",
+            "examples": [
+              "650.00"
+            ]
+          },
+          "fee": {
+            "type": "string",
+            "title": "Fee",
+            "description": "Commission taken, decimal string",
+            "examples": [
+              "44.13"
+            ]
+          },
+          "net": {
+            "type": "string",
+            "title": "Net",
+            "description": "What reached the balance, decimal string",
+            "examples": [
+              "605.87"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "credited_at",
+          "channel",
+          "destination",
+          "gross",
+          "fee",
+          "net"
+        ],
+        "title": "StatementItem",
+        "description": "One collection credited in the period (ECP-03, D-4)."
+      },
+      "StatementPayout": {
+        "properties": {
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At",
+            "description": "When it was asked for",
+            "examples": [
+              "2026-12-02T15:00:00Z"
+            ]
+          },
+          "released_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released At",
+            "description": "When it was paid out (or marked failed); null while in process",
+            "examples": [
+              "2026-12-03T17:20:00Z"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_process",
+              "paid",
+              "failed"
+            ],
+            "title": "Status",
+            "description": "`in_process`, `paid` or `failed` (a failed payout was returned to the balance)",
+            "examples": [
+              "paid"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Taken from the withdrawable balance (fee included), decimal string",
+            "examples": [
+              "390.00"
+            ]
+          },
+          "net_amount": {
+            "type": "string",
+            "title": "Net Amount",
+            "description": "What you receive, decimal string",
+            "examples": [
+              "381.01"
+            ]
+          },
+          "fee": {
+            "type": "string",
+            "title": "Fee",
+            "description": "Payout fee withheld, decimal string",
+            "examples": [
+              "8.99"
+            ]
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Transfer reference, when it is safe to show",
+            "examples": [
+              "TRF-2026-1203"
+            ]
+          },
+          "method_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method Label",
+            "description": "The payout method, masked",
+            "examples": [
+              "Checking •••• 3628"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "requested_at",
+          "status",
+          "amount",
+          "net_amount",
+          "fee"
+        ],
+        "title": "StatementPayout",
+        "description": "A payout of the period, or the previous one (ECP-02, D-3)."
+      },
       "StatementPeriod": {
         "properties": {
           "month": {
@@ -261841,6 +262453,69 @@
             "examples": [
               "2026-12-01T06:00:00Z"
             ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "month",
+              "since_last_payout",
+              "range"
+            ],
+            "title": "Kind",
+            "description": "How the period was asked for: `month`, `since_last_payout` or `range`. `month` above is always present: for the other kinds it is the month of `from_local`.",
+            "default": "month",
+            "examples": [
+              "month"
+            ]
+          },
+          "from_local": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Local",
+            "description": "First local day of the period, in `timezone`",
+            "examples": [
+              "2026-11-01"
+            ]
+          },
+          "to_local": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Local",
+            "description": "Last local day of the period, in `timezone` (inclusive)",
+            "examples": [
+              "2026-11-30"
+            ]
+          },
+          "anchor_payout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatementAnchorPayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `since_last_payout`: the payout the period starts at"
+          },
+          "clamped": {
+            "type": "boolean",
+            "title": "Clamped",
+            "description": "For `since_last_payout`: true when the last payout is older than 366 days and the period was cut to the last 366",
+            "default": false
           }
         },
         "type": "object",
@@ -261852,6 +262527,56 @@
         ],
         "title": "StatementPeriod",
         "description": "The month, cut in the workspace's own clock."
+      },
+      "StatementRate": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "ISO 4217 code",
+            "examples": [
+              "GTQ"
+            ]
+          },
+          "bps": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Bps",
+            "description": "Percentage in basis points (653 = 6.53 %)",
+            "examples": [
+              653
+            ]
+          },
+          "fixed": {
+            "type": "string",
+            "title": "Fixed",
+            "description": "Fixed charge per collection, decimal string",
+            "examples": [
+              "1.68"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "agreement",
+              "default"
+            ],
+            "title": "Source",
+            "description": "`agreement` (agreed for your account) or `default` (the space's)",
+            "examples": [
+              "default"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "bps",
+          "fixed",
+          "source"
+        ],
+        "title": "StatementRate",
+        "description": "The collection commission that applies today to a new collection (ECP-04, D-6)."
       },
       "StatementResponse": {
         "properties": {
@@ -261875,6 +262600,30 @@
             "type": "array",
             "title": "Currencies",
             "description": "One block per currency, alphabetical; empty when nothing moved"
+          },
+          "balances_now": {
+            "items": {
+              "$ref": "#/components/schemas/StatementBalancesNow"
+            },
+            "type": "array",
+            "title": "Balances Now",
+            "description": "Where your money is today, by currency (does not depend on the period)"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/StatementRate"
+            },
+            "type": "array",
+            "title": "Rates",
+            "description": "The collection commission that applies today, by currency"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/StatementStore"
+            },
+            "type": "array",
+            "title": "Stores",
+            "description": "Your own stores (at most 3), each from its own ledger; never added to the rest"
           }
         },
         "type": "object",
@@ -261884,6 +262633,153 @@
         ],
         "title": "StatementResponse",
         "description": "The monthly statement of the authenticated user."
+      },
+      "StatementStore": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The store's name",
+            "examples": [
+              "Aurum Labs"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Status",
+            "description": "`unavailable` when the store's ledger could not be read for this period",
+            "examples": [
+              "ok"
+            ]
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of",
+            "description": "Freshness of the store's data, as the store reports it",
+            "examples": [
+              "2026-12-15T16:00:00Z"
+            ]
+          },
+          "period_from_local": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period From Local",
+            "description": "First local day its movements cover (whole days)",
+            "examples": [
+              "2026-11-29"
+            ]
+          },
+          "currencies": {
+            "items": {
+              "$ref": "#/components/schemas/StatementStoreCurrency"
+            },
+            "type": "array",
+            "title": "Currencies",
+            "description": "One block per currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status"
+        ],
+        "title": "StatementStore",
+        "description": "A store you own, read from its own ledger (ECP-05, D-7). Never added to the balances above."
+      },
+      "StatementStoreCurrency": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "ISO 4217 code",
+            "examples": [
+              "GTQ"
+            ]
+          },
+          "available": {
+            "type": "string",
+            "title": "Available",
+            "description": "Store balance available today, decimal string",
+            "examples": [
+              "480.14"
+            ]
+          },
+          "pending": {
+            "type": "string",
+            "title": "Pending",
+            "description": "Store balance pending today, decimal string",
+            "examples": [
+              "0.00"
+            ]
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/StatementStoreLine"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Movements of the period by kind"
+          },
+          "fees_charged": {
+            "items": {
+              "$ref": "#/components/schemas/StatementStoreLine"
+            },
+            "type": "array",
+            "title": "Fees Charged",
+            "description": "Informative: what the store's sales paid in the period (gross, commission, delivery margin); not part of the balance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "available",
+          "pending"
+        ],
+        "title": "StatementStoreCurrency"
+      },
+      "StatementStoreLine": {
+        "properties": {
+          "entry_type": {
+            "type": "string",
+            "title": "Entry Type",
+            "description": "Kind of movement of the store balance",
+            "examples": [
+              "store_order_payout"
+            ]
+          },
+          "total": {
+            "type": "string",
+            "title": "Total",
+            "description": "Signed total of the period, decimal string",
+            "examples": [
+              "738.08"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_type",
+          "total"
+        ],
+        "title": "StatementStoreLine"
       },
       "StatementTotalLine": {
         "properties": {

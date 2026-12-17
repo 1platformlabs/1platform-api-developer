@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.216.0"
+    "version": "PRODv5.218.0"
   },
   "servers": [
     {
@@ -97547,6 +97547,326 @@
               }
             },
             "x-error-code-location": "root"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/identity-verifications": {
+      "post": {
+        "tags": [
+          "Identity verification"
+        ],
+        "summary": "Start an identity verification",
+        "description": "Opens a hosted verification session for one person (`subject_ref`) and returns where to send them. If the person already has a session still open, the same verification is returned (same `id`) with its language and return URL updated. Whether to reuse an open one is the integrator's decision.\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` (capability `identity.verify`, tenant scope). Everything created or read stays inside the key's workspace.",
+        "operationId": "createIdentityVerification",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`",
+              "title": "Authorization"
+            },
+            "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityVerificationCreate"
+              },
+              "example": {
+                "subject_ref": "01a27d43-bdcd-7551-b0a0-643f69a1b72b",
+                "language": "es",
+                "callback_url": "https://store.example.com/auth/verify-identity/return"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Session opened",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_IdentityVerificationCreated_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6760a1b2c3d4e5f600000001",
+                    "redirect_url": "https://verify.example.com/session/abc",
+                    "status": "pending"
+                  },
+                  "msg": "Identity verification created"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, unknown, revoked or expired service key",
+            "x-error-codes": [
+              "service_key_invalid"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks `identity.verify` or the tenant scope",
+            "x-error-codes": [
+              "service_capability_missing",
+              "service_scope_invalid"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this key",
+            "x-error-codes": [
+              "identity_verification_rate_limited"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure (neutral code)",
+            "x-error-codes": [
+              "identity_verification_error"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity verification is unavailable: not configured, unreachable, or the session was refused",
+            "x-error-codes": [
+              "identity_verification_unavailable"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
+    },
+    "/api/v1/identity-verifications/{verification_id}": {
+      "get": {
+        "tags": [
+          "Identity verification"
+        ],
+        "summary": "Read an identity verification",
+        "description": "Asks the provider for the current decision, stores what it says and returns it. `identity_fingerprint` is present only with `status=approved` and a usable document number; it is an HMAC that is different for every workspace. The document number is never returned nor stored.\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` (capability `identity.verify`, tenant scope). Everything created or read stays inside the key's workspace.",
+        "operationId": "getIdentityVerification",
+        "parameters": [
+          {
+            "name": "verification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Core id",
+              "title": "Verification Id"
+            },
+            "description": "Core id"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`",
+              "title": "Authorization"
+            },
+            "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_IdentityVerificationOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6760a1b2c3d4e5f600000001",
+                    "subject_ref": "01a27d43-bdcd-7551-b0a0-643f69a1b72b",
+                    "status": "approved",
+                    "document_country": "GTM",
+                    "document_type": "national_id",
+                    "identity_fingerprint": "9f2c000000000000000000000000000000000000000000000000000000000000",
+                    "fingerprint_version": 1,
+                    "warnings": [],
+                    "document_expired": false,
+                    "created_at": "2026-12-15T10:00:00Z",
+                    "updated_at": "2026-12-15T10:05:00Z"
+                  },
+                  "msg": "Identity verification retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, unknown, revoked or expired service key",
+            "x-error-codes": [
+              "service_key_invalid"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks `identity.verify` or the tenant scope",
+            "x-error-codes": [
+              "service_capability_missing",
+              "service_scope_invalid"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such verification in this workspace (the same answer for another workspace's id)",
+            "x-error-codes": [
+              "identity_verification_not_found"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this key",
+            "x-error-codes": [
+              "identity_verification_rate_limited"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure (neutral code)",
+            "x-error-codes": [
+              "identity_verification_error"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Identity verification is unavailable: not configured, unreachable, or the session was refused",
+            "x-error-codes": [
+              "identity_verification_unavailable"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "x-rate-limit": [
@@ -234076,6 +234396,206 @@
         "title": "I18nLanguagesResponse",
         "description": "Public response shape for ``GET /dashboard/i18n`` (language index)."
       },
+      "IdentityVerificationCreate": {
+        "properties": {
+          "subject_ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9:_.\\-]{1,120}$",
+            "title": "Subject Ref",
+            "description": "Opaque identifier of the person in the integrator's system",
+            "examples": [
+              "01a27d43-bdcd-7551-b0a0-643f69a1b72b"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ],
+            "title": "Language",
+            "description": "Language of the hosted verification page"
+          },
+          "callback_url": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Callback Url",
+            "description": "Absolute URL the person is returned to (https outside dev/test)",
+            "examples": [
+              "https://store.example.com/auth/verify-identity/return"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_ref",
+          "language",
+          "callback_url"
+        ],
+        "title": "IdentityVerificationCreate"
+      },
+      "IdentityVerificationCreated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Identifier of the verification in the Core"
+          },
+          "redirect_url": {
+            "type": "string",
+            "title": "Redirect Url",
+            "description": "Hosted page the person must be sent to"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "in_review",
+                  "approved",
+                  "declined",
+                  "expired"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "Canonical status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "redirect_url",
+          "status"
+        ],
+        "title": "IdentityVerificationCreated"
+      },
+      "IdentityVerificationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Verification id, used to read it back"
+          },
+          "subject_ref": {
+            "type": "string",
+            "title": "Subject Ref",
+            "description": "Opaque reference to the person being verified, as sent by the integrator"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "in_review",
+                  "approved",
+                  "declined",
+                  "expired"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "Canonical status, or null when the provider reported an unknown one"
+          },
+          "document_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Country",
+            "description": "ISO-3 issuing country"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "passport",
+                  "national_id",
+                  "driver_license",
+                  "residence_permit"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Type",
+            "description": "Kind of document presented, once the provider reports it"
+          },
+          "identity_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity Fingerprint",
+            "description": "64-hex fingerprint of the document, per workspace. Only with status approved and a usable document number"
+          },
+          "fingerprint_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint Version",
+            "description": "Version of the fingerprint scheme; null when there is no fingerprint"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Canonical warnings: duplicate_face, duplicate_document, liveness_failed, document_rejected"
+          },
+          "document_expired": {
+            "type": "boolean",
+            "title": "Document Expired",
+            "description": "True when the presented document is past its expiry date",
+            "default": false
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the verification was created (UTC)"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "When the verification last changed (UTC)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "subject_ref",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "IdentityVerificationOut"
+      },
       "ImportConflict": {
         "properties": {
           "row": {
@@ -268917,6 +269437,70 @@
         ],
         "title": "SuccessResponse[I18nLanguagesResponse]"
       },
+      "SuccessResponse_IdentityVerificationCreated_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/IdentityVerificationCreated",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[IdentityVerificationCreated]"
+      },
+      "SuccessResponse_IdentityVerificationOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/IdentityVerificationOut",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[IdentityVerificationOut]"
+      },
       "SuccessResponse_ImportOut_": {
         "properties": {
           "success": {
@@ -296658,6 +297242,10 @@
     {
       "name": "Invoice integrations",
       "description": "The storefront's machine door into electronic invoicing, with a platform service key: issue, read, void and close by hand the invoice of a store order, with the business of the store's owner and at most once per order reference. Only stores the platform registered. Not for browsers nor panels."
+    },
+    {
+      "name": "Identity verification",
+      "description": "Identity verification of the people of a workspace, with a workspace service key: open a hosted verification session and read its decision, including a per-workspace fingerprint of the document (never the document number). Server to server. Not for browsers nor panels."
     },
     {
       "name": "Knowledge Base",

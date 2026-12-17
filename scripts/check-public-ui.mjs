@@ -50,14 +50,28 @@ const SNAPSHOT_REQUIREMENTS = [
   {code: 'SNAPSHOT_API_MOBILE', name: 'api-mobile-390.jpg', width: 390, height: 844},
 ];
 
+const INVALID_DIMENSIONS = {width: 0, height: 0};
+const JPEG_FRAME_MARKERS = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+
+function isPng(bytes) {
+  return bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) && bytes.subarray(12, 16).toString() === 'IHDR';
+}
+
 /** Read the capture's real container, not its extension. CUA emits JPEG. */
 function imageDimensions(bytes) {
-  const invalid = {width: 0, height: 0};
-  if (bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) && bytes.subarray(12, 16).toString() === 'IHDR') {
-    return {width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20)};
-  }
-  if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8) return invalid;
-  const frameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  if (isPng(bytes)) return {width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20)};
+  if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8) return INVALID_DIMENSIONS;
+  return jpegDimensions(bytes);
+}
+
+function jpegFrameDimensions(bytes, offset, length) {
+  if (length < 7) return INVALID_DIMENSIONS;
+  return {width: bytes.readUInt16BE(offset + 5), height: bytes.readUInt16BE(offset + 3)};
+}
+
+function jpegDimensions(bytes) {
+  const invalid = INVALID_DIMENSIONS;
+  const frameMarkers = JPEG_FRAME_MARKERS;
   let offset = 2;
   while (offset + 4 <= bytes.length) {
     if (bytes[offset] !== 0xff) return invalid;
@@ -67,9 +81,7 @@ function imageDimensions(bytes) {
     if (offset + 2 > bytes.length || marker === 0xd9 || marker === 0xda) return invalid;
     const length = bytes.readUInt16BE(offset);
     if (length < 2 || offset + length > bytes.length) return invalid;
-    if (frameMarkers.has(marker)) {
-      return length >= 7 ? {width: bytes.readUInt16BE(offset + 5), height: bytes.readUInt16BE(offset + 3)} : invalid;
-    }
+    if (frameMarkers.has(marker)) return jpegFrameDimensions(bytes, offset, length);
     offset += length;
   }
   return invalid;

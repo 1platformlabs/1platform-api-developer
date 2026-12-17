@@ -1,0 +1,146 @@
+---
+title: Verificación de identidad
+description: Verifique la identidad de las personas de su sistema con una clave de servicio — inicie la verificación, lea el resultado y use la huella del documento para detectar cuentas duplicadas.
+sidebar_position: 10
+---
+
+# Verificación de identidad
+
+<p className="lead">Envíe a una persona a una página de verificación alojada por One Platform, donde presenta su documento y se valida que es ella. Después lea la decisión desde su servidor: el estado, el tipo de documento y una huella que le permite detectar si el mismo documento ya se usó en otra cuenta de su sistema.</p>
+
+**Quién puede hacerlo.** Su **servidor**, con una **clave de servicio** (`ak-svc-…`) que tiene la capacidad
+`identity.verify`. Es un canal de servidor a servidor: no lo llame desde un navegador, una app ni un panel, porque la
+clave quedaría expuesta. Los ejemplos usan `$BASE_URL` como lo define
+[Convenciones](/docs/saas/1platform-api/reference/convenciones) y `$SERVICE_KEY` para la clave.
+
+## La clave de servicio
+
+- La emite el **equipo de One Platform** para un espacio de trabajo, con la capacidad `identity.verify`. No se
+  genera desde el Panel ni por la API. Pídala a su contacto de One Platform.
+- Pertenece a **un espacio de trabajo**: todo lo que crea o lee queda dentro de ese espacio.
+- Va **tal cual** en `Authorization: Bearer $SERVICE_KEY`. A diferencia de las claves de aplicación y de usuario, no
+  se canjea por un token, y estas operaciones no llevan `x-user-token`.
+- Vence: cada clave se emite con una vigencia de hasta 90 días. Pida la siguiente antes del vencimiento y prepare su
+  servidor para cambiarla sin cortar el servicio (por ejemplo, con una clave actual y una siguiente en su
+  configuración).
+- Guárdela como un secreto del servidor. No la escriba en registros ni en el código fuente.
+
+## Cómo funciona
+
+1. Su servidor inicia la verificación de una persona con `POST /identity-verifications`. La respuesta trae el
+   `id` de la verificación y la `redirect_url` de la página de verificación.
+2. Usted envía a la persona a la `redirect_url`. Allí presenta su documento y completa la prueba de que es ella.
+3. Al terminar, la página la devuelve a su `callback_url`.
+4. Su servidor lee el resultado con `GET /identity-verifications/{id}`. Esa lectura consulta la decisión en el
+   momento, la guarda y se la devuelve.
+5. Si la decisión es `approved`, compare la huella con las que ya tiene para decidir si es una cuenta duplicada.
+
+**El resultado se conoce releyendo.** One Platform no le envía un aviso cuando la decisión cambia. Vuelva a leer la
+verificación cuando la persona regresa a su `callback_url`, cuando muestra el estado en su aplicación y, para las que
+quedaron pendientes, en una conciliación periódica.
+
+## Iniciar una verificación
+
+```bash
+curl -X POST "$BASE_URL/identity-verifications" \
+  -H "Authorization: Bearer $SERVICE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"subject_ref": "01a27d43-bdcd-7551-b0a0-643f69a1b72b", "language": "es", "callback_url": "https://su-sitio.com/verificacion/regreso"}'
+```
+
+- **`subject_ref`**: el identificador de la persona en **su** sistema, por ejemplo el `id` de su usuario. Es
+  opaco: letras sin acentos, números y `:`, `_`, `.`, `-`, hasta 120 caracteres. No use el correo, el nombre ni otro dato
+  personal.
+- **`language`**: el idioma de la página de verificación, `es` o `en`.
+- **`callback_url`**: la URL absoluta, con `https`, a la que vuelve la persona al terminar.
+
+La respuesta `201` trae en `data` el `id` (guárdelo junto a su usuario: es lo que usa para leer el resultado), la
+`redirect_url` y el `status` inicial.
+
+### Reintentos
+
+Si la persona **todavía tiene abierta** una verificación, iniciar otra con el mismo `subject_ref` devuelve la misma
+verificación (el mismo `id`), con el idioma y la `callback_url` de la llamada nueva. Si la anterior **ya terminó**
+(aprobada, rechazada o vencida), se abre una verificación nueva.
+
+Por eso, para retomar una verificación en curso, no vuelva a iniciarla: guarde la `redirect_url` de la primera
+respuesta, lea la verificación y, si sigue `pending`, vuelva a enviar a la persona a esa misma URL. Decidir cuándo
+permitir un intento nuevo es parte de su integración.
+
+## Leer el resultado
+
+```bash
+curl "$BASE_URL/identity-verifications/$VERIFICATION_ID" \
+  -H "Authorization: Bearer $SERVICE_KEY"
+```
+
+En `data` vienen el `subject_ref` que usted envió, el estado y lo que se sabe del documento. El cuerpo completo está
+en la [Referencia de API](/api-reference/1platform-api#tag/identity-verification).
+
+### Estados
+
+| `status` | Qué significa |
+|---|---|
+| `pending` | La persona todavía no terminó, o la decisión aún no está |
+| `in_review` | La verificación está en revisión |
+| `approved` | La identidad se verificó |
+| `declined` | La verificación se rechazó |
+| `expired` | La sesión venció sin terminar |
+| `null` | Llegó un estado que One Platform no reconoce. Conserve el último estado que usted tenía y vuelva a leer más tarde |
+
+### Documento y advertencias
+
+- **`document_type`**: `passport`, `national_id`, `driver_license` o `residence_permit`, cuando ya se conoce.
+- **`document_country`**: el país emisor en código ISO de tres letras (por ejemplo, `GTM`).
+- **`document_expired`**: `true` si el documento presentado ya estaba vencido.
+- **`warnings`**: una lista, vacía si no hay nada que señalar, con cualquiera de estos valores:
+
+| Advertencia | Qué señala |
+|---|---|
+| `duplicate_face` | Se detectó el mismo rostro en otra verificación |
+| `duplicate_document` | Se detectó el mismo documento en otra verificación |
+| `liveness_failed` | No se pudo comprobar que había una persona real frente a la cámara |
+| `document_rejected` | El documento no se aceptó |
+
+El número del documento **nunca** se devuelve ni se guarda.
+
+## La huella para detectar duplicados
+
+Con `status` `approved`, la verificación trae **`identity_fingerprint`**: una huella de 64 caracteres hexadecimales
+que se calcula a partir del país, el tipo y el número del documento, y **`fingerprint_version`**, la versión del
+cálculo. Dos verificaciones aprobadas del mismo documento, en el mismo espacio de trabajo, dan la misma huella.
+
+- **Es por espacio de trabajo.** El mismo documento da huellas distintas en dos espacios de trabajo: sirve para
+  comparar dentro del suyo, no entre espacios.
+- **No es el número del documento** ni permite reconstruirlo.
+- **Puede venir en `null`** aunque la verificación esté aprobada: la licencia de conducir (`driver_license`) nunca
+  trae huella, porque su número se repite entre emisores y daría duplicados falsos, y tampoco la trae un documento
+  sin un número utilizable. Si quiere excluir más tipos de documento de su control de duplicados, puede hacerlo.
+- **Guárdela junto a `fingerprint_version`.** Compare sólo huellas de la misma versión.
+
+Para impedir dos cuentas con la misma persona, guarde la huella en su base con una restricción de unicidad dentro
+de su sistema y rechace (o envíe a revisión) la verificación aprobada cuya huella ya pertenece a otra cuenta.
+
+## Errores
+
+Estas operaciones traen el código de error en `code`, en la **raíz** de la respuesta (ver
+[Formato de respuesta](/docs/saas/1platform-api/reference/response-format)).
+
+| HTTP | `code` | Cuándo |
+|---|---|---|
+| `401` | `service_key_invalid` | Falta la clave, no existe, se revocó o venció |
+| `403` | `service_capability_missing` | La clave no tiene la capacidad `identity.verify` |
+| `403` | `service_scope_invalid` | La clave no pertenece a un espacio de trabajo |
+| `404` | `identity_verification_not_found` | No hay una verificación con ese `id` en su espacio de trabajo. Es la misma respuesta si el `id` es de otro espacio |
+| `422` | — | El cuerpo no es válido, por ejemplo una `callback_url` sin `https` o un `language` fuera de `es` y `en`. Usa la forma `detail` de los [errores de validación](/docs/saas/1platform-api/reference/response-format) |
+| `429` | `identity_verification_rate_limited` | Superó el límite de llamadas de su clave. Espere y reintente |
+| `503` | `identity_verification_unavailable` | La verificación no está disponible en este momento o no se pudo abrir la sesión. Reintente más tarde |
+
+## Operaciones
+
+| Operación | Para qué |
+|---|---|
+| `POST /identity-verifications` | Iniciar la verificación de una persona y obtener la página a la que enviarla |
+| `GET /identity-verifications/{id}` | Leer el estado, el documento, las advertencias y la huella |
+
+Las dos operaciones, con sus cuerpos y respuestas: [Referencia de API → Identity verification](/api-reference/1platform-api#tag/identity-verification).

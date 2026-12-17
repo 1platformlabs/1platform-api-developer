@@ -16,6 +16,7 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {load} from 'cheerio';
 import {searchLabelFindings} from './search-label.mjs';
+import {measureRoutes, parseRegistry, parseRoutes} from './route-js.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const BUILD = join(ROOT, 'build');
@@ -24,22 +25,22 @@ const CSS_DIR = join(BUILD, 'assets', 'css');
 const SNAPSHOT_DIR = join(ROOT, 'tests', 'visual', 'infrastructure-branding');
 
 const BOOT_JS_BUDGET = 180 * 1024;
-// The total grows with the page count: every doc is its own lazily-loaded
-// chunk, fetched only when visited (the boot budget above is what every page
-// pays). Measured 2026-10-01: origin/main 378,806 gzip bytes over 38 docs; the
-// per-product reorganisation 416,177 over 50 docs. SRV-07 adds nine guide
-// pages and one product category (2026-10-06): 445,308 gzip bytes over 62 docs (53 in the base).
-// The 2026-10-20 code-grounded audit corrected all 63 pages: 468,566 gzip bytes
-// (453,307 before), the growth spread over per-page doc chunks; main.js and
-// runtime~main.js did not grow. Raised to 470 KiB by owner decision.
-// 2026-11-04: the AI/MCP integration (#90) left main at the limit and the Nube
-// guide (#91) adds its own 2,596-byte doc chunk: 483,816 gzip bytes. Raised to
-// 475 KiB by owner decision.
-// 2026-11-22: the Prospección product page (vertical-prospeccion, PRS-13) adds its
-// own doc chunk: 489,761 gzip bytes (main 484,088 with the same PROD OpenAPI).
-// Raised to 480 KiB by owner decision.
-// This content allowance does not raise the boot or CSS budgets.
-const TOTAL_JS_BUDGET = 500 * 1024; // 480→500 KiB por decisión del dueño (2026-11-24, cupones-motor-core): el total suma el JS de cada página de docs
+// What a reader pays beyond the boot files. Until 2026-12-17 this gate summed
+// EVERY file in build/assets/js (TOTAL_JS_BUDGET) and was raised at nearly every
+// new page: 378,806 gzip bytes over 38 docs (2026-10-01) → 525,011 over 77
+// routes (2026-12-17, issue #138), with main/runtime flat. Each doc is its own
+// lazily-loaded chunk fetched only when visited, so the sum measured page count,
+// not weight. Measured on 7027474 (scripts/route-js.mjs, build manifests):
+//  - heaviest route (boot + its whole route chain): 216,214 gzip bytes
+//    (/docs/saas/1platform-api/redes-sociales/); boot alone 180,140;
+//  - platform JS (everything except each page's own MDX chunk: boot, theme,
+//    sidebar metadata, search, Scalar host, shared components): 251,651;
+//  - per-page MDX content: 273,360 over the pages, ~2–7 KB each, linear.
+// The two budgets below leave ~12% margin and do not grow with content:
+// a new dependency loaded by any page or lazily by the shell trips one of them
+// (control negativo del #138: +32 KB gzip en DocItem ⇒ ambas en rojo).
+const ROUTE_JS_BUDGET = 240 * 1024;
+const PLATFORM_JS_BUDGET = 272 * 1024;
 const CSS_BUDGET = 25 * 1024;
 
 const SNAPSHOT_REQUIREMENTS = [
@@ -49,14 +50,28 @@ const SNAPSHOT_REQUIREMENTS = [
   {code: 'SNAPSHOT_API_MOBILE', name: 'api-mobile-390.jpg', width: 390, height: 844},
 ];
 
+const INVALID_DIMENSIONS = {width: 0, height: 0};
+const JPEG_FRAME_MARKERS = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+
+function isPng(bytes) {
+  return bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) && bytes.subarray(12, 16).toString() === 'IHDR';
+}
+
 /** Read the capture's real container, not its extension. CUA emits JPEG. */
 function imageDimensions(bytes) {
-  const invalid = {width: 0, height: 0};
-  if (bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) && bytes.subarray(12, 16).toString() === 'IHDR') {
-    return {width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20)};
-  }
-  if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8) return invalid;
-  const frameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  if (isPng(bytes)) return {width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20)};
+  if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8) return INVALID_DIMENSIONS;
+  return jpegDimensions(bytes);
+}
+
+function jpegFrameDimensions(bytes, offset, length) {
+  if (length < 7) return INVALID_DIMENSIONS;
+  return {width: bytes.readUInt16BE(offset + 5), height: bytes.readUInt16BE(offset + 3)};
+}
+
+function jpegDimensions(bytes) {
+  const invalid = INVALID_DIMENSIONS;
+  const frameMarkers = JPEG_FRAME_MARKERS;
   let offset = 2;
   while (offset + 4 <= bytes.length) {
     if (bytes[offset] !== 0xff) return invalid;
@@ -66,9 +81,7 @@ function imageDimensions(bytes) {
     if (offset + 2 > bytes.length || marker === 0xd9 || marker === 0xda) return invalid;
     const length = bytes.readUInt16BE(offset);
     if (length < 2 || offset + length > bytes.length) return invalid;
-    if (frameMarkers.has(marker)) {
-      return length >= 7 ? {width: bytes.readUInt16BE(offset + 5), height: bytes.readUInt16BE(offset + 3)} : invalid;
-    }
+    if (frameMarkers.has(marker)) return jpegFrameDimensions(bytes, offset, length);
     offset += length;
   }
   return invalid;
@@ -95,7 +108,7 @@ function auditAccess(name, html) {
   return findings;
 }
 
-function audit({docsHtml, quickHtml, apiHtml, css, bootJs, totalJs, totalCss, snapshotDimensions}) {
+function audit({docsHtml, quickHtml, apiHtml, css, bootJs, routeJs, platformJs, totalCss, snapshotDimensions}) {
   const findings = [];
   const requireText = (code, haystack, needle) => {
     if (!haystack.includes(needle)) findings.push(`${code}: missing ${needle}`);
@@ -167,8 +180,11 @@ function audit({docsHtml, quickHtml, apiHtml, css, bootJs, totalJs, totalCss, sn
   if (bootJs > BOOT_JS_BUDGET) {
     findings.push(`BOOT_JS_BUDGET: ${bootJs} > ${BOOT_JS_BUDGET} gzip bytes`);
   }
-  if (totalJs > TOTAL_JS_BUDGET) {
-    findings.push(`TOTAL_JS_BUDGET: ${totalJs} > ${TOTAL_JS_BUDGET} gzip bytes`);
+  if (routeJs.bytes > ROUTE_JS_BUDGET) {
+    findings.push(`ROUTE_JS_BUDGET: ${routeJs.path} loads ${routeJs.bytes} > ${ROUTE_JS_BUDGET} gzip bytes`);
+  }
+  if (platformJs > PLATFORM_JS_BUDGET) {
+    findings.push(`PLATFORM_JS_BUDGET: ${platformJs} > ${PLATFORM_JS_BUDGET} gzip bytes`);
   }
   if (totalCss > CSS_BUDGET) {
     findings.push(`CSS_BUDGET: ${totalCss} > ${CSS_BUDGET} gzip bytes`);
@@ -202,13 +218,69 @@ if (process.argv.includes('--self-test')) {
   png.writeUInt32BE(1100, 20);
   assert.deepEqual(imageDimensions(png), {width: 1440, height: 1100});
   assert.deepEqual(imageDimensions(png.subarray(0, 20)), {width: 0, height: 0});
+  // Per-route measure: nested chain, content vs platform, fail-closed manifests.
+  const routesText = [
+    'export default [',
+    '  {',
+    "    path: '/docs',",
+    "    component: ComponentCreator('/docs', 'aaa'),",
+    '    routes: [',
+    '      {',
+    "        path: '/docs/a',",
+    "        component: ComponentCreator('/docs/a', 'bbb'),",
+    '        exact: true',
+    '      },',
+    '      {',
+    "        path: '/docs/b',",
+    "        component: ComponentCreator('/docs/b', 'ccc'),",
+    '      }',
+    '    ]',
+    '  },',
+    '  {',
+    "    path: '*',",
+    "    component: ComponentCreator('*'),",
+    '  },',
+    '];',
+  ].join('\n');
+  const seededRoutes = parseRoutes(routesText);
+  assert.deepEqual(seededRoutes, [
+    {path: '/docs/a', keys: ['/docs-aaa', '/docs/a-bbb']},
+    {path: '/docs/b', keys: ['/docs-aaa', '/docs/b-ccc']},
+  ]);
+  const registryText = [
+    '  "lay00001": [() => import(/* x */ "@theme/DocRoot"), "@theme/DocRoot", require.resolveWeak("@theme/DocRoot")],',
+    '  "pga00001": [() => import(/* x */ "@site/docs/a.mdx"), "@site/docs/a.mdx", require.resolveWeak("@site/docs/a.mdx")],',
+    '  "pgb00001": [() => import(/* x */ "@site/docs/b.md"), "@site/docs/b.md", require.resolveWeak("@site/docs/b.md")],',
+    '  "cfg00001": [() => import(/* x */ "@generated/docusaurus.config"), "@generated/docusaurus.config", require.resolveWeak("@generated/docusaurus.config")],',
+  ].join('\n');
+  const sizes = {'assets/js/main.js': 100, 'assets/js/lay.js': 20, 'assets/js/pga00001.h.js': 7, 'assets/js/pgb00001.h.js': 3, 'assets/js/vendor.js': 50, 'assets/js/lazy.js': 40};
+  const seeded = {
+    routes: seededRoutes,
+    chunkNames: {'/docs-aaa': {__comp: 'lay00001', config: 'cfg00001'}, '/docs/a-bbb': {content: 'pga00001'}, '/docs/b-ccc': {content: 'pgb00001'}},
+    manifest: {
+      origins: {lay00001: [1], pga00001: [5, 2], pgb00001: [3], styles: [1, 2, 3]},
+      assets: {1: {js: [{file: 'assets/js/lay.js'}]}, 2: {js: [{file: 'assets/js/pga00001.h.js'}]}, 3: {js: [{file: 'assets/js/pgb00001.h.js'}]}, 5: {js: [{file: 'assets/js/vendor.js'}]}},
+    },
+    sources: parseRegistry(registryText),
+    gzipOf: (file) => sizes[file],
+    bootFiles: ['assets/js/main.js'],
+    allFiles: Object.keys(sizes),
+  };
+  assert.deepEqual(measureRoutes(seeded), {heaviest: {path: '/docs/a', bytes: 177}, routes: 2, total: 220, content: 10, platform: 210});
+  assert.throws(() => measureRoutes({...seeded, chunkNames: {}}), /missing from routesChunkNames/);
+  const {cfg00001: _config, ...withoutConfig} = seeded.sources;
+  assert.throws(() => measureRoutes({...seeded, sources: withoutConfig}), /neither client-manifest/);
+  assert.throws(() => measureRoutes({...seeded, sources: {}}), /no doc-page content/);
+  assert.throws(() => measureRoutes({...seeded, routes: parseRoutes('')}), /no leaf route/);
+
   const findings = audit({
     docsHtml: '<meta name="robots" content="noindex">',
     quickHtml: '',
     apiHtml: '<meta name="robots" content="noindex">',
     css: '',
     bootJs: BOOT_JS_BUDGET + 1,
-    totalJs: TOTAL_JS_BUDGET + 1,
+    routeJs: {path: '/seeded', bytes: ROUTE_JS_BUDGET + 1},
+    platformJs: PLATFORM_JS_BUDGET + 1,
     totalCss: CSS_BUDGET + 1,
     snapshotDimensions: Object.fromEntries(
       SNAPSHOT_REQUIREMENTS.map(({code}) => [code, {width: 0, height: 0}]),
@@ -221,8 +293,8 @@ if (process.argv.includes('--self-test')) {
     'DOC_ACCESS_NAV', 'API_ACCESS_NAV', 'DOC_ACCESS_FOOTER', 'API_ACCESS_FOOTER',
     'DOC_PRIMARY_CTA', 'DOC_API_CTA', 'DOC_CTA_SEMANTICS', 'DOC_LEAD', 'DOC_PRODUCTS', 'DOC_SECTIONS', 'API_LANG', 'API_CANONICAL',
     'API_HREFLANG_ES', 'API_HREFLANG_DEFAULT', 'API_SHELL', 'API_SEARCH',
-    'REDUCED_MOTION', 'FOCUS_VISIBLE', 'COLLAPSED_SEARCH_QUERY', 'COLLAPSED_SEARCH_QUERY_MOBILE', 'SCALAR_CODE_SURFACE', 'SCALAR_MARKDOWN_CODE', 'BOOT_JS_BUDGET', 'TOTAL_JS_BUDGET',
-    'CSS_BUDGET', 'GUIDE_PROFILE', 'GUIDE_APP_JWT', 'GUIDE_USER_JWT', 'DOC_ONE_H1', 'API_ONE_H1', 'DOC_INDEXABLE', 'API_INDEXABLE', ...SNAPSHOT_REQUIREMENTS.map(({code}) => code),
+    'REDUCED_MOTION', 'FOCUS_VISIBLE', 'COLLAPSED_SEARCH_QUERY', 'COLLAPSED_SEARCH_QUERY_MOBILE', 'SCALAR_CODE_SURFACE', 'SCALAR_MARKDOWN_CODE', 'BOOT_JS_BUDGET', 'ROUTE_JS_BUDGET',
+    'PLATFORM_JS_BUDGET',     'CSS_BUDGET', 'GUIDE_PROFILE', 'GUIDE_APP_JWT', 'GUIDE_USER_JWT', 'DOC_ONE_H1', 'API_ONE_H1', 'DOC_INDEXABLE', 'API_INDEXABLE', ...SNAPSHOT_REQUIREMENTS.map(({code}) => code),
   ];
   const silent = expected.filter((code) => !codes.has(code));
   if (silent.length) {
@@ -275,7 +347,29 @@ const bootJs = bootNames.reduce(
   (total, name) => total + gzipSync(readFileSync(join(JS_DIR, name))).length,
   0,
 );
-const totalJs = gzipFiles(JS_DIR, (name) => name.endsWith('.js'));
+const DOCUSAURUS = join(ROOT, '.docusaurus');
+const gzipCache = new Map();
+const gzipOf = (file) => {
+  if (!gzipCache.has(file)) gzipCache.set(file, gzipSync(readFileSync(join(BUILD, file))).length);
+  return gzipCache.get(file);
+};
+let routeMeasure;
+try {
+  routeMeasure = measureRoutes({
+    routes: parseRoutes(readFileSync(join(DOCUSAURUS, 'routes.js'), 'utf8')),
+    chunkNames: JSON.parse(readFileSync(join(DOCUSAURUS, 'routesChunkNames.json'), 'utf8')),
+    manifest: JSON.parse(readFileSync(join(DOCUSAURUS, 'client-manifest.json'), 'utf8')),
+    sources: parseRegistry(readFileSync(join(DOCUSAURUS, 'registry.js'), 'utf8')),
+    gzipOf,
+    bootFiles: bootNames.map((name) => `assets/js/${name}`),
+    allFiles: jsFiles.map((name) => `assets/js/${name}`),
+  });
+} catch (error) {
+  console.error(`preflight failed: cannot measure per-route JS (${error.message}); run pnpm build in this checkout first`);
+  process.exit(1);
+}
+const routeJs = routeMeasure.heaviest;
+const platformJs = routeMeasure.platform;
 const totalCss = gzipFiles(CSS_DIR, (name) => name.endsWith('.css'));
 const snapshotDimensions = Object.fromEntries(
   SNAPSHOT_REQUIREMENTS.map(({code, name}) => {
@@ -283,7 +377,7 @@ const snapshotDimensions = Object.fromEntries(
   }),
 );
 
-const findings = audit({docsHtml, quickHtml, apiHtml, css, bootJs, totalJs, totalCss, snapshotDimensions});
+const findings = audit({docsHtml, quickHtml, apiHtml, css, bootJs, routeJs, platformJs, totalCss, snapshotDimensions});
 if (findings.length) {
   findings.forEach((finding) => console.error(`FAIL ${finding}`));
   process.exit(1);
@@ -291,6 +385,7 @@ if (findings.length) {
 
 console.log('ok   docs and API reference public contracts');
 console.log(`ok   first-party boot JS ${bootJs}/${BOOT_JS_BUDGET} gzip bytes`);
-console.log(`ok   total first-party JS ${totalJs}/${TOTAL_JS_BUDGET} gzip bytes`);
+console.log(`ok   heaviest route JS ${routeJs.bytes}/${ROUTE_JS_BUDGET} gzip bytes (${routeJs.path}, ${routeMeasure.routes} routes)`);
+console.log(`ok   platform JS ${platformJs}/${PLATFORM_JS_BUDGET} gzip bytes (excludes ${routeMeasure.content} bytes of per-page content; all files ${routeMeasure.total})`);
 console.log(`ok   compiled CSS ${totalCss}/${CSS_BUDGET} gzip bytes`);
 console.log(`ok   ${SNAPSHOT_REQUIREMENTS.length} review artifacts at their declared viewports (dimensions only; fidelity is a separate browser review)`);

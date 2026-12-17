@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.218.0"
+    "version": "PRODv5.219.0"
   },
   "servers": [
     {
@@ -44874,6 +44874,22 @@
         ],
         "parameters": [
           {
+            "name": "network",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "social",
+                "search"
+              ],
+              "type": "string",
+              "description": "Which authorisation to disconnect: `social` (default) or `search`. A search authorisation whose credential was copied to the workspace's search account is never revoked at the network, and is refused while that account is linked.",
+              "default": "social",
+              "title": "Network"
+            },
+            "description": "Which authorisation to disconnect: `social` (default) or `search`. A search authorisation whose credential was copied to the workspace's search account is never revoked at the network, and is refused while that account is linked."
+          },
+          {
             "name": "x-user-token",
             "in": "header",
             "required": false,
@@ -45043,6 +45059,129 @@
               }
             },
             "x-error-code-location": "data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Advertising is not available for this workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Ads",
+          "Ads"
+        ],
+        "summary": "Start the OAuth authorization of a network (social or search)",
+        "description": "Generate a PKCE OAuth consent URL for `network` (`social` when omitted — same as `GET /ads/connection/authorize`). The `search` dialog is for an administrator of the workspace (not \"viewing as\") with the search engine enabled; it asks for offline access.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min",
+        "operationId": "startAdsNetworkAuthorize",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdsAuthorizeRequest"
+              },
+              "example": {
+                "network": "search"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OAuth consent URL generated",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "authorize_url": "https://accounts.example.com/o/oauth2/auth?client_id=...&state=..."
+                  },
+                  "msg": "Open this URL to authorize ads integration"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Search: not an administrator, or the search engine is not enabled for this workspace",
+            "x-error-codes": [
+              "module_disabled",
+              "ads_workspace_admin_required",
+              "ads_network_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
           },
           "422": {
             "description": "Validation Error",
@@ -45886,6 +46025,521 @@
         },
         "x-rate-limit": [
           "200/minute"
+        ]
+      }
+    },
+    "/api/v1/ads/account-links": {
+      "get": {
+        "tags": [
+          "Ads",
+          "Ads"
+        ],
+        "summary": "The workspace's ad accounts, one entry per network",
+        "description": "For every user of the workspace. One item per network (`social`, `search`): `available` = the network can run on the platform; `enabled` = this workspace's switch; `link` = the workspace's live account on that network, or `null`; `can_manage` = this caller may link or unlink it (an administrator, not \"viewing as\"; for `search`, also enabled); for `search`, `authorized_by_me` = this caller has their OWN live search authorisation (required to create or publish a search campaign). Never a token nor an account id.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 200 req/min",
+        "operationId": "listAdsAccountLinks",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ad accounts per network",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "network": "social",
+                        "available": true,
+                        "enabled": true,
+                        "can_manage": true
+                      },
+                      {
+                        "network": "search",
+                        "available": true,
+                        "enabled": true,
+                        "can_manage": true,
+                        "authorized_by_me": true,
+                        "link": {
+                          "status": "active",
+                          "account_name": "Mi tienda — Buscador",
+                          "currency": "USD",
+                          "linked_at": "2026-12-04T15:00:00+00:00",
+                          "linked_by_me": true
+                        }
+                      }
+                    ]
+                  },
+                  "msg": "Ad accounts retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "200/minute"
+        ]
+      }
+    },
+    "/api/v1/ads/account-links/search/candidates": {
+      "get": {
+        "tags": [
+          "Ads",
+          "Ads"
+        ],
+        "summary": "Search accounts the administrator can link",
+        "description": "Accounts the administrator's own search authorisation reaches DIRECTLY — manager accounts are excluded. `needs_authorization: true` ⇒ authorise first (`POST /ads/connection/authorize` with `network: search`). Administrator only, never while \"viewing as\".\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 40 req/min",
+        "operationId": "listAdsSearchAccountCandidates",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Linkable search accounts",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "account_id": "1234567890",
+                        "name": "Mi tienda",
+                        "currency": "USD",
+                        "time_zone": "America/Guatemala"
+                      }
+                    ],
+                    "needs_authorization": false
+                  },
+                  "msg": "Search accounts retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an administrator of the workspace, or the search engine is not enabled",
+            "x-error-codes": [
+              "module_disabled",
+              "ads_workspace_admin_required",
+              "ads_network_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The search engine is not available right now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "40/minute"
+        ]
+      }
+    },
+    "/api/v1/ads/account-links/search": {
+      "post": {
+        "tags": [
+          "Ads",
+          "Ads"
+        ],
+        "summary": "Link the workspace's search account",
+        "description": "Links (or, for the SAME account, refreshes) the workspace's search account, chosen from the candidates. One live search account per workspace; one workspace per search account. Without `account_id` (or with no body) it RECONNECTS the workspace's search account in `needs_reconnection` with the administrator's new authorisation; with none waiting, 422 `ads_search_invalid_spec` (`field: account_id`). Administrator only, never while \"viewing as\".\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min",
+        "operationId": "linkAdsSearchAccount",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AdsSearchLinkRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              },
+              "example": {
+                "account_id": "1234567890"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Search account linked",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "status": "active",
+                    "account_name": "Mi tienda — Buscador",
+                    "currency": "USD",
+                    "linked_at": "2026-12-04T15:00:00+00:00",
+                    "linked_by_me": true
+                  },
+                  "msg": "Search account linked"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an administrator of the workspace, or the search engine is not enabled",
+            "x-error-codes": [
+              "module_disabled",
+              "ads_workspace_admin_required",
+              "ads_network_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Another search account is linked here, the account is linked to another workspace, no authorisation, or the account is not one of this authorisation's",
+            "x-error-codes": [
+              "ads_account_link_exists",
+              "ads_account_already_linked",
+              "ads_account_not_available"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "A manager account was chosen, or no account id and nothing to reconnect",
+            "x-error-codes": [
+              "ads_search_manager_account",
+              "ads_search_invalid_spec"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The search engine is not available right now, or linking is not enabled yet",
+            "x-error-codes": [
+              "ads_link_index_pending"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Ads",
+          "Ads"
+        ],
+        "summary": "Unlink the workspace's search account",
+        "description": "Refused while a campaign on it is not settled. Never revokes the credential at the network. Administrator only, never while \"viewing as\".\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min",
+        "operationId": "unlinkAdsSearchAccount",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search account unlinked",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "unlinked": true
+                  },
+                  "msg": "Search account unlinked"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an administrator of the workspace",
+            "x-error-codes": [
+              "module_disabled",
+              "ads_workspace_admin_required"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "A campaign on this account is not settled yet",
+            "x-error-codes": [
+              "ads_account_link_in_use"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
         ]
       }
     },
@@ -46884,7 +47538,7 @@
           "Ads"
         ],
         "summary": "Create a campaign draft",
-        "description": "Creates a draft. Touches neither the advertising network nor the balance.\n\n**Conversations on WhatsApp (`objective: messages`)**, when offered to the workspace: send `sales_channel_id` (a WhatsApp channel of the workspace), `daily_budget`, a window longer than 24 hours and `ads` (2 to `max_ads_per_campaign`), and neither `creative` nor `destination_url`. Example:\n\n```json\n{\"name\":\"Tanda 1\",\"objective\":\"messages\",\"audience\":{\"country\":\"GT\"},\"sales_channel_id\":\"6750aaaa000000000000c001\",\"daily_budget\":\"60.00\",\"starts_at\":\"2026-12-05T12:00:00Z\",\"ends_at\":\"2026-12-19T06:00:00Z\",\"ads\":[{\"code\":\"OP-C1\",\"headline\":\"Cobros sin fricción\",\"body\":\"Cobra por enlace\",\"prefill_message\":\"Hola, vi el anuncio OP-C1\"},{\"code\":\"OP-C2\",\"headline\":\"Factura al instante\",\"body\":\"Tu factura sale sola\"}]}\n```",
+        "description": "Creates a draft. Touches neither the advertising network nor the balance.\n\nThe body is discriminated by `kind`:\n- `social` (the default when `kind` is omitted) — the social-network campaign shown in the example.\n- `search` — an ad on the search engine, on the workspace's OWN linked search account (`account_mode: own`, paid directly, never funded). Only a workspace administrator, not \"viewing as\", with the search engine enabled and linked. Body: `name`, `end_date` (YYYY-MM-DD, last day in the account's zone), `daily_budget`, `total_cap`, optional `starts_at` (date, default today) and `search`: `keywords` (1-50, `match` exact/phrase/broad, `third_party_brand`), `negatives` (0-100), `headlines` (3-15, ≤30 chars), `descriptions` (2-4, ≤90), `final_url` (https, a site of the workspace — never fetched), `languages` (1-3), `countries` (1-10), `blocked_terms` (0-50), optional `max_cpc`. Example:\n\n```json\n{\"kind\": \"search\", \"name\": \"Creadores — alternativa\", \"starts_at\": \"2027-01-01\", \"end_date\": \"2027-01-31\", \"daily_budget\": \"10.00\", \"total_cap\": \"300.00\", \"search\": {\"keywords\": [{\"text\": \"sell digital products\", \"match\": \"phrase\", \"third_party_brand\": false}, {\"text\": \"otra marca alternative\", \"match\": \"phrase\", \"third_party_brand\": true}], \"negatives\": [{\"text\": \"login\", \"match\": \"phrase\"}], \"headlines\": [\"Sell your art, keep more\", \"Your creator shop in minutes\", \"Get paid in your currency\"], \"descriptions\": [\"Create your page, sell and get paid.\", \"No monthly fees.\"], \"final_url\": \"https://mitienda.example/creators\", \"languages\": [\"en\", \"es\"], \"countries\": [\"US\", \"GT\"], \"blocked_terms\": [], \"max_cpc\": \"1.50\"}}\n```\n\nAn ad text containing a blocked term or a `third_party_brand` keyword is refused with `ads_search_blocked_term`; an invalid search body answers `ads_search_invalid_spec` with `data.field`.\n\n**Conversations on WhatsApp (`objective: messages`)**, when offered to the workspace: send `sales_channel_id` (a WhatsApp channel of the workspace), `daily_budget`, a window longer than 24 hours and `ads` (2 to `max_ads_per_campaign`), and neither `creative` nor `destination_url`. Example:\n\n```json\n{\"name\":\"Tanda 1\",\"objective\":\"messages\",\"audience\":{\"country\":\"GT\"},\"sales_channel_id\":\"6750aaaa000000000000c001\",\"daily_budget\":\"60.00\",\"starts_at\":\"2026-12-05T12:00:00Z\",\"ends_at\":\"2026-12-19T06:00:00Z\",\"ads\":[{\"code\":\"OP-C1\",\"headline\":\"Cobros sin fricción\",\"body\":\"Cobra por enlace\",\"prefill_message\":\"Hola, vi el anuncio OP-C1\"},{\"code\":\"OP-C2\",\"headline\":\"Factura al instante\",\"body\":\"Tu factura sale sola\"}]}\n```",
         "operationId": "createAdsCampaign",
         "security": [
           {
@@ -46916,7 +47570,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdsCampaignCreateRequest"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AdsCampaignCreateRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AdsSearchCampaignCreateRequest"
+                  }
+                ],
+                "title": "Body"
               },
               "example": {
                 "name": "Promo julio",
@@ -46940,7 +47602,7 @@
         },
         "responses": {
           "201": {
-            "description": "Campaign created (status `draft`)",
+            "description": "Campaign created (status `draft`). A `search` body answers the search shape: {\"id\": \"6690aaaa000000000000a002\", \"kind\": \"search\", \"network\": \"search\", \"account_mode\": \"own\", \"name\": \"Creadores — alternativa\", \"status\": \"draft\", \"currency\": \"USD\", \"starts_at\": \"2027-01-01T06:00:00Z\", \"ends_at\": \"2027-02-01T05:59:59Z\", \"end_date\": \"2027-01-31\", \"daily_budget\": \"10.00\", \"total_cap\": \"300.00\", \"spent_amount\": \"0.00\", \"search\": {\"keywords\": [{\"text\": \"sell digital products\", \"match\": \"phrase\", \"third_party_brand\": false}, {\"text\": \"otra marca alternative\", \"match\": \"phrase\", \"third_party_brand\": true}], \"negatives\": [{\"text\": \"login\", \"match\": \"phrase\"}], \"headlines\": [\"Sell your art, keep more\", \"Your creator shop in minutes\", \"Get paid in your currency\"], \"descriptions\": [\"Create your page, sell and get paid.\", \"No monthly fees.\"], \"final_url\": \"https://mitienda.example/creators\", \"languages\": [\"en\", \"es\"], \"countries\": [\"US\", \"GT\"], \"blocked_terms\": [], \"max_cpc\": \"1.50\"}, \"review\": [], \"delivery\": {\"state\": \"draft\", \"reason\": null}, \"spend_synced_at\": null, \"closed_at\": null, \"close_reason\": null, \"can_fund\": false, \"can_publish\": true, \"can_pause\": false, \"can_resume\": false, \"can_close\": false, \"events\": [{\"status\": \"draft\", \"at\": \"2026-12-04T15:00:00Z\", \"source\": \"merchant\", \"note\": \"Created\"}], \"created_at\": \"2026-12-04T15:00:00Z\", \"updated_at\": \"2026-12-04T15:00:00Z\"}",
             "content": {
               "application/json": {
                 "schema": {
@@ -47019,9 +47681,11 @@
             }
           },
           "403": {
-            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "description": "Search: not an administrator of the workspace, or the search engine is not enabled for it",
             "x-error-codes": [
-              "module_disabled"
+              "module_disabled",
+              "ads_workspace_admin_required",
+              "ads_network_disabled"
             ],
             "content": {
               "application/json": {
@@ -47030,7 +47694,7 @@
                 }
               }
             },
-            "x-error-code-location": "data"
+            "x-error-code-location": "root_or_data"
           },
           "404": {
             "description": "The chosen objective is not offered to this workspace, or the WhatsApp channel is not one of its own",
@@ -47048,11 +47712,12 @@
             "x-error-code-location": "root_or_data"
           },
           "409": {
-            "description": "No brand connected, campaign quota reached, the workspace ad account needs renewing, or the campaign would outlive its access",
+            "description": "No brand connected, campaign quota reached, the workspace ad account needs renewing, the campaign would outlive its access, or (search) no search account linked",
             "x-error-codes": [
               "ads_account_not_available",
               "ads_campaign_beyond_link_horizon",
-              "sales_channel_phone_unknown"
+              "sales_channel_phone_unknown",
+              "ads_network_not_linked"
             ],
             "content": {
               "application/json": {
@@ -47064,9 +47729,12 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "Validation error, or a WhatsApp campaign out of its rules (number of ads, repeated codes, a link or a creative, 24 hours or less, an image not uploaded to the campaign). `data.details.code` names the ad when one is at fault.",
+            "description": "Validation error, or a WhatsApp campaign out of its rules (number of ads, repeated codes, a link or a creative, 24 hours or less, an image not uploaded to the campaign; `data.details.code` names the ad), or for search: an invalid spec (with `data.field`), a blocked term in the ad text, or a destination outside the workspace's sites",
             "x-error-codes": [
-              "ads_payload_invalid"
+              "ads_payload_invalid",
+              "ads_search_invalid_spec",
+              "ads_search_blocked_term",
+              "ads_search_destination_not_allowed"
             ],
             "content": {
               "application/json": {
@@ -47729,11 +48397,12 @@
             "x-error-code-location": "root_or_data"
           },
           "409": {
-            "description": "State or in-flight conflict; balance in another currency than the ad account; an administrator funding a campaign on the workspace's own account",
+            "description": "State or in-flight conflict; balance in another currency than the ad account; an administrator funding a campaign on the workspace's own account; a search campaign on the workspace's own search account (paid directly, `ads_own_account_no_funding`)",
             "x-error-codes": [
               "ads_currency_mismatch",
               "ads_admin_cannot_fund",
-              "ads_account_not_available"
+              "ads_account_not_available",
+              "ads_own_account_no_funding"
             ],
             "content": {
               "application/json": {
@@ -61102,6 +61771,118 @@
             "description": "Authorize the network first",
             "x-error-codes": [
               "social_connection_required"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/social/connection/{network}/shared-pages": {
+      "get": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Pages that share the caller's network authorization",
+        "description": "Facebook only (other networks answer an empty list). The network keeps the pages a person grants per person, not per workspace: authorizing again and leaving a page unticked takes it away from every workspace that person connected. This lists the pages connected with the caller's own Facebook authorization, here and in other workspaces, so the panel can ask to keep them ticked before the consent dialog and say which ones lost the grant after it (`status` `needs_reconnect`). `in_this_workspace` is false for a page connected elsewhere; that workspace is never named. Empty when the caller has not authorized Facebook in this workspace yet. Workspace administrators only. Rate limit: 240/minute.",
+        "operationId": "listSocialSharedPages",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "network",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 20,
+              "description": "Network to connect: one of the networks `GET /social/config` lists.",
+              "title": "Network"
+            },
+            "description": "Network to connect: one of the networks `GET /social/config` lists."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shared pages",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "external_id": "900000000000001",
+                      "network": "facebook",
+                      "display_name": "Clínica Ejemplo",
+                      "status": "needs_reconnect",
+                      "in_this_workspace": false
+                    }
+                  ],
+                  "msg": "Shared pages"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a workspace administrator",
+            "x-error-codes": [
+              "module_disabled",
+              "social_admin_required"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "404": {
+            "description": "Unknown network",
+            "x-error-codes": [
+              "social_not_found"
             ],
             "content": {
               "application/json": {
@@ -101383,8 +102164,8 @@
         "tags": [
           "Conversions"
         ],
-        "summary": "Receive a paid-order notice from a connected store (server-to-server)",
-        "description": "A connected store reports that an order was paid.\n\n- **Auth:** an HMAC-SHA256 over the RAW body under the source's signing secret, checked before the body is read as data. `bower_v1`: `X-Bowerbird-Signature` (bare hex of HMAC over `timestamp + \".\" + body`) and `X-Bowerbird-Timestamp` (ISO-8601 with offset, ±300 s). `generic_v1`: `X-Conversion-Signature: t=<unix>,v1=<hex>` (HMAC over `t + \".\" + body`, ±300 s).\n- **Routing:** `{inbound_token}` names the source; a rotated token keeps working for 72 hours.\n- **Refusals:** every refusal answers the same `401` body, whatever the cause.\n- **Idempotent:** the same order reported twice answers `duplicate` and records nothing new.\n- **`503`:** conversions are switched off for the workspace; the store should retry.\n- **Rate limit:** 1200 req/min per inbound URL.",
+        "summary": "Receive a paid-order or sign-up notice from a connected store (server-to-server)",
+        "description": "A connected store reports that an order was paid.\n\n- **Auth:** an HMAC-SHA256 over the RAW body under the source's signing secret, checked before the body is read as data. `bower_v1`: `X-Bowerbird-Signature` (bare hex of HMAC over `timestamp + \".\" + body`) and `X-Bowerbird-Timestamp` (ISO-8601 with offset, ±300 s). `generic_v1`: `X-Conversion-Signature: t=<unix>,v1=<hex>` (HMAC over `t + \".\" + body`, ±300 s).\n- **Routing:** `{inbound_token}` names the source; a rotated token keeps working for 72 hours.\n- **Refusals:** every refusal answers the same `401` body, whatever the cause.\n- **Idempotent:** the same order reported twice answers `duplicate` and records nothing new.\n- **Sign-ups (`bower_v1`):** `X-Bowerbird-Event: creator.signed_up` with `{\"event\":\"creator.signed_up\",\"external_id\":\"signup:<id>\",\"signed_up_at\":\"<iso>\",\"click\":{\"gclid\":\"<id>\"}|null}` records a sign-up (no amount, in the source's first currency); idempotent by `external_id` too.\n- **`503`:** conversions are switched off for the workspace; the store should retry.\n- **Rate limit:** 1200 req/min per inbound URL.",
         "operationId": "receiveConversionNotice",
         "parameters": [
           {
@@ -101473,7 +102254,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Notice handled. `accepted` recorded it, `duplicate` had it already, `ignored` was not a payment.",
+            "description": "Notice handled. `accepted` recorded it, `duplicate` had it already, `ignored` was neither a payment nor a sign-up.",
             "content": {
               "application/json": {
                 "schema": {
@@ -136570,7 +137351,7 @@
           "Platform Admin"
         ],
         "summary": "Campaigns whose settlement is on hold (staff)",
-        "description": "Every campaign whose refund (and resale credit) is on hold, oldest block first. `reason`: `token_unavailable` — the workspace ad account lost its access (re-linking the same account, or releasing the link, resolves it); `currency_mismatch` — the spend is reported in another currency (resolves on its own when the figure matches again). `app_id` narrows it to one workspace (the campaign owner's). `account_mode` says whose ad account runs it; `link_app_id` is the workspace that owns that account (`null` on the platform account). Amounts are decimal strings, dates ISO 8601.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "description": "Every campaign whose refund (and resale credit) is on hold, oldest block first. `reason`: `token_unavailable` — the workspace ad account lost its access (re-linking the same account, or releasing the link, resolves it); `currency_mismatch` — the spend is reported in another currency (resolves on its own when the figure matches again). `app_id` narrows it to one workspace (the campaign owner's). `account_mode` says whose ad account runs it (`platform`, `workspace`, or `own` — the workspace's own search account, paid directly, with no refund nor resale credit); `link_app_id` is the workspace that owns that account (`null` on the platform account). Amounts are decimal strings, dates ISO 8601.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
         "operationId": "listPlatformAdsBlockedSettlements",
         "security": [
           {
@@ -208191,6 +208972,26 @@
         "title": "AdsAudienceInput",
         "description": "Geography only in v1 (D-6).\n\nAge/gender/interest fields are absent STRUCTURALLY, not merely unused:\nwidening the audience forces reasoning about the network's special-ad\ncategory rules, and a field that silently arrives and is dropped is how\nthat reasoning gets skipped."
       },
+      "AdsAuthorizeRequest": {
+        "properties": {
+          "network": {
+            "type": "string",
+            "enum": [
+              "social",
+              "search"
+            ],
+            "title": "Network",
+            "description": "Which network to authorise: `social` (default) or `search`.",
+            "default": "social"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AdsAuthorizeRequest",
+        "example": {
+          "network": "search"
+        }
+      },
       "AdsBrandSelectRequest": {
         "properties": {
           "brand_ref": {
@@ -208226,6 +209027,13 @@
       },
       "AdsCampaignCreateRequest": {
         "properties": {
+          "kind": {
+            "type": "string",
+            "const": "social",
+            "title": "Kind",
+            "description": "`social` (the default when omitted) — ads on social networks.",
+            "default": "social"
+          },
           "name": {
             "type": "string",
             "maxLength": 120,
@@ -208333,6 +209141,7 @@
           "ends_at"
         ],
         "title": "AdsCampaignCreateRequest",
+        "description": "The SOCIAL campaign create body — unchanged, plus an optional ``kind``.\n\n``kind`` is optional on purpose (D-12): the panel in production creates\nwithout it, and the union's discriminator reads its absence as ``social``.",
         "example": {
           "audience": {
             "city": "Guatemala",
@@ -208894,6 +209703,289 @@
           "reference"
         ],
         "title": "AdsResalePayoutRequest"
+      },
+      "AdsSearchCampaignCreateRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "search",
+            "title": "Kind",
+            "description": "`search` — ads on the search engine."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "description": "Internal name, shown only to the owner."
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At",
+            "description": "First day (account's zone). Default: today."
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "End Date",
+            "description": "Last day, inclusive (YYYY-MM-DD, account's zone)."
+          },
+          "daily_budget": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Daily Budget",
+            "description": "Per-day budget, account currency."
+          },
+          "total_cap": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Total Cap",
+            "description": "The most the campaign may spend in total."
+          },
+          "search": {
+            "$ref": "#/components/schemas/AdsSearchSpecInput",
+            "description": "Keywords, negatives, ad texts, destination, languages and countries."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "end_date",
+          "daily_budget",
+          "total_cap",
+          "search"
+        ],
+        "title": "AdsSearchCampaignCreateRequest",
+        "description": "``kind: \"search\"`` — a campaign on the workspace's own search account (``own``).\n\nNo ``objective``/``audience``/``creative``/``destination_url``: those are the\nsocial network's shape (D-12). The client never sends ``provider`` nor\n``account_mode``: the server seals them by ``kind``."
+      },
+      "AdsSearchKeywordInput": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Text",
+            "description": "What people search for."
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "phrase",
+              "broad"
+            ],
+            "title": "Match",
+            "description": "Match type: `exact`, `phrase` or `broad`."
+          },
+          "third_party_brand": {
+            "type": "boolean",
+            "title": "Third Party Brand",
+            "description": "The keyword is another company's brand. Allowed as a keyword, never in the ad text: the server refuses a headline or description that contains it (D-8).",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "match"
+        ],
+        "title": "AdsSearchKeywordInput"
+      },
+      "AdsSearchLinkRequest": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 1,
+                "pattern": "^[0-9]{3}-?[0-9]{3}-?[0-9]{4}$|^[0-9]{1,20}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id",
+            "description": "An account id from `GET /ads/account-links/search/candidates`. Omit it to RECONNECT: after re-authorising, the workspace's search account waiting in `needs_reconnection` is linked again with the new authorisation."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AdsSearchLinkRequest",
+        "example": {
+          "account_id": "1234567890"
+        }
+      },
+      "AdsSearchNegativeInput": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Text",
+            "description": "A search the ad must NOT show for."
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "phrase",
+              "broad"
+            ],
+            "title": "Match",
+            "description": "Match type: `exact`, `phrase` or `broad`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "match"
+        ],
+        "title": "AdsSearchNegativeInput"
+      },
+      "AdsSearchSpecInput": {
+        "properties": {
+          "keywords": {
+            "items": {
+              "$ref": "#/components/schemas/AdsSearchKeywordInput"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Keywords",
+            "description": "1 to 50 keywords."
+          },
+          "negatives": {
+            "items": {
+              "$ref": "#/components/schemas/AdsSearchNegativeInput"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Negatives",
+            "description": "Up to 100 negative keywords."
+          },
+          "headlines": {
+            "items": {
+              "type": "string",
+              "maxLength": 30,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 15,
+            "minItems": 3,
+            "title": "Headlines",
+            "description": "3 to 15 headlines of up to 30 characters."
+          },
+          "descriptions": {
+            "items": {
+              "type": "string",
+              "maxLength": 90,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Descriptions",
+            "description": "2 to 4 descriptions of up to 90 characters."
+          },
+          "final_url": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Final Url",
+            "description": "Absolute `https://` page the ad opens: a site of this workspace (or a host staff allowed). The server never fetches it."
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Languages",
+            "description": "1 to 3 ISO-639-1 codes, e.g. `en`."
+          },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Countries",
+            "description": "1 to 10 ISO-3166 alpha-2 codes, e.g. `US`."
+          },
+          "blocked_terms": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Blocked Terms",
+            "description": "Terms the ad text may never contain."
+          },
+          "max_cpc": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Cpc",
+            "description": "Optional maximum cost per click, in the account's currency."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "keywords",
+          "headlines",
+          "descriptions",
+          "final_url",
+          "languages",
+          "countries"
+        ],
+        "title": "AdsSearchSpecInput",
+        "description": "What a search campaign targets and says. Every limit is declared here (L-178c)."
       },
       "AdsWorkspaceAccountRequest": {
         "properties": {

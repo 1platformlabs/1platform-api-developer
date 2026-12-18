@@ -1,6 +1,6 @@
 ---
 title: Webhooks — cuerpo saliente
-description: El cuerpo que One Platform envía a su endpoint cuando una transacción cambia de estado, los valores de status y cómo llevarlos a su propia máquina de estados.
+description: El cuerpo que One Platform envía a su endpoint cuando una transacción cambia de estado o la activación de facturación se resuelve, los valores de status y cómo llevarlos a su propia máquina de estados.
 sidebar_position: 8
 ---
 
@@ -38,7 +38,7 @@ Si configuró un `body_template`, recibe lo que definió en él: el cuerpo canó
 plantilla. Ver [Plantilla del cuerpo](#body-template).
 
 `status` es el estado al que pasó la transacción con ese cambio y coincide con `event`: `on_approved` viaja con
-`"status": "approved"`, `on_refunded` con `"refunded"`, y así con los siete. Los reintentos de una misma entrega
+`"status": "approved"`, `on_refunded` con `"refunded"`, y así con los siete eventos de pago. Los reintentos de una misma entrega
 repiten los mismos bytes del cuerpo. Aun así, enrute por `event`.
 
 ## Campos
@@ -116,7 +116,72 @@ que permite calcular la firma sobre el cuerpo crudo. Ver
 La entrega tiene reintentos limitados y requiere conciliación; ver
 [Reintentos y entrega](/docs/saas/1platform-api/reference/retry-and-delivery). Su receptor **debe** deduplicar.
 
-Deduplique siempre por `(transaction_id, event)`. `merchant_reference` sirve para encontrar su pedido, no para
+En los eventos de pago, deduplique siempre por `(transaction_id, event)`. `merchant_reference` sirve para encontrar su pedido, no para
 deduplicar: una misma transacción emite varios eventos con la misma referencia.
 
 En el historial durable habilitado, `X-1Platform-Event-Id` es la identidad estable para deduplicar; conserva el mismo payload durante los reintentos. La firma y el timestamp pueden cambiar por intento. Consulte [Entrega y recuperación](/docs/saas/1platform-api/plataforma/webhooks-entregas).
+
+## Avisos de activación de facturación {#avisos-de-activacion-de-facturacion}
+
+Dos eventos avisan el resultado de la prueba de activación de la
+[facturación electrónica](/docs/saas/1platform-api/facturacion-electronica/emitir-una-factura#paso-3--verifica-el-código-y-espera-a-que-quede-lista).
+No se refieren a una transacción: su sujeto es el comercio.
+
+| Evento | Cuándo llega |
+|---|---|
+| `on_invoicing_ready` | La factura de prueba se certificó y el comercio quedó activo |
+| `on_invoicing_failed` | La prueba necesita su atención; trae el motivo en `reason` |
+
+Se configuran con `PUT /webhooks/config/events`, como los demás, con la URL de un dominio registrado. Se envían siempre
+por `POST` y con cuerpo fijo: otro `method` o un `body_template` no vacío (`{}` cuenta como vacío) responde `422`.
+
+```json
+{
+  "event": "on_invoicing_ready",
+  "event_id": "evt_9c1f0a7e2b",
+  "business_id": "66f1a2b3c4d5e6f7a8b9c0d1",
+  "nit": "1234567",
+  "timestamp": "2026-12-17T20:44:00+00:00"
+}
+```
+
+`on_invoicing_failed` trae los mismos campos y suma `reason`:
+
+```json
+{
+  "event": "on_invoicing_failed",
+  "event_id": "evt_3b7d5e1a40",
+  "business_id": "66f1a2b3c4d5e6f7a8b9c0d1",
+  "nit": "1234567",
+  "reason": "signature_required",
+  "timestamp": "2026-12-17T20:44:00+00:00"
+}
+```
+
+| Campo | Úselo para |
+|---|---|
+| `event` | Enrutar dentro de su receptor |
+| `event_id` | **Deduplicar.** Identifica el aviso y no cambia entre reintentos |
+| `business_id` | Encontrar el comercio |
+| `nit` | El NIT del comercio |
+| `reason` | Sólo en `on_invoicing_failed`: el motivo |
+| `timestamp` | Momento en que se generó el aviso (ISO 8601 con zona horaria) |
+
+| `reason` | Qué hacer |
+|---|---|
+| `signature_invalid` | El certificado de firma no es válido: suba uno nuevo |
+| `signature_required` | Falta la firma: complete la activación subiendo el certificado |
+| `verification_exhausted` | La prueba agotó sus intentos: reanude la activación |
+
+Las cabeceras son las mismas que las de los eventos de pago: `X-Webhook-Signature` y `X-Webhook-Timestamp`
+([Seguridad de webhooks](/docs/saas/1platform-api/reference/webhooks-security)) y `X-1Platform-Event-Id`.
+
+### Reintentos, duplicados y desorden {#reintentos-de-los-avisos-de-activacion}
+
+- Si su receptor no responde `2xx`, el aviso se reintenta hasta 10 veces, con el mismo `event_id` y los mismos bytes.
+  Pasados los intentos automáticos, puede reenviarlo a mano mientras la URL del evento siga siendo la misma
+  ([Entrega y recuperación](/docs/saas/1platform-api/plataforma/webhooks-entregas)).
+- **Deduplique por `event_id`**, no por `(transaction_id, event)`: estos avisos no traen `transaction_id`.
+- Los avisos pueden llegar en desorden. `on_invoicing_ready` es definitivo: si ya lo recibió, ignore cualquier
+  `on_invoicing_failed` posterior del mismo comercio.
+- Cuando llega `on_invoicing_ready`, `GET /businesses/{businessId}/invoicing/activation` ya responde `ready` en `true`.

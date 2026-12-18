@@ -21,7 +21,7 @@ explícita del desarrollador.
 
 1. `GET /api/v1/businesses` (`listBusinessesForUser`) para el `businessId`.
 2. `GET /api/v1/businesses/{businessId}/invoicing/activation`: sin activación, emitir responde `409`. La activación
-   se hace una sola vez; el orden está en la guía.
+   se hace una sola vez; el orden está en la guía. Tras validar el código, One Platform certifica una factura de prueba de Q1.00 a Consumidor Final que se anula sola; hasta entonces `ready` es `false`, `ready_at` es `null` y `verification` dice en qué va. Excluya de su conciliación las facturas con `is_activation_test` en `true`. No prometa plazos de activación.
 3. `GET /api/v1/businesses/{businessId}/branches` para elegir la sucursal.
 4. `POST /api/v1/businesses/{businessId}/invoices` (`createInvoice`) para emitir.
 5. `GET /api/v1/businesses/{businessId}/invoices/{invoiceId}` (`getInvoice`) para el resultado certificado y

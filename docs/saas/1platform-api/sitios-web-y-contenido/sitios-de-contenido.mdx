@@ -1,0 +1,162 @@
+---
+title: Sitios de contenido que generan ingresos
+description: Cree un blog o un directorio servido por One Platform y active sus anuncios, enlaces de referidos, páginas estándar y productos de su tienda.
+sidebar_position: 4
+---
+
+# Sitios de contenido que generan ingresos
+
+Un sitio de contenido es un blog (o un directorio, que incluye el blog) servido por One Platform en un dominio de su cuenta. Su dueño lo monetiza desde su propia cuenta: pega el identificador de AdSense, crea enlaces de referidos, publica las páginas que pide una red de anuncios y destaca productos de su tienda. Esta guía recorre ese orden. Los ejemplos usan las variables de [Convenciones](/docs/saas/1platform-api/reference/convenciones) y `$WEBSITE_ID` es el `website_id` del sitio. Todas las operaciones del dueño llevan los dos tokens y actúan sobre sitios del usuario del token: un sitio ajeno, inexistente o con un identificador mal formado responde igual, `404` con `blog_not_found`.
+
+## Paso 1 — Crear el sitio
+
+`POST /users/websites/blogs` crea el blog en el dominio raíz de uno de sus dominios activos (no un subdominio ni un dominio sólo de correo). El sitio nace publicado, en el idioma elegido y con sus páginas de privacidad y de presentación ya publicadas, escritas con el nombre de la marca.
+
+```bash
+curl -X POST "$BASE_URL/users/websites/blogs" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "domain": "clinicas.example.com",
+    "language": "es",
+    "brand_name": "Clínicas de Ejemplo",
+    "region": "MX",
+    "directory": {"base": "clinicas", "singular": "clínica", "plural": "clínicas"}
+  }'
+```
+
+- `store_url` es opcional: con él, el llamado a la acción del sitio abre su tienda; sin él, el sitio no tiene ese botón.
+- `region` es el país de sus lectores, en dos letras mayúsculas. Los planes de contenido analizan las búsquedas de ese país (consulte [Palabras derivadas y publicación automática](/docs/saas/1platform-api/sitios-web-y-contenido/temas-y-palabras-derivadas)). Se cambia después con `PATCH /users/websites/{website_id}/landing`. Un país cuyas búsquedas no se pueden analizar responde `422`.
+- `directory` crea el sitio como directorio: el mismo sitio, con el directorio encendido y primero en la portada. Consulte [Directorio](/docs/saas/1platform-api/sitios-web-y-contenido/directorio). Si la plataforma no ofrece directorios en este momento, el alta responde `503` con `site_feature_disabled`.
+
+Responde `201` con un sitio nuevo y `200` si el sitio ya existía en ese dominio (una repetición de la misma petición). La red del dominio (DNS, borde y servicio) se prepara después de la respuesta: siga el avance como en [Publicar un sitio con su dominio](/docs/saas/1platform-api/sitios-web-y-contenido/publicar-con-dominio).
+
+[Referencia de API → Crear un blog](/api-reference/1platform-api#tag/websites)
+
+## Paso 2 — Leer y cambiar los módulos
+
+Cada capacidad del sitio es un módulo: `ads`, `directory` y `store`. `GET /users/websites/{website_id}/modules` devuelve todos y lo que la plataforma ofrece hoy.
+
+```bash
+curl "$BASE_URL/users/websites/$WEBSITE_ID/modules" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+```
+
+`data` trae `ads` (`publisher_id` y `enabled`), `layout`, `directory`, `store`, `available` (`ads`, `referrals` y `directory`) y `notices`. Un módulo en `null` nunca se configuró.
+
+`available` dice qué ofrece la plataforma ahora; consúltelo antes de pedir un módulo, porque las escrituras de un módulo que la plataforma no ofrece responden `503` con `site_feature_disabled`. `layout` es de sólo lectura aquí; se cambia con el tema (consulte [Temas](/docs/saas/1platform-api/sitios-web-y-contenido/temas-y-palabras-derivadas#temas)).
+
+`PATCH /users/websites/{website_id}/modules` recibe **sólo los módulos que cambian**: un módulo ausente se deja como está y `null` quita su configuración. El cambio se aplica completo o no se aplica, y se ve en el sitio en dos minutos como máximo.
+
+## Anuncios con AdSense
+
+El dueño pega su propia cuenta: One Platform no cobra ni administra los anuncios, y los ingresos son de la cuenta del dueño.
+
+```bash
+curl -X PATCH "$BASE_URL/users/websites/$WEBSITE_ID/modules" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"ads": {"publisher_id": "pub-1234567890123456", "enabled": true}}'
+```
+
+Qué guarda y qué hace el sitio:
+
+- **Sólo el identificador.** `publisher_id` es `pub-` y 16 dígitos. Se guarda únicamente ese valor, nunca la etiqueta pegada; si el dueño tiene la etiqueta completa o el valor `ca-pub-…`, extraiga el `pub-…` antes de enviarlo. Otro formato responde `422`.
+- **`/ads.txt`.** Con los anuncios encendidos y un identificador válido, el sitio responde `200` en `/ads.txt` con la línea del dueño. Apagados o sin identificador, responde `404`. Nunca muestra el identificador de otro sitio.
+- **Dónde cargan.** El código de anuncios sólo carga en páginas indexables con contenido propio: artículos, fichas completas del directorio, listados indexables y la portada con al menos un artículo. No carga en errores, búsquedas, páginas legales, fichas `noindex` ni en las direcciones de referidos. Todas las páginas llevan la marca de propiedad de la cuenta.
+- **Privacidad.** Al encender los anuncios, la plataforma publica la política de privacidad predeterminada en cada idioma del sitio que no la tenga, y lo avisa con `"privacy_page_published"` en `data.notices`. Esa política nombra el uso de cookies de publicidad y de terceros y cómo desactivar la personalización.
+- **Un identificador mal guardado** apaga los anuncios de ese sitio; el sitio sigue respondiendo `200`.
+
+Dos pasos ocurren **en la cuenta del dueño**, no en la API, y el panel de One Platform se los recuerda: activar los anuncios automáticos y configurar el mensaje de consentimiento para los visitantes europeos. Sin ellos, la cuenta de anuncios no muestra publicidad aunque el sitio ya cargue el código. La plataforma no garantiza que una red de anuncios apruebe un sitio ni cuánto pague.
+
+Un sitio sin anuncios se ve y se estructura igual que antes de esta capacidad.
+
+## Enlaces de referidos
+
+Un enlace de referido es una dirección propia del sitio, `/ir/<nombre>/`, que redirige con `302` al destino vigente. Se usa dentro de los artículos: cambiar el destino después no exige editarlos.
+
+```bash
+curl -X POST "$BASE_URL/users/websites/$WEBSITE_ID/referrals" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "hosting", "url": "https://socio.example.com/?ref=123", "label": "Hosting"}'
+```
+
+La respuesta es el enlace con su `name`, su `path` (`/ir/hosting/`), `url`, `label`, `active` y las fechas `created_at` y `updated_at`.
+
+- `name` son palabras en minúscula unidas por guiones, hasta 60 caracteres. Nunca cambia, porque los artículos apuntan a él. `url` es `https` y no lleva usuario ni contraseña; otros esquemas, credenciales o un host vacío responden `422`. `label` es una nota suya que los lectores no ven.
+- Hasta 100 enlaces por sitio (`409` `site_referral_limit`); un nombre repetido responde `409` `site_referral_name_taken`.
+- `PATCH /users/websites/{website_id}/referrals/{name}` cambia el destino o la nota, o pausa (`{"active": false}`) y reanuda el enlace. Un enlace pausado, borrado o de otro sitio responde `404` en su dirección.
+- `DELETE` lo retira para siempre: su dirección responde `404` en cada artículo que la use. Sus clics pasados se conservan.
+- Todo enlace a `/ir/…` dentro de un artículo sale con `rel="sponsored nofollow"` y la página muestra el aviso de que contiene enlaces de referidos. `/ir/` está bloqueado en `robots.txt` y no aparece en el mapa del sitio.
+- Un cambio de destino se ve en dos minutos como máximo.
+
+### Clics
+
+```bash
+curl "$BASE_URL/users/websites/$WEBSITE_ID/referrals/stats?days=30" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+```
+
+`data` trae `days`, `daily` (una entrada por día y enlace, con `day`, `name` y `count`) y `totals` (`name` y `count` del período).
+
+`days` va de 1 a 90 (30 por defecto). El conteo es **aproximado**: los robots conocidos, las vistas previas y las peticiones `HEAD` no suman, y un clic nunca se retrasa ni se pierde por contarlo. No lo use como base de una liquidación con el socio.
+
+## Páginas estándar
+
+El sitio tiene tres páginas: `privacy`, `about` y `contact`. Las publicadas aparecen en el pie de todas las páginas; las demás responden `404`.
+
+`GET /users/websites/{website_id}/pages` devuelve las tres en cada idioma del sitio. Una que nunca se guardó trae un texto sugerido y `stored: false`. `PUT /users/websites/{website_id}/pages/{locale}/{key}` escribe, publica o retira una:
+
+```bash
+curl -X PUT "$BASE_URL/users/websites/$WEBSITE_ID/pages/es/about" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Acerca de", "body": "Escribimos para ayudarle a decidir.\n", "published": true}'
+```
+
+El cuerpo usa la misma gramática de los artículos: `##` y `###`, listas, citas y enlaces `https` o del propio sitio; sin HTML ni imágenes. Un cuerpo fuera de gramática responde `422` `site_blog_body_invalid`; el nombre de un tercero, `site_blog_provider_named`; y un idioma que el sitio no publica, `site_blog_locale_not_declared`. Las páginas predeterminadas no nombran a One Platform. Un blog nuevo nace con privacidad y presentación publicadas; los blogs que ya existían no cambian hasta que su dueño las publique o encienda los anuncios.
+
+## Productos de su tienda
+
+Con una tienda propia en la misma cuenta, el blog puede mostrar hasta 8 de sus productos en la portada y en los artículos: el nombre de cada uno, con un enlace a su página en la tienda. La versión actual no muestra precio ni imagen.
+
+1. `GET /users/websites/{website_id}/store/products` sin parámetros devuelve sus tiendas (`stores`). Con `store=<website_id de la tienda>` (y `q` para buscar por nombre) devuelve hasta 50 productos publicados (`products`, con `slug`, `title` y `url`).
+2. Guarde la elección con `PATCH /users/websites/{website_id}/modules`:
+
+```bash
+curl -X PATCH "$BASE_URL/users/websites/$WEBSITE_ID/modules" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"store": {"enabled": true, "website_id": "507f1f77bcf86cd799439011", "products": ["kit-basico"]}}'
+```
+
+Una tienda que no es suya responde `422` `site_module_invalid`. La página pública no consulta la tienda en cada visita: un producto retirado desaparece del bloque en un día como máximo. Se combina con los anuncios y los referidos en el mismo sitio.
+
+## Errores
+
+Cada error trae un `code` estable, en la raíz de la respuesta o en `data.code`: lea primero la raíz y después `data` (la Referencia de API indica el sitio en `x-error-code-location`). Decida por `code`, nunca por `msg`. El sobre es el de [Convenciones](/docs/saas/1platform-api/reference/convenciones).
+
+| Estado | `data.code` | Cuándo |
+|---|---|---|
+| `404` | `blog_not_found` | El sitio no es del usuario, no existe o el identificador está mal formado |
+| `404` | `site_referral_not_found` | El enlace de referido no existe en ese sitio |
+| `409` | `site_referral_name_taken` | Ya hay un enlace con ese nombre |
+| `409` | `site_referral_limit` | El sitio ya tiene 100 enlaces |
+| `409` | `site_editorial_missing` | El blog todavía no tiene la configuración que el tema necesita |
+| `422` | `site_module_invalid` | Un valor que el sitio no puede usar: destino, nombre, tienda ajena, sección inexistente |
+| `422` | `site_blog_body_invalid` | El cuerpo de una página sale de la gramática |
+| `422` | `site_blog_provider_named` | El texto nombra a un tercero |
+| `422` | `site_blog_locale_not_declared` | El idioma no es uno de los del sitio |
+| `503` | `site_feature_disabled` | La plataforma no ofrece esa capacidad en este momento; no se aplicó nada |
+| `403` | `module_disabled` | El módulo de sitios no está habilitado para la cuenta, o la operación no se permite mientras se actúa como otro usuario |
+| `429` | — | Límite de solicitudes: 120 por minuto en lecturas y 60 por minuto en escrituras |
+
+[Referencia de API → Websites](/api-reference/1platform-api#tag/websites)

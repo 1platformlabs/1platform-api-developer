@@ -13,7 +13,9 @@ const eventNames = new Set(['content_published', 'content_updated', 'comment_rec
 const excluded = ['Contenido', 'SEO', 'Imágenes', 'Ingresos publicitarios', 'Link building'];
 const required = ['plataforma/index.mdx', 'plataforma/webhooks.mdx', 'reference/retry-and-delivery.mdx',
   'nube/index.mdx', 'nube/_category_.json', 'analitica/index.mdx', 'analitica/google-analytics.mdx', 'analitica/mapas-de-calor.mdx',
-  'agentes-de-ia/integrar-en-su-aplicacion.mdx', 'ventas/index.mdx'];
+  'agentes-de-ia/integrar-en-su-aplicacion.mdx', 'ventas/index.mdx',
+  'sitios-web-y-contenido/sitios-de-contenido.mdx', 'sitios-web-y-contenido/temas-y-palabras-derivadas.mdx',
+  'sitios-web-y-contenido/directorio.mdx'];
 for (const product of ['suscripciones', 'publicidad', 'terminal-de-tarjetas', 'prospeccion', 'cupones', 'base-de-conocimiento', 'crecimiento', 'redes-sociales']) {
   required.push(`${product}/index.mdx`, `${product}/_category_.json`);
 }
@@ -98,6 +100,21 @@ function auditAvailability(docs, requireClaim, fail) {
   }
 }
 
+// SCM-10: the content-sites guides promise nothing about ad income, say what is stored and
+// tell an integrator to rehearse an import before writing.
+const SITES_CLAIMS = [
+  ['sitios-web-y-contenido/sitios-de-contenido.mdx', /Se guarda únicamente ese valor, nunca la etiqueta pegada/, 'el anuncio guarda sólo el identificador'],
+  ['sitios-web-y-contenido/sitios-de-contenido.mdx', /no garantiza que una red de anuncios apruebe un sitio ni cuánto pague/, 'sin promesa de ingresos ni de aprobación'],
+  ['sitios-web-y-contenido/sitios-de-contenido.mdx', /El conteo es aproximado/, 'los clics son aproximados'],
+  ['sitios-web-y-contenido/temas-y-palabras-derivadas.mdx', /una por semana y sitio/, 'tope semanal de derivadas'],
+  ['sitios-web-y-contenido/directorio.mdx', /Con no escribe nada y devuelve lo que pasaría con cada fila/, 'la importación se ensaya antes de escribir'],
+  ['sitios-web-y-contenido/directorio.mdx', /Pruebe siempre primero/, 'prueba previa de la importación'],
+];
+
+function auditContentSites(requireClaim) {
+  for (const [path, pattern, detail] of SITES_CLAIMS) requireClaim('SCM-10', path, pattern, detail);
+}
+
 function auditCloud(docs, prose, requireClaim, fail) {
   const scope = prose('plataforma/index.mdx');
   if (!/catálogo previo/.test(scope) || !excluded.every(name => scope.includes(name)) ||
@@ -132,6 +149,7 @@ export function audit(docs, spec) {
   auditSources(docs, prose, fail);
   auditAvailability(docs, requireClaim, fail);
   auditCloud(docs, prose, requireClaim, fail);
+  auditContentSites(requireClaim);
   auditAnalytics(docs, spec, fail);
   return bad;
 }
@@ -161,6 +179,11 @@ if (process.argv.includes('--self-test')) {
     ['NUBE', 'plataforma/index.mdx', s => s.replace('/docs/saas/1platform-api/nube', '/docs/no-existe')],
     ...excluded.map(name => ['alcance', 'plataforma/index.mdx', s => `${s}\n${name} es una nueva oferta.`]),
     ['corpus', 'analitica/mapas-de-calor.mdx', () => ''],
+    ['corpus', 'sitios-web-y-contenido/directorio.mdx', () => ''],
+    ['SCM-10', 'sitios-web-y-contenido/sitios-de-contenido.mdx', s => s.replace('nunca la etiqueta pegada', 'también la etiqueta pegada')],
+    ['SCM-10', 'sitios-web-y-contenido/sitios-de-contenido.mdx', s => s.replace('no garantiza que una red de anuncios apruebe un sitio ni cuánto pague', 'garantiza ingresos')],
+    ['SCM-10', 'sitios-web-y-contenido/directorio.mdx', s => s.replace('**no escribe nada** y devuelve', '**escribe** y devuelve')],
+    ['SCM-10', 'sitios-web-y-contenido/temas-y-palabras-derivadas.mdx', s => s.replace('una por semana y sitio', 'las que quiera')],
   ];
   for (const [rule, path, mutate] of negatives) {
     assert.ok(audit({...docs, [path]: mutate(docs[path])}, fixture).some(error => error.startsWith(rule)), `${rule}: must reject ${path}`);

@@ -40,7 +40,7 @@ Use la skill `1platform-hub`.
 7. Directorio: `listWebsiteDirectoryListings`, `getWebsiteListing` y `listWebsiteDirectoryReports` leen fichas y reportes.
    `importWebsiteDirectoryListings` (`POST /api/v1/users/websites/{website_id}/directory/listings/import`, hasta 200 filas)
    escribe: envíela **siempre primero con `dry_run: true`** (omitirlo también sólo previsualiza; escribir exige `dry_run: false`), muestre al dueño el resumen y los rechazos con su `reason`, y
-   repita con `dry_run: false` sólo con su confirmación. Repetirla no duplica fichas ni pisa lo que el dueño editó a mano.
+   repita con `dry_run: false` sólo con su confirmación. Repetirla no duplica fichas ni pisa lo que el dueño editó a mano, y una fila con problema se rechaza sola, sin tumbar el lote. Cambiar una ficha (`replaceWebsiteDirectoryListing` con `expected_updated_at`, o `updateWebsiteListingStatus` para sólo el estado) se implementa por REST, no por MCP.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/sitios-web-y-contenido.md
 Guías de sitios de contenido: https://developer.1platform.pro/docs/saas/1platform-api/sitios-web-y-contenido/sitios-de-contenido.md,

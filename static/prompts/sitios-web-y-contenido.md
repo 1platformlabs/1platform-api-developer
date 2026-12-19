@@ -39,7 +39,7 @@ Use la skill `1platform-hub`.
    páginas y aplicar un tema (`createWebsiteReferral`, `putWebsitePage`, `putWebsiteTheme`) se implementan por REST, no por MCP.
 7. Directorio: `listWebsiteDirectoryListings`, `getWebsiteListing` y `listWebsiteDirectoryReports` leen fichas y reportes.
    `importWebsiteDirectoryListings` (`POST /api/v1/users/websites/{website_id}/directory/listings/import`, hasta 200 filas)
-   escribe: envíela **siempre primero con `dry_run: true`**, muestre al dueño el resumen y los rechazos con su `reason`, y
+   escribe: envíela **siempre primero con `dry_run: true`** (omitirlo también sólo previsualiza; escribir exige `dry_run: false`), muestre al dueño el resumen y los rechazos con su `reason`, y
    repita con `dry_run: false` sólo con su confirmación. Repetirla no duplica fichas ni pisa lo que el dueño editó a mano.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/sitios-web-y-contenido.md

@@ -120524,6 +120524,7 @@
                   "data": {
                     "domain_optional": false,
                     "blog_enabled": true,
+                    "directory_enabled": true,
                     "platform_address": {
                       "apex": "1platform.pro",
                       "suffix": "",
@@ -120557,30 +120558,6 @@
               }
             }
           },
-          "403": {
-            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "x-error-codes": [
-              "module_disabled"
-            ],
-            "x-error-code-location": "data"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
           "429": {
             "description": "Rate limit exceeded",
             "content": {
@@ -120600,6 +120577,30 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
           }
         },
         "x-rate-limit": [
@@ -206265,7 +206266,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReportWrite"
+                "$ref": "#/components/schemas/ListingReportWrite"
               }
             }
           }
@@ -207950,7 +207951,7 @@
           "Websites"
         ],
         "summary": "Import up to 200 listings, or preview what an import would do (owner)",
-        "description": "Each row creates a listing, updates the one with the same identity (`source` + `external_id`, or name + city + address when there is none), or is rejected on its own with a `reason`. Repeating an import creates nothing twice and never overwrites a field the owner edited by hand. With `dry_run` nothing is written. Rows that fail do not stop the rest.\n\nReasons: `missing_name`, `missing_state`, `missing_city`, `missing_source`, `unknown_source`, `invalid_checked_at`, `invalid_status`, `forbidden_state`, `missing_identity`, `unknown_category`, `unknown_field`, `invalid_field_value`, `invalid_hours`, `invalid_<field>`, `listing_limit`, `conflict`.\n\nAt most 200 rows and 2 MB per request, 30 requests a minute.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (the site's owner).",
+        "description": "Each row creates a listing, updates the one with the same identity (`source` + `external_id`, or name + city + address when there is none), or is rejected on its own with a `reason`. Repeating an import creates nothing twice and never overwrites a field the owner edited by hand. `dry_run` defaults to `true`: without it nothing is written, and writing needs an explicit `dry_run: false`. Rows that fail do not stop the rest.\n\nReasons: `missing_name`, `missing_state`, `missing_city`, `missing_source`, `unknown_source`, `invalid_checked_at`, `invalid_status`, `forbidden_state`, `missing_identity`, `unknown_category`, `unknown_field`, `invalid_field_value`, `invalid_hours`, `invalid_<field>`, `listing_limit`, `conflict`.\n\nAt most 200 rows and 2 MB per request, 30 requests a minute.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (the site's owner).",
         "operationId": "importWebsiteDirectoryListings",
         "security": [
           {
@@ -207996,7 +207997,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/app__services__site_directory__schemas__ImportRequest"
+                "$ref": "#/components/schemas/ListingImportRequest"
               },
               "example": {
                 "dry_run": true,
@@ -208022,7 +208023,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse_ImportOutcome_"
+                  "$ref": "#/components/schemas/SuccessResponse_ListingImportOutcome_"
                 },
                 "example": {
                   "success": true,
@@ -208821,7 +208822,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse_ReportPage_"
+                  "$ref": "#/components/schemas/SuccessResponse_ListingReportPage_"
                 },
                 "example": {
                   "success": true,
@@ -208983,7 +208984,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReportStatusWrite"
+                "$ref": "#/components/schemas/ListingReportStatusWrite"
               },
               "example": {
                 "status": "resolved"
@@ -208997,7 +208998,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse_ReportView_"
+                  "$ref": "#/components/schemas/SuccessResponse_ListingReportView_"
                 },
                 "example": {
                   "success": true,
@@ -256091,6 +256092,15 @@
             "description": "The domain preview addresses live under; null when `domain_optional` is false",
             "examples": [
               "1platform.pro"
+            ]
+          },
+          "directory_enabled": {
+            "type": "boolean",
+            "title": "Directory Enabled",
+            "description": "Whether «Add website» may offer «Directory» (`directory` in `POST /users/websites/blogs`).",
+            "default": false,
+            "examples": [
+              true
             ]
           },
           "blog_enabled": {
@@ -304161,7 +304171,121 @@
         "title": "HoursBlock",
         "description": "One row of the opening hours."
       },
-      "ImportOutcome": {
+      "LayoutModule": {
+        "properties": {
+          "card_style": {
+            "type": "string",
+            "enum": [
+              "border",
+              "flat",
+              "soft"
+            ],
+            "title": "Card Style",
+            "description": "Shape of the site's cards.",
+            "default": "border",
+            "examples": [
+              "border"
+            ]
+          },
+          "home_sections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Home Sections",
+            "description": "Home sections, in the order they are drawn. A section left out is hidden.",
+            "examples": [
+              [
+                "hero",
+                "recent",
+                "cta"
+              ]
+            ]
+          }
+        },
+        "type": "object",
+        "title": "LayoutModule"
+      },
+      "ListingCounts": {
+        "properties": {
+          "complete": {
+            "type": "integer",
+            "title": "Complete",
+            "description": "Complete listings.",
+            "examples": [
+              10
+            ]
+          },
+          "partial": {
+            "type": "integer",
+            "title": "Partial",
+            "description": "Partial listings.",
+            "examples": [
+              5
+            ]
+          },
+          "basic": {
+            "type": "integer",
+            "title": "Basic",
+            "description": "Basic listings.",
+            "examples": [
+              2
+            ]
+          },
+          "draft": {
+            "type": "integer",
+            "title": "Draft",
+            "description": "Drafts.",
+            "examples": [
+              1
+            ]
+          },
+          "published": {
+            "type": "integer",
+            "title": "Published",
+            "description": "Published.",
+            "examples": [
+              14
+            ]
+          },
+          "hidden": {
+            "type": "integer",
+            "title": "Hidden",
+            "description": "Hidden.",
+            "examples": [
+              2
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "complete",
+          "partial",
+          "basic",
+          "draft",
+          "published",
+          "hidden"
+        ],
+        "title": "ListingCounts"
+      },
+      "ListingDeleted": {
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted",
+            "description": "Always true: it no longer exists.",
+            "examples": [
+              true
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "title": "ListingDeleted"
+      },
+      "ListingImportOutcome": {
         "properties": {
           "dry_run": {
             "type": "boolean",
@@ -304172,12 +304296,12 @@
             ]
           },
           "summary": {
-            "$ref": "#/components/schemas/ImportSummary",
+            "$ref": "#/components/schemas/ListingImportSummary",
             "description": "Rows per result."
           },
           "rows": {
             "items": {
-              "$ref": "#/components/schemas/ImportRowResult"
+              "$ref": "#/components/schemas/ListingImportRowResult"
             },
             "type": "array",
             "title": "Rows",
@@ -304190,9 +304314,38 @@
           "summary",
           "rows"
         ],
-        "title": "ImportOutcome"
+        "title": "ListingImportOutcome"
       },
-      "ImportRow": {
+      "ListingImportRequest": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Defaults to `true`: leaving it out only previews. Writing needs an explicit `false` (a real boolean, not a string).",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ListingImportRow"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Rows",
+            "description": "Up to 200 rows per request."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "title": "ListingImportRequest"
+      },
+      "ListingImportRow": {
         "properties": {
           "external_id": {
             "anyOf": [
@@ -304495,10 +304648,10 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "ImportRow",
+        "title": "ListingImportRow",
         "description": "One line of a file. A row with a problem is rejected on its own, with its reason."
       },
-      "ImportRowResult": {
+      "ListingImportRowResult": {
         "properties": {
           "index": {
             "type": "integer",
@@ -304613,9 +304766,9 @@
           "reason",
           "detail"
         ],
-        "title": "ImportRowResult"
+        "title": "ListingImportRowResult"
       },
-      "ImportSummary": {
+      "ListingImportSummary": {
         "properties": {
           "created": {
             "type": "integer",
@@ -304657,121 +304810,7 @@
           "unchanged",
           "rejected"
         ],
-        "title": "ImportSummary"
-      },
-      "LayoutModule": {
-        "properties": {
-          "card_style": {
-            "type": "string",
-            "enum": [
-              "border",
-              "flat",
-              "soft"
-            ],
-            "title": "Card Style",
-            "description": "Shape of the site's cards.",
-            "default": "border",
-            "examples": [
-              "border"
-            ]
-          },
-          "home_sections": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Home Sections",
-            "description": "Home sections, in the order they are drawn. A section left out is hidden.",
-            "examples": [
-              [
-                "hero",
-                "recent",
-                "cta"
-              ]
-            ]
-          }
-        },
-        "type": "object",
-        "title": "LayoutModule"
-      },
-      "ListingCounts": {
-        "properties": {
-          "complete": {
-            "type": "integer",
-            "title": "Complete",
-            "description": "Complete listings.",
-            "examples": [
-              10
-            ]
-          },
-          "partial": {
-            "type": "integer",
-            "title": "Partial",
-            "description": "Partial listings.",
-            "examples": [
-              5
-            ]
-          },
-          "basic": {
-            "type": "integer",
-            "title": "Basic",
-            "description": "Basic listings.",
-            "examples": [
-              2
-            ]
-          },
-          "draft": {
-            "type": "integer",
-            "title": "Draft",
-            "description": "Drafts.",
-            "examples": [
-              1
-            ]
-          },
-          "published": {
-            "type": "integer",
-            "title": "Published",
-            "description": "Published.",
-            "examples": [
-              14
-            ]
-          },
-          "hidden": {
-            "type": "integer",
-            "title": "Hidden",
-            "description": "Hidden.",
-            "examples": [
-              2
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "complete",
-          "partial",
-          "basic",
-          "draft",
-          "published",
-          "hidden"
-        ],
-        "title": "ListingCounts"
-      },
-      "ListingDeleted": {
-        "properties": {
-          "deleted": {
-            "type": "boolean",
-            "title": "Deleted",
-            "description": "Always true: it no longer exists.",
-            "examples": [
-              true
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "deleted"
-        ],
-        "title": "ListingDeleted"
+        "title": "ListingImportSummary"
       },
       "ListingPage": {
         "properties": {
@@ -304821,6 +304860,283 @@
           "counts"
         ],
         "title": "ListingPage"
+      },
+      "ListingReportPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ListingReportView"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "The page, newest first."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "Page number, from 1.",
+            "examples": [
+              1
+            ]
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size",
+            "description": "Items per page.",
+            "examples": [
+              25
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Reports that match the filter.",
+            "examples": [
+              3
+            ]
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending",
+            "description": "Reports waiting for an answer.",
+            "examples": [
+              2
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "pending"
+        ],
+        "title": "ListingReportPage"
+      },
+      "ListingReportRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Listing id.",
+            "examples": [
+              "507f1f77bcf86cd799439011"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Name of the listing.",
+            "examples": [
+              "Consultorio Ejemplo"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Address of the listing.",
+            "examples": [
+              "/clinicas/jalisco/guadalajara/consultorio-ejemplo/"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "path"
+        ],
+        "title": "ListingReportRef"
+      },
+      "ListingReportStatusWrite": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "resolved",
+              "dismissed"
+            ],
+            "title": "Status",
+            "description": "The new state of the report.",
+            "examples": [
+              "resolved"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ListingReportStatusWrite"
+      },
+      "ListingReportView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Report id.",
+            "examples": [
+              "507f1f77bcf86cd799439011"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "data",
+              "claim"
+            ],
+            "title": "Kind",
+            "description": "`data` or `claim`.",
+            "examples": [
+              "data"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "What the reader wrote.",
+            "examples": [
+              "El teléfono ya no es ese."
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "How to answer, when they left it.",
+            "examples": [
+              "persona@ejemplo.com"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "resolved",
+              "dismissed"
+            ],
+            "title": "Status",
+            "description": "Where the report stands.",
+            "examples": [
+              "pending"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "ISO 8601.",
+            "examples": [
+              "2026-12-18T15:00:00+00:00"
+            ]
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At",
+            "description": "When it was settled, ISO 8601.",
+            "examples": [
+              null
+            ]
+          },
+          "listing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListingReportRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The listing, or `null` when it no longer exists."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "message",
+          "email",
+          "status",
+          "created_at",
+          "resolved_at",
+          "listing"
+        ],
+        "title": "ListingReportView"
+      },
+      "ListingReportWrite": {
+        "properties": {
+          "listing": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Listing",
+            "description": "Slug of the listing.",
+            "examples": [
+              "consultorio-ejemplo"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "data",
+              "claim"
+            ],
+            "title": "Kind",
+            "description": "`data`: a value is wrong. `claim`: the business is mine.",
+            "default": "data",
+            "examples": [
+              "data"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Message",
+            "description": "What is wrong, or how to reach you. Plain text.",
+            "examples": [
+              "El teléfono ya no es ese."
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "To answer you. It is never shown and is deleted with the report.",
+            "examples": [
+              "persona@ejemplo.com"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "listing",
+          "message"
+        ],
+        "title": "ListingReportWrite"
       },
       "ListingView": {
         "properties": {
@@ -305941,283 +306257,6 @@
         ],
         "title": "ReferralsView"
       },
-      "ReportListingRef": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id",
-            "description": "Listing id.",
-            "examples": [
-              "507f1f77bcf86cd799439011"
-            ]
-          },
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "description": "Name of the listing.",
-            "examples": [
-              "Consultorio Ejemplo"
-            ]
-          },
-          "path": {
-            "type": "string",
-            "title": "Path",
-            "description": "Address of the listing.",
-            "examples": [
-              "/clinicas/jalisco/guadalajara/consultorio-ejemplo/"
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "path"
-        ],
-        "title": "ReportListingRef"
-      },
-      "ReportPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ReportView"
-            },
-            "type": "array",
-            "title": "Items",
-            "description": "The page, newest first."
-          },
-          "page": {
-            "type": "integer",
-            "title": "Page",
-            "description": "Page number, from 1.",
-            "examples": [
-              1
-            ]
-          },
-          "page_size": {
-            "type": "integer",
-            "title": "Page Size",
-            "description": "Items per page.",
-            "examples": [
-              25
-            ]
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total",
-            "description": "Reports that match the filter.",
-            "examples": [
-              3
-            ]
-          },
-          "pending": {
-            "type": "integer",
-            "title": "Pending",
-            "description": "Reports waiting for an answer.",
-            "examples": [
-              2
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "page",
-          "page_size",
-          "total",
-          "pending"
-        ],
-        "title": "ReportPage"
-      },
-      "ReportStatusWrite": {
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "resolved",
-              "dismissed"
-            ],
-            "title": "Status",
-            "description": "The new state of the report.",
-            "examples": [
-              "resolved"
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "status"
-        ],
-        "title": "ReportStatusWrite"
-      },
-      "ReportView": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id",
-            "description": "Report id.",
-            "examples": [
-              "507f1f77bcf86cd799439011"
-            ]
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "data",
-              "claim"
-            ],
-            "title": "Kind",
-            "description": "`data` or `claim`.",
-            "examples": [
-              "data"
-            ]
-          },
-          "message": {
-            "type": "string",
-            "title": "Message",
-            "description": "What the reader wrote.",
-            "examples": [
-              "El teléfono ya no es ese."
-            ]
-          },
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email",
-            "description": "How to answer, when they left it.",
-            "examples": [
-              "persona@ejemplo.com"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "resolved",
-              "dismissed"
-            ],
-            "title": "Status",
-            "description": "Where the report stands.",
-            "examples": [
-              "pending"
-            ]
-          },
-          "created_at": {
-            "type": "string",
-            "title": "Created At",
-            "description": "ISO 8601.",
-            "examples": [
-              "2026-12-18T15:00:00+00:00"
-            ]
-          },
-          "resolved_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolved At",
-            "description": "When it was settled, ISO 8601.",
-            "examples": [
-              null
-            ]
-          },
-          "listing": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReportListingRef"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The listing, or `null` when it no longer exists."
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "kind",
-          "message",
-          "email",
-          "status",
-          "created_at",
-          "resolved_at",
-          "listing"
-        ],
-        "title": "ReportView"
-      },
-      "ReportWrite": {
-        "properties": {
-          "listing": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Listing",
-            "description": "Slug of the listing.",
-            "examples": [
-              "consultorio-ejemplo"
-            ]
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "data",
-              "claim"
-            ],
-            "title": "Kind",
-            "description": "`data`: a value is wrong. `claim`: the business is mine.",
-            "default": "data",
-            "examples": [
-              "data"
-            ]
-          },
-          "message": {
-            "type": "string",
-            "maxLength": 1000,
-            "minLength": 3,
-            "title": "Message",
-            "description": "What is wrong, or how to reach you. Plain text.",
-            "examples": [
-              "El teléfono ya no es ese."
-            ]
-          },
-          "email": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 254
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email",
-            "description": "To answer you. It is never shown and is deleted with the report.",
-            "examples": [
-              "persona@ejemplo.com"
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "listing",
-          "message"
-        ],
-        "title": "ReportWrite"
-      },
       "SavedThemeView": {
         "properties": {
           "id": {
@@ -306752,38 +306791,6 @@
         ],
         "title": "SuccessResponse[ContentReadinessView]"
       },
-      "SuccessResponse_ImportOutcome_": {
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "const": true,
-            "title": "Success",
-            "description": "Always true for success responses",
-            "default": true,
-            "examples": [
-              true
-            ]
-          },
-          "data": {
-            "$ref": "#/components/schemas/ImportOutcome",
-            "description": "Response data"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Msg",
-            "description": "Response message",
-            "examples": [
-              "Operation completed successfully"
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "data",
-          "msg"
-        ],
-        "title": "SuccessResponse[ImportOutcome]"
-      },
       "SuccessResponse_ListingDeleted_": {
         "properties": {
           "success": {
@@ -306816,6 +306823,38 @@
         ],
         "title": "SuccessResponse[ListingDeleted]"
       },
+      "SuccessResponse_ListingImportOutcome_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/ListingImportOutcome",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[ListingImportOutcome]"
+      },
       "SuccessResponse_ListingPage_": {
         "properties": {
           "success": {
@@ -306847,6 +306886,70 @@
           "msg"
         ],
         "title": "SuccessResponse[ListingPage]"
+      },
+      "SuccessResponse_ListingReportPage_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/ListingReportPage",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[ListingReportPage]"
+      },
+      "SuccessResponse_ListingReportView_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/ListingReportView",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[ListingReportView]"
       },
       "SuccessResponse_ListingView_": {
         "properties": {
@@ -307007,70 +307110,6 @@
           "msg"
         ],
         "title": "SuccessResponse[ReferralsView]"
-      },
-      "SuccessResponse_ReportPage_": {
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "const": true,
-            "title": "Success",
-            "description": "Always true for success responses",
-            "default": true,
-            "examples": [
-              true
-            ]
-          },
-          "data": {
-            "$ref": "#/components/schemas/ReportPage",
-            "description": "Response data"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Msg",
-            "description": "Response message",
-            "examples": [
-              "Operation completed successfully"
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "data",
-          "msg"
-        ],
-        "title": "SuccessResponse[ReportPage]"
-      },
-      "SuccessResponse_ReportView_": {
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "const": true,
-            "title": "Success",
-            "description": "Always true for success responses",
-            "default": true,
-            "examples": [
-              true
-            ]
-          },
-          "data": {
-            "$ref": "#/components/schemas/ReportView",
-            "description": "Response data"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Msg",
-            "description": "Response message",
-            "examples": [
-              "Operation completed successfully"
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "data",
-          "msg"
-        ],
-        "title": "SuccessResponse[ReportView]"
       },
       "SuccessResponse_SavedThemeView_": {
         "properties": {
@@ -307456,35 +307495,6 @@
           "saved"
         ],
         "title": "ThemesView"
-      },
-      "app__services__site_directory__schemas__ImportRequest": {
-        "properties": {
-          "dry_run": {
-            "type": "boolean",
-            "title": "Dry Run",
-            "description": "Answer what would happen without writing anything.",
-            "default": false,
-            "examples": [
-              true
-            ]
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/ImportRow"
-            },
-            "type": "array",
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Rows",
-            "description": "Up to 200 rows per request."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "rows"
-        ],
-        "title": "ImportRequest"
       }
     },
     "securitySchemes": {

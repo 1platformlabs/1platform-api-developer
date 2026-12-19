@@ -107,7 +107,7 @@ const SITES_CLAIMS = [
   ['sitios-web-y-contenido/sitios-de-contenido.mdx', /no garantiza que una red de anuncios apruebe un sitio ni cuánto pague/, 'sin promesa de ingresos ni de aprobación'],
   ['sitios-web-y-contenido/sitios-de-contenido.mdx', /El conteo es aproximado/, 'los clics son aproximados'],
   ['sitios-web-y-contenido/temas-y-palabras-derivadas.mdx', /una por semana y sitio/, 'tope semanal de derivadas'],
-  ['sitios-web-y-contenido/directorio.mdx', /Con no escribe nada y devuelve lo que pasaría con cada fila/, 'la importación se ensaya antes de escribir'],
+  ['sitios-web-y-contenido/directorio.mdx', /vale si se omite: la petición no escribe nada y devuelve lo que pasaría con cada fila/, 'la importación se ensaya antes de escribir'],
   ['sitios-web-y-contenido/directorio.mdx', /Pruebe siempre primero/, 'prueba previa de la importación'],
 ];
 

@@ -22,7 +22,8 @@ import PromptParaAgente from '@site/src/components/PromptParaAgente';
    - `POST /domains` registra el dominio y lo cobra del saldo del usuario (`402` si no alcanza). Envíe `expected_total` con el total que mostró al usuario para que un cambio de precio no cobre de más, y una cabecera `Idempotency-Key` para que un reintento no cobre dos veces (ver abajo).
    - `POST /domains/transfer` lo trae desde otro registrador con su código EPP. La transferencia suma 1 año: `years` sólo acepta `1` (con más responde `422`); para un plazo mayor, renueve después de que termine. Responde `202` y siga el avance con `GET /domains/{domain_id}/transfer/status`. Si en ese momento no se puede obtener el precio de la transferencia, responde `503` `DOMAIN_PROVIDER_UNAVAILABLE` y no cobra nada.
    - `POST /domains/external` conecta un dominio comprado en otro lado sin cobrar nada. Sólo se aceptan dominios raíz, no subdominios. La respuesta trae los nameservers que el usuario debe configurar en su proveedor actual. Cuando la delegación esté hecha, `POST /domains/{domain_id}/verify` la comprueba. Puede repetirlo sin riesgo; un `503` significa que no se pudo comprobar, no que falló.
-4. **DNS.** `PUT /domains/{domain_id}/dns` **reemplaza todos** los registros: envíe siempre la lista completa. Si el dominio usa otros nameservers o se conectó en lugar de registrarse aquí, sus registros se administran fuera y la respuesta es `409`.
+4. **Renovar.** `POST /domains/{domain_id}/renew` renueva de 1 a 10 años con el saldo. Un dominio premium se renueva de a 1 año: con `years` mayor que 1 responde `422` `DOMAIN_PREMIUM_YEARS_FIXED`, sin cobro. Si no se puede obtener el precio de la renovación, responde `503` y no cobra nada. Mientras otra renovación del mismo dominio está en curso responde `409` `DOMAIN_OPERATION_IN_PROGRESS`. También acepta `Idempotency-Key`.
+5. **DNS.** `PUT /domains/{domain_id}/dns` **reemplaza todos** los registros: envíe siempre la lista completa. Si el dominio usa otros nameservers o se conectó en lugar de registrarse aquí, sus registros se administran fuera y la respuesta es `409`.
 
 ### Sugerencias y total a cobrar {#sugerencias-de-dominios}
 
@@ -123,7 +124,7 @@ La configuración asistida del DNS (`…/mail/dns-assist`) está **apagada por d
 | `POST /domains/{domain_id}/verify` | Comprobar que el dominio conectado apunta aquí |
 | `GET /domains` | Listar los dominios del usuario |
 | `PUT /domains/{domain_id}/dns` | Reemplazar los registros DNS |
-| `POST /domains/{domain_id}/renew` | Renovar de 1 a 10 años |
+| `POST /domains/{domain_id}/renew` | Renovar de 1 a 10 años (premium: 1 año) |
 | `POST /domains/{domain_id}/mail/addresses` | Crear una dirección de correo |
 | `GET /mail/threads` | Listar conversaciones |
 | `GET /mail/threads/counts` | Contadores por carpeta de una dirección |

@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.222.0"
+    "version": "PRODv5.222.5"
   },
   "servers": [
     {
@@ -7128,7 +7128,7 @@
           "AI Generators"
         ],
         "summary": "Generate AI images",
-        "description": "Generate images using a configurable AI provider.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 20 req/min\n- Each image is generated individually; partial results are returned if some attempts fail\n- Each image is kept in the user's library (`GET /users/generations/images`); `images[].id` opens it again later\n- Requires an active App with AI provider configured",
+        "description": "Generate images using a configurable AI provider.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 20 req/min\n- Each image is generated individually; partial results are returned if some attempts fail\n- Charged **per image requested**, before generating (the charge is the balance check: a balance that covers fewer images than `count` answers 402); the images that could not be generated are refunded, so `X-Operation-Cost` is what the delivered images cost\n- Each image is kept in the user's library (`GET /users/generations/images`); `images[].id` opens it again later\n- Requires an active App with AI provider configured",
         "operationId": "generateImages",
         "security": [
           {
@@ -13094,7 +13094,9 @@
                           "net_amount": "1475.00",
                           "fee": "30.00",
                           "reference": "TRF-2026-1121",
-                          "method_label": "Checking •••• 3628"
+                          "method_label": "Checking •••• 3628",
+                          "method_account_type": "checking",
+                          "method_last4": "3628"
                         },
                         "payouts": [
                           {
@@ -13105,7 +13107,9 @@
                             "net_amount": "1475.00",
                             "fee": "30.00",
                             "reference": "TRF-2026-1121",
-                            "method_label": "Checking •••• 3628"
+                            "method_label": "Checking •••• 3628",
+                            "method_account_type": "checking",
+                            "method_last4": "3628"
                           }
                         ],
                         "items": [
@@ -29048,7 +29052,7 @@
           "Analytics"
         ],
         "summary": "Start Analytics OAuth Authorization",
-        "description": "Generate an OAuth consent URL with PKCE for connecting analytics. The returned URL must be opened in a browser popup. Requires both app and user tokens. Rate limit: 40/minute.",
+        "description": "Generate an OAuth consent URL with PKCE for connecting analytics. The returned URL must be opened in a browser popup. The same URL travels as `authorize_url` and as `authorization_url`. It is single use, expires 10 minutes after it is issued and is bound to the user and workspace that requested it — not to their network or browser — so a server may request it and send the user's browser to it. Requires both app and user tokens. Rate limit: 40/minute.",
         "operationId": "startAnalyticsOAuthAuthorize",
         "security": [
           {
@@ -29114,7 +29118,8 @@
                 "example": {
                   "success": true,
                   "data": {
-                    "authorize_url": "https://accounts.example.com/oauth/authorize?client_id=..."
+                    "authorize_url": "https://accounts.example.com/oauth/authorize?client_id=...",
+                    "authorization_url": "https://accounts.example.com/oauth/authorize?client_id=..."
                   },
                   "msg": "Open this URL to authorize analytics"
                 }
@@ -31196,7 +31201,7 @@
           "AdSense"
         ],
         "summary": "Start AdSense OAuth Authorization",
-        "description": "Generate an OAuth consent URL with PKCE for connecting AdSense. The returned URL must be opened in a browser popup. Requires both app and user tokens. Rate limit: 40/minute.",
+        "description": "Generate an OAuth consent URL with PKCE for connecting AdSense. The returned URL must be opened in a browser popup. The same URL travels as `authorize_url` and as `authorization_url`. It is single use, expires 10 minutes after it is issued and is bound to the user and workspace that requested it — not to their network or browser — so a server may request it and send the user's browser to it. Requires both app and user tokens. Rate limit: 40/minute.",
         "operationId": "startAdSenseOAuthAuthorize",
         "security": [
           {
@@ -31245,6 +31250,7 @@
                 "example": {
                   "success": true,
                   "data": {
+                    "authorize_url": "https://accounts.example.com/o/oauth2/v2/auth?client_id=client&redirect_uri=...&state=...",
                     "authorization_url": "https://accounts.example.com/o/oauth2/v2/auth?client_id=client&redirect_uri=...&state=..."
                   },
                   "msg": "Open this URL to authorize ads integration"
@@ -32043,7 +32049,7 @@
           "Domains"
         ],
         "summary": "Register a new domain",
-        "description": "Register a domain using your One Platform balance.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min",
+        "description": "Register a domain using your One Platform balance.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min\n- **`Idempotency-Key` (optional, recommended):** repeating a key with the same body returns the registration it already made without charging again; while that registration is still running it answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and the same key with a different body answers 409 `DOMAIN_IDEMPOTENCY_KEY_REUSED`. A key whose registration failed and was refunded can be retried.",
         "operationId": "registerDomain",
         "security": [
           {
@@ -32051,6 +32057,25 @@
           }
         ],
         "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. Repeating a key with the same body returns the registration already made without charging again.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Optional. Repeating a key with the same body returns the registration already made without charging again."
+          },
           {
             "name": "x-user-token",
             "in": "header",
@@ -32177,9 +32202,11 @@
             }
           },
           "409": {
-            "description": "Domain not available or already registered, or the price went up since `expected_total` (`DOMAIN_PRICE_CHANGED`, with `total`, `register_totals`, `price_renew` and `currency` in `data`; nothing is charged)",
+            "description": "Domain not available or already registered, a registration with the same Idempotency-Key still running or sent with another body, or the price went up since `expected_total` (`DOMAIN_PRICE_CHANGED`, with `total`, `register_totals`, `price_renew` and `currency` in `data`; nothing is charged)",
             "x-error-codes": [
-              "DOMAIN_PRICE_CHANGED"
+              "DOMAIN_PRICE_CHANGED",
+              "DOMAIN_OPERATION_IN_PROGRESS",
+              "DOMAIN_IDEMPOTENCY_KEY_REUSED"
             ],
             "content": {
               "application/json": {
@@ -34232,14 +34259,18 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "Validation Error",
+            "description": "A premium domain is renewed 1 year at a time (`DOMAIN_PREMIUM_YEARS_FIXED`)",
+            "x-error-codes": [
+              "DOMAIN_PREMIUM_YEARS_FIXED"
+            ],
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "x-error-code-location": "root_or_data"
           },
           "429": {
             "description": "Rate limit exceeded",
@@ -34252,9 +34283,10 @@
             }
           },
           "503": {
-            "description": "Domain provider renewal failed",
+            "description": "Domain provider renewal failed, or the renewal price could not be determined (nothing is charged)",
             "x-error-codes": [
-              "DOMAIN_SERVICE_UNAVAILABLE"
+              "DOMAIN_SERVICE_UNAVAILABLE",
+              "DOMAIN_PROVIDER_UNAVAILABLE"
             ],
             "content": {
               "application/json": {
@@ -62314,7 +62346,7 @@
           "Social"
         ],
         "summary": "Upload an image or a video for a post",
-        "description": "`multipart/form-data` with one `file` part. The type is decided from the file's BYTES, never from its name or declared type: JPEG, PNG, WEBP and GIF images; MP4 and QuickTime video. Anything else answers 422 `social_media_type`. Size caps by family (413 `social_media_too_large`), and a storage quota per workspace reserved before storing (429 `social_media_quota`). The file is kept private; media no post uses is deleted after 7 days.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 80/minute.",
+        "description": "`multipart/form-data` with one `file` part. The type is decided from the file's BYTES, never from its name or declared type: JPEG, PNG, WEBP and GIF images; MP4 and QuickTime video. Anything else answers 422 `social_media_type`. When the workspace can publish on Instagram, which only takes JPEG, a WEBP or PNG image is stored as JPEG (longest side 2048 px, transparency over white): the answer's `content_type` and `bytes` are the stored file's. Size caps by family (413 `social_media_too_large`), and a storage quota per workspace reserved before storing (429 `social_media_quota`). The file is kept private; media no post uses is deleted after 7 days.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 80/minute.",
         "operationId": "uploadSocialMedia",
         "security": [
           {
@@ -94106,7 +94138,7 @@
           "Coupons"
         ],
         "summary": "Edit one of my coupons",
-        "description": "Absent fields are untouched. Whether it is single-use, and whether it has a cap, never change; an existing cap of 2 or more may only go up; archived is final.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. The issuer is always the caller's own space.",
+        "description": "Absent fields are untouched. Whether it is single-use, and whether it has a cap, never change; an existing cap of 2 or more may only go up. An archived coupon is final: any change answers 422 with reason `archived_final`.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. The issuer is always the caller's own space.",
         "operationId": "updateCoupon",
         "security": [
           {
@@ -103539,6 +103571,8 @@
                       "family": "bank",
                       "label": "Cuenta principal",
                       "masked": "Checking •••• 4321",
+                      "account_type": "checking",
+                      "last4": "4321",
                       "is_default": true,
                       "cooling_off_until": "2026-09-14T18:02:11Z",
                       "created_at": "2026-09-11T18:02:11Z"
@@ -103749,6 +103783,8 @@
                     "family": "bank",
                     "label": "Cuenta principal",
                     "masked": "Checking •••• 4321",
+                    "account_type": "checking",
+                    "last4": "4321",
                     "is_default": true,
                     "cooling_off_until": "2026-09-14T18:02:11Z",
                     "created_at": "2026-09-11T18:02:11Z"
@@ -103964,6 +104000,8 @@
                     "family": "bank",
                     "label": "Cuenta principal",
                     "masked": "Checking •••• 4321",
+                    "account_type": "checking",
+                    "last4": "4321",
                     "is_default": true,
                     "cooling_off_until": "2026-09-14T18:02:11Z",
                     "created_at": "2026-09-11T18:02:11Z"
@@ -105024,6 +105062,8 @@
                     "net_amount": "98.50",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4321",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4321",
                     "release_authority": "tenant",
                     "created_at": "2026-09-11T18:02:11Z"
                   }
@@ -105264,6 +105304,8 @@
                         "net_amount": "98.50",
                         "method_family": "bank",
                         "destination_masked": "Checking •••• 4321",
+                        "destination_account_type": "checking",
+                        "destination_last4": "4321",
                         "release_authority": "tenant",
                         "created_at": "2026-09-11T18:02:11Z"
                       }
@@ -117600,6 +117642,7 @@
         },
         "security": [],
         "x-rate-limit": [
+          "24000/minute",
           "2400/minute"
         ]
       }
@@ -117743,6 +117786,7 @@
         },
         "security": [],
         "x-rate-limit": [
+          "24000/minute",
           "2400/minute"
         ]
       }
@@ -117846,6 +117890,7 @@
         },
         "security": [],
         "x-rate-limit": [
+          "480/minute",
           "40/minute"
         ]
       }
@@ -117977,6 +118022,7 @@
         },
         "security": [],
         "x-rate-limit": [
+          "24000/minute",
           "2400/minute"
         ]
       }
@@ -140751,6 +140797,8 @@
                         "net_amount": "6385.90",
                         "method_family": "bank",
                         "destination_masked": "Checking •••• 4032",
+                        "destination_account_type": "checking",
+                        "destination_last4": "4032",
                         "age_seconds": 7200,
                         "created_at": "2026-12-17T22:28:00Z",
                         "release_authority": "platform",
@@ -140883,6 +140931,8 @@
                     "net_amount": "6385.90",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
                     "age_seconds": 7200,
                     "created_at": "2026-12-17T22:28:00Z",
                     "release_authority": "platform",
@@ -141028,6 +141078,8 @@
                     "net_amount": "6385.90",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
                     "age_seconds": 7200,
                     "created_at": "2026-12-17T22:28:00Z",
                     "release_authority": "platform",
@@ -141211,6 +141263,8 @@
                     "net_amount": "6385.90",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
                     "age_seconds": 7200,
                     "created_at": "2026-12-17T22:28:00Z",
                     "release_authority": "platform",
@@ -141411,6 +141465,8 @@
                     "net_amount": "6385.90",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
                     "age_seconds": 7200,
                     "created_at": "2026-12-17T22:28:00Z",
                     "release_authority": "platform",
@@ -141605,6 +141661,8 @@
                       "net_amount": "6385.90",
                       "method_family": "bank",
                       "destination_masked": "Checking •••• 4032",
+                      "destination_account_type": "checking",
+                      "destination_last4": "4032",
                       "age_seconds": 7200,
                       "created_at": "2026-12-17T22:28:00Z",
                       "release_authority": "platform",
@@ -142099,6 +142157,8 @@
                     "net_amount": "6385.90",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
                     "age_seconds": 7200,
                     "created_at": "2026-12-17T22:28:00Z",
                     "release_authority": "platform",
@@ -142300,6 +142360,8 @@
                     "net_amount": "6385.90",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
                     "age_seconds": 7200,
                     "created_at": "2026-12-17T22:28:00Z",
                     "release_authority": "platform",
@@ -147451,7 +147513,7 @@
           "Platform Admin"
         ],
         "summary": "Declare the banks of a month's close (staff)",
-        "description": "Banks, what the payment provider has not deposited and its reserves, payouts marked paid the bank has not debited, the close's exchange rate (quetzales per unit) and, on the first close only, the opening balances. Amounts are non-negative decimal strings. Send `expected_version` (the `version` you read) to refuse overwriting someone else's edit (409 `finance_declaration_stale`). A closed month refuses it.\n\n**Full console access only.** Platform money: never a workspace, an agent or the MCP.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "description": "Banks, what the payment provider has not deposited and its reserves, payouts marked paid the bank has not debited, the close's exchange rate (quetzales per unit) and, on the first close only, the opening balances. Amounts are non-negative decimal strings. Send `expected_version` (the `version` you read) to refuse overwriting someone else's edit (409 `finance_declaration_stale`). A closed month refuses it.\n\n**Opening custody (first close only).** The first closable month has no daily photo of the day before its day 1, so its third-party money at the start cannot be measured. `opening.custody` declares it per currency (one item per currency), with `opening.custody_cut_off` (`YYYY-MM-DD`, at most 31 days before the month's first day and never after it) and `opening.custody_note` (required). Accepted only for the first closable month while no month is closed (422 `finance_config_value_invalid` with `data.key`); it is used only where the photo is missing — the cash block then says `where_it_went.opening_custody_source: \"declared\"` — and is frozen with the declaration by the close. Every change is audited with its previous value.\n\n**Full console access only.** Platform money: never a workspace, an agent or the MCP.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
         "operationId": "putPlatformFinanceDeclaration",
         "security": [
           {
@@ -147532,7 +147594,16 @@
                     }
                   ],
                   "retained_earnings": [],
-                  "losses_to_carry": []
+                  "losses_to_carry": [],
+                  "custody": [
+                    {
+                      "label": "Custodia de apertura",
+                      "currency": "GTQ",
+                      "amount": "31000.00"
+                    }
+                  ],
+                  "custody_cut_off": "2026-11-30",
+                  "custody_note": "Saldo de terceros al cierre del 30-11 según el estado del proveedor"
                 }
               }
             }
@@ -190749,6 +190820,8 @@
                         "net_amount": "98.50",
                         "method_family": "bank",
                         "destination_masked": "Checking •••• 4321",
+                        "destination_account_type": "checking",
+                        "destination_last4": "4321",
                         "status": "pending_release",
                         "age_seconds": 7200,
                         "created_at": "2026-09-11T18:02:11Z",
@@ -191182,6 +191255,8 @@
                     "net_amount": "98.50",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4321",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4321",
                     "release_authority": "tenant",
                     "settlement_reference": "TRF-2026-09-0042",
                     "created_at": "2026-09-11T18:02:11Z",
@@ -191401,6 +191476,8 @@
                     "net_amount": "98.50",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4321",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4321",
                     "release_authority": "tenant",
                     "failure_reason": "La cuenta rebotó la transferencia",
                     "created_at": "2026-09-11T18:02:11Z",
@@ -216557,6 +216634,21 @@
               "bajaebooks.pro"
             ]
           },
+          "reference_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Key",
+            "description": "Why the movement happened, as a stable key for the client to translate. `accounts_cover`: your other accounts covered what a purchase was missing. Null when there is nothing to add; treat unknown values as null.",
+            "examples": [
+              "accounts_cover"
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/BalanceHistoryStatus",
             "description": "Normalized outcome",
@@ -216614,6 +216706,15 @@
             "description": "Why it went there, as a stable key (e.g. `approval_unverified`, `topup`, `reclassified`, `usage`). Null when there is nothing to explain.",
             "examples": [
               "approval_unverified"
+            ]
+          },
+          "store_sale": {
+            "type": "boolean",
+            "title": "Store Sale",
+            "description": "True when the movement is a sale of one of your stores whose money is held in the store's own balance, whatever its outcome (a refunded one too).",
+            "default": false,
+            "examples": [
+              false
             ]
           },
           "gross": {
@@ -222885,6 +222986,21 @@
             "description": "What the movement was FOR — the domain, the campaign, the trade.",
             "examples": [
               "example.com"
+            ]
+          },
+          "reference_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Key",
+            "description": "Why the movement happened, as a stable key for the client to translate. `accounts_cover`: your other accounts covered what a purchase was missing. Null when there is nothing to add; treat unknown values as null.",
+            "examples": [
+              "accounts_cover"
             ]
           },
           "occurred_at": {
@@ -230263,10 +230379,10 @@
           },
           "years": {
             "type": "integer",
-            "maximum": 10,
+            "maximum": 1,
             "minimum": 1,
             "title": "Years",
-            "description": "Registration years to add after transfer",
+            "description": "Years added by the transfer. Always 1; renew afterwards for a longer term",
             "default": 1
           },
           "whois_privacy": {
@@ -249143,6 +249259,40 @@
               "Checking •••• 4032"
             ]
           },
+          "destination_account_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "checking",
+                  "savings"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Account Type",
+            "description": "Bank account type, for the client to word in its own language. Null for a digital account or a wallet.",
+            "examples": [
+              "checking"
+            ]
+          },
+          "destination_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Last4",
+            "description": "Last four characters of the account or wallet, when the mask shows them.",
+            "examples": [
+              "4321"
+            ]
+          },
           "age_seconds": {
             "anyOf": [
               {
@@ -249591,6 +249741,40 @@
             "description": "Registered destination, masked.",
             "examples": [
               "Checking •••• 4032"
+            ]
+          },
+          "destination_account_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "checking",
+                  "savings"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Account Type",
+            "description": "Bank account type, for the client to word in its own language. Null for a digital account or a wallet.",
+            "examples": [
+              "checking"
+            ]
+          },
+          "destination_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Last4",
+            "description": "Last four characters of the account or wallet, when the mask shows them.",
+            "examples": [
+              "4321"
             ]
           },
           "age_seconds": {
@@ -266041,6 +266225,40 @@
             "description": "The payout method, masked",
             "examples": [
               "Checking •••• 3628"
+            ]
+          },
+          "method_account_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "checking",
+                  "savings"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method Account Type",
+            "description": "Bank account type, for the client to word in its own language. Null for a digital account or a wallet.",
+            "examples": [
+              "checking"
+            ]
+          },
+          "method_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method Last4",
+            "description": "Last four characters of the account or wallet, when the mask shows them.",
+            "examples": [
+              "3628"
             ]
           }
         },

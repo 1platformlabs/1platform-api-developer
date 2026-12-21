@@ -24,7 +24,7 @@ Implemente la emisión de facturas electrónicas FEL de Guatemala a nombre de un
 1. Obtenga el `businessId` con `GET /api/v1/businesses` (`listBusinessesForUser`).
 2. Compruebe que la facturación del comercio está activa con
    `GET /api/v1/businesses/{businessId}/invoicing/activation`. Sin activación, emitir responde `409`; la activación
-   se hace una sola vez y la guía explica el orden.
+   se hace una sola vez y la guía explica el orden. Tras validar el código, One Platform certifica una factura de prueba de Q1.00 a Consumidor Final que se anula sola; hasta entonces `ready` es `false`, `ready_at` es `null` y `verification` dice en qué va. Excluya de su conciliación las facturas con `is_activation_test` en `true`. No prometa plazos de activación.
 3. Elija la sucursal con `GET /api/v1/businesses/{businessId}/branches`.
 4. Emita con `POST /api/v1/businesses/{businessId}/invoices` (`createInvoice`). Emitir es un acto fiscal: escríbalo
    sólo con la confirmación explícita del desarrollador.

@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.219.0"
+    "version": "PRODv5.222.5"
   },
   "servers": [
     {
@@ -7128,7 +7128,7 @@
           "AI Generators"
         ],
         "summary": "Generate AI images",
-        "description": "Generate images using a configurable AI provider.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 20 req/min\n- Each image is generated individually; partial results are returned if some attempts fail\n- Each image is kept in the user's library (`GET /users/generations/images`); `images[].id` opens it again later\n- Requires an active App with AI provider configured",
+        "description": "Generate images using a configurable AI provider.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 20 req/min\n- Each image is generated individually; partial results are returned if some attempts fail\n- Charged **per image requested**, before generating (the charge is the balance check: a balance that covers fewer images than `count` answers 402); the images that could not be generated are refunded, so `X-Operation-Cost` is what the delivered images cost\n- Each image is kept in the user's library (`GET /users/generations/images`); `images[].id` opens it again later\n- Requires an active App with AI provider configured",
         "operationId": "generateImages",
         "security": [
           {
@@ -13110,7 +13110,9 @@
                           "net_amount": "1475.00",
                           "fee": "30.00",
                           "reference": "TRF-2026-1121",
-                          "method_label": "Checking •••• 3628"
+                          "method_label": "Checking •••• 3628",
+                          "method_account_type": "checking",
+                          "method_last4": "3628"
                         },
                         "payouts": [
                           {
@@ -13121,7 +13123,9 @@
                             "net_amount": "1475.00",
                             "fee": "30.00",
                             "reference": "TRF-2026-1121",
-                            "method_label": "Checking •••• 3628"
+                            "method_label": "Checking •••• 3628",
+                            "method_account_type": "checking",
+                            "method_last4": "3628"
                           }
                         ],
                         "items": [
@@ -16612,7 +16616,7 @@
           "Webhook Configuration"
         ],
         "summary": "Update Webhook Events",
-        "description": "Update the webhook event configurations for the authenticated App (`on_approved`, `on_denied`, `on_cancelled`, `on_expired`, `on_dismiss`, `on_refunded`, `on_reversed`). Each event URL must use HTTPS and resolve either to a One Platform domain or to a **registered** domain in this App's allowlist. Verification is not required: a registered-but-unverified domain is accepted and delivered to, because a tenant hosted on a PaaS subdomain could never verify one. A domain that was never registered is still rejected with 422 — register it first via `POST /webhooks/config/domains`. The URL is stored and requested **verbatim, query string included** — only its host is matched against the allowlist. `headers` are delivered with every attempt (up to 20); reserved names are rejected with 422 because the dispatcher sets them itself: `Authorization`, `Connection`, `Content-Length`, `Content-Type`, `Expect`, `Host`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `X-Webhook-Signature`, `X-Webhook-Timestamp`. Authentication requires BOTH an app token (`Authorization: Bearer <app_token>`) and a tenant admin user token (`x-user-token`). The tenant acted on is the ADMIN's, never the app token's. Rate limit: 80 req/min.",
+        "description": "Update the webhook event configurations for the authenticated App (`on_approved`, `on_denied`, `on_cancelled`, `on_expired`, `on_dismiss`, `on_refunded`, `on_reversed`, `on_invoicing_ready`, `on_invoicing_failed`). The two `on_invoicing_*` events always travel as `POST` with a fixed body: any other method, or a non-empty `body_template`, is rejected with 422. Each event URL must use HTTPS and resolve either to a One Platform domain or to a **registered** domain in this App's allowlist. Verification is not required: a registered-but-unverified domain is accepted and delivered to, because a tenant hosted on a PaaS subdomain could never verify one. A domain that was never registered is still rejected with 422 — register it first via `POST /webhooks/config/domains`. The URL is stored and requested **verbatim, query string included** — only its host is matched against the allowlist. `headers` are delivered with every attempt (up to 20); reserved names are rejected with 422 because the dispatcher sets them itself: `Authorization`, `Connection`, `Content-Length`, `Content-Type`, `Expect`, `Host`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `X-Webhook-Signature`, `X-Webhook-Timestamp`. Authentication requires BOTH an app token (`Authorization: Bearer <app_token>`) and a tenant admin user token (`x-user-token`). The tenant acted on is the ADMIN's, never the app token's. Rate limit: 80 req/min.",
         "operationId": "updateWebhookEvents",
         "security": [
           {
@@ -19690,7 +19694,7 @@
             }
           },
           "409": {
-            "description": "Business is not yet enabled to issue invoices (`code: business_not_activated`), its electronic signature is not registered (`code: fel_signature_not_registered`), or the tax authority refused the signature on file because it expired or was replaced (`code: fel_signature_invalid` — upload the current one with `POST /businesses/{businessId}/invoicing/activation/certificate`). With `Idempotency-Key`: `idempotency_key_reused` (the key already issued an invoice with another body), `idempotency_request_in_progress` (wait `Retry-After` and retry with the same key) or `invoice_emission_uncertain` (the first request may have issued the invoice: never retried under this key — check the invoice list)",
+            "description": "Business is not yet enabled to issue invoices (`code: business_not_activated`), its electronic signature has not reached the certifier (`code: fel_signature_not_registered` — upload it again with `POST /businesses/{businessId}/invoicing/activation/certificate`), or the tax authority refused the signature on file because it expired or was replaced (`code: fel_signature_invalid` — upload the current one with `POST /businesses/{businessId}/invoicing/activation/certificate`). With `Idempotency-Key`: `idempotency_key_reused` (the key already issued an invoice with another body), `idempotency_request_in_progress` (wait `Retry-After` and retry with the same key) or `invoice_emission_uncertain` (the first request may have issued the invoice: never retried under this key — check the invoice list)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait (only with `idempotency_request_in_progress`)",
@@ -20676,7 +20680,7 @@
           "Electronic Invoicing (FEL)"
         ],
         "summary": "Start electronic-invoicing activation",
-        "description": "Begin activating electronic invoicing for a business: upload its signing certificate and trigger a one-time code sent by WhatsApp.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- **Body:** `multipart/form-data` — `signatureFile` (PKCS#12 `.pfx`/`.p12`), `telefono`, `signaturePassword`\n- The tax id is taken server-side from the business (`documentNumber`); it is never re-typed and any `nit` in the body is ignored\n- The certificate password is used only for this call and is never stored\n- On success the state becomes `otp_pending`; enter the code via `.../verify`\n- **Every error carries a stable root-level `code`.** Branch on it, never on `msg`: that field is hardcoded English and is ours to reword",
+        "description": "Begin activating electronic invoicing for a business: upload its signing certificate and trigger a one-time code sent by WhatsApp.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- **Body:** `multipart/form-data` — `signatureFile` (PKCS#12 `.pfx`/`.p12`), `telefono`, `signaturePassword`\n- The tax id is taken server-side from the business (`documentNumber`); it is never re-typed and any `nit` in the body is ignored\n- The certificate password is kept encrypted only until the business issues an invoice, and is never returned\n- On success the state becomes `otp_pending`; enter the code via `.../verify`\n- **Every error carries a stable root-level `code`.** Branch on it, never on `msg`: that field is hardcoded English and is ours to reword",
         "operationId": "startInvoicingActivation",
         "security": [
           {
@@ -20818,10 +20822,11 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "The emitter rejected the registration. Root-level `code`: `activation_registration_rejected` (the certificate or its password was not accepted) or `activation_phone_in_use`.",
+            "description": "The emitter rejected the registration. Root-level `code`: `activation_registration_rejected` (the certificate or its password was not accepted), `activation_phone_in_use`, or `activation_tax_id_in_use` (the tax ID already has an active billing account; contact support).",
             "x-error-codes": [
               "activation_registration_rejected",
-              "activation_phone_in_use"
+              "activation_phone_in_use",
+              "activation_tax_id_in_use"
             ],
             "content": {
               "application/json": {
@@ -20866,7 +20871,7 @@
           "Electronic Invoicing (FEL)"
         ],
         "summary": "Get electronic-invoicing activation status",
-        "description": "Return the current activation status of a business, deriving readiness from the activation window.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 200 req/min\n- `display_status` is one of `not_started | otp_pending | activating | active`; `ready` is `true` when the business may issue invoices",
+        "description": "Return the current activation status of a business: whether it can invoice, and how its test invoice is going (`verification`).\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 200 req/min\n- `display_status` is one of `not_started | otp_pending | activating | active`; `ready` is `true` when the business may issue invoices\n- `verification.state: action_required` means the merchant has to upload the signature again (`POST .../activation/certificate`); `reason` says why",
         "operationId": "getInvoicingActivation",
         "security": [
           {
@@ -20996,7 +21001,7 @@
           "Electronic Invoicing (FEL)"
         ],
         "summary": "Re-deliver the signing certificate to the invoicing provider",
-        "description": "Re-send an already-activated business's signing certificate to the invoicing provider, without repeating the one-time code.\n\nUse this when a business shows as activated but every invoice fails because the provider never received its certificate — which happens when the taxpayer already had an account with the provider at activation time, in which case the certificate sent during activation is discarded there without an error.\n\nIt is also how an activated business **renews** its signature: when the certificate on file expires, or the taxpayer generates a new one at the tax portal (which invalidates the previous one), invoices fail with `code: fel_signature_invalid` until the current one is uploaded here. An already-expired certificate is refused with `activation_certificate_expired`.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Role:** branch `admin`\n- **Rate limit:** 80 req/min\n- **Body:** `multipart/form-data` — `signatureFile` (PKCS#12 `.pfx`/`.p12`), `signaturePassword`\n- The certificate and password are required again because the password is never stored; the provider needs both together\n- Requires state `otp_validated`. It does **not** re-send a one-time code, does not change the state, and does not restart the activation",
+        "description": "Re-send an already-activated business's signing certificate to the invoicing provider, without repeating the one-time code.\n\nUse this when a business shows as activated but every invoice fails because the provider never received its certificate — which happens when the taxpayer already had an account with the provider at activation time, in which case the certificate sent during activation is discarded there without an error.\n\nIt is also how an activated business **renews** its signature: when the certificate on file expires, or the taxpayer generates a new one at the tax portal (which invalidates the previous one), invoices fail with `code: fel_signature_invalid` until the current one is uploaded here. An already-expired certificate is refused with `activation_certificate_expired`.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Role:** branch `admin`\n- **Rate limit:** 80 req/min\n- **Body:** `multipart/form-data` — `signatureFile` (PKCS#12 `.pfx`/`.p12`), `signaturePassword`. Send **both**, or **neither** to re-deliver the certificate stored at activation: its password is kept encrypted until the business issues its first invoice. Nothing stored ⇒ 400 `activation_signature_not_stored`\n- If the certifier does not accept it at that moment, the answer is still 200 with `signature_delivery: pending`: the certificate is kept and re-sent automatically for about four days. Follow it with `GET /businesses/{businessId}/invoicing/activation`; `failed` means the retries ran out and it has to be uploaded again\n- Also the fix for `code: fel_signature_not_registered` (the certificate never reached the certifier): re-activating does not help there\n- Requires state `otp_validated` (or a business left `failed` by that error after its code was validated, which returns to `otp_validated`). It does **not** re-send a one-time code and does not restart the activation",
         "operationId": "repairInvoicingCertificate",
         "security": [
           {
@@ -21038,7 +21043,6 @@
           }
         ],
         "requestBody": {
-          "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
@@ -21049,7 +21053,7 @@
         },
         "responses": {
           "200": {
-            "description": "Certificate re-delivered to the invoicing provider",
+            "description": "Certificate re-delivered, or stored for automatic re-delivery (`signature_delivery: pending`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -21071,11 +21075,12 @@
             }
           },
           "400": {
-            "description": "Invalid or expired certificate file (type/size/content/validity)",
+            "description": "Invalid or expired certificate file (type/size/content/validity), or no stored certificate to reuse",
             "x-error-codes": [
               "activation_certificate_invalid",
               "activation_certificate_too_large",
-              "activation_certificate_expired"
+              "activation_certificate_expired",
+              "activation_signature_not_stored"
             ],
             "content": {
               "application/json": {
@@ -21182,7 +21187,7 @@
           "Electronic Invoicing (FEL)"
         ],
         "summary": "Activate electronic invoicing from tax-portal credentials",
-        "description": "Activate electronic invoicing without a certificate file: the business supplies its tax-portal credentials and the signing certificate is obtained and registered automatically.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Role:** branch `admin` (registering a business under its own tax id is fiscal identity, not till work)\n- **Rate limit:** 80 req/min\n- The credentials are used for this call only and are **never stored**\n- `signaturePassword` in the response is generated for the new certificate and is returned **exactly once** — it is not stored, so it cannot be retrieved later\n- Refuses when the business already holds a certificate, unless `force` is set: issuing a new one **invalidates the previous certificate**, including any copy in use outside One Platform\n- This call takes appreciably longer than a file upload: it drives a multi-step conversation with the tax portal\n- On success the state becomes `otp_pending`; enter the code via `.../verify`\n- **Every error carries a stable root-level `code`.** Branch on it, never on `msg`: that field is hardcoded English and is ours to reword",
+        "description": "Activate electronic invoicing without a certificate file: the business supplies its tax-portal credentials and the signing certificate is obtained and registered automatically.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Role:** branch `admin` (registering a business under its own tax id is fiscal identity, not till work)\n- **Rate limit:** 80 req/min\n- The tax-portal credentials are used for this call only and are **never stored**\n- `signaturePassword` in the response is generated for the new certificate and is returned **exactly once**: it cannot be retrieved later (it is kept encrypted, for re-delivery only, until the business issues an invoice)\n- Refuses when the business already holds a certificate, unless `force` is set: issuing a new one **invalidates the previous certificate**, including any copy in use outside One Platform\n- This call takes appreciably longer than a file upload: it drives a multi-step conversation with the tax portal\n- On success the state becomes `otp_pending`; enter the code via `.../verify`\n- **Every error carries a stable root-level `code`.** Branch on it, never on `msg`: that field is hardcoded English and is ours to reword",
         "operationId": "startInvoicingActivationFromPortal",
         "security": [
           {
@@ -21360,7 +21365,7 @@
           "Electronic Invoicing (FEL)"
         ],
         "summary": "Verify the activation one-time code",
-        "description": "Confirm activation by submitting the one-time code received via WhatsApp.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- Only the `code` is sent; the emitter reference and phone are taken server-side from the pending activation\n- On success the business enters the activation window (`activating`); invoicing is enabled once the window elapses",
+        "description": "Confirm activation by submitting the one-time code received via WhatsApp.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- Only the `code` is sent; the emitter reference and phone are taken server-side from the pending activation\n- On success the business is `activating`. With the test-invoice check on, a real Q1 invoice is issued to the final consumer and voided: the business is ready as soon as it is certified, `ready_at` is `null` until then and `verification` says how it goes. Without it, invoicing is enabled once the activation window (`ready_at`) elapses",
         "operationId": "verifyInvoicingActivationOtp",
         "security": [
           {
@@ -21416,7 +21421,7 @@
         },
         "responses": {
           "200": {
-            "description": "Code verified; activation window started",
+            "description": "Code verified; the business is `activating`",
             "content": {
               "application/json": {
                 "schema": {
@@ -29063,7 +29068,7 @@
           "Analytics"
         ],
         "summary": "Start Analytics OAuth Authorization",
-        "description": "Generate an OAuth consent URL with PKCE for connecting analytics. The returned URL must be opened in a browser popup. Requires both app and user tokens. Rate limit: 40/minute.",
+        "description": "Generate an OAuth consent URL with PKCE for connecting analytics. The returned URL must be opened in a browser popup. The same URL travels as `authorize_url` and as `authorization_url`. It is single use, expires 10 minutes after it is issued and is bound to the user and workspace that requested it — not to their network or browser — so a server may request it and send the user's browser to it. Requires both app and user tokens. Rate limit: 40/minute.",
         "operationId": "startAnalyticsOAuthAuthorize",
         "security": [
           {
@@ -29129,7 +29134,8 @@
                 "example": {
                   "success": true,
                   "data": {
-                    "authorize_url": "https://accounts.example.com/oauth/authorize?client_id=..."
+                    "authorize_url": "https://accounts.example.com/oauth/authorize?client_id=...",
+                    "authorization_url": "https://accounts.example.com/oauth/authorize?client_id=..."
                   },
                   "msg": "Open this URL to authorize analytics"
                 }
@@ -31211,7 +31217,7 @@
           "AdSense"
         ],
         "summary": "Start AdSense OAuth Authorization",
-        "description": "Generate an OAuth consent URL with PKCE for connecting AdSense. The returned URL must be opened in a browser popup. Requires both app and user tokens. Rate limit: 40/minute.",
+        "description": "Generate an OAuth consent URL with PKCE for connecting AdSense. The returned URL must be opened in a browser popup. The same URL travels as `authorize_url` and as `authorization_url`. It is single use, expires 10 minutes after it is issued and is bound to the user and workspace that requested it — not to their network or browser — so a server may request it and send the user's browser to it. Requires both app and user tokens. Rate limit: 40/minute.",
         "operationId": "startAdSenseOAuthAuthorize",
         "security": [
           {
@@ -31260,6 +31266,7 @@
                 "example": {
                   "success": true,
                   "data": {
+                    "authorize_url": "https://accounts.example.com/o/oauth2/v2/auth?client_id=client&redirect_uri=...&state=...",
                     "authorization_url": "https://accounts.example.com/o/oauth2/v2/auth?client_id=client&redirect_uri=...&state=..."
                   },
                   "msg": "Open this URL to authorize ads integration"
@@ -32058,7 +32065,7 @@
           "Domains"
         ],
         "summary": "Register a new domain",
-        "description": "Register a domain using your One Platform balance.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min",
+        "description": "Register a domain using your One Platform balance.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min\n- **`Idempotency-Key` (optional, recommended):** repeating a key with the same body returns the registration it already made without charging again; while that registration is still running it answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and the same key with a different body answers 409 `DOMAIN_IDEMPOTENCY_KEY_REUSED`. A key whose registration failed and was refunded can be retried.",
         "operationId": "registerDomain",
         "security": [
           {
@@ -32066,6 +32073,25 @@
           }
         ],
         "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. Repeating a key with the same body returns the registration already made without charging again.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Optional. Repeating a key with the same body returns the registration already made without charging again."
+          },
           {
             "name": "x-user-token",
             "in": "header",
@@ -32192,9 +32218,11 @@
             }
           },
           "409": {
-            "description": "Domain not available or already registered, or the price went up since `expected_total` (`DOMAIN_PRICE_CHANGED`, with `total`, `register_totals`, `price_renew` and `currency` in `data`; nothing is charged)",
+            "description": "Domain not available or already registered, a registration with the same Idempotency-Key still running or sent with another body, or the price went up since `expected_total` (`DOMAIN_PRICE_CHANGED`, with `total`, `register_totals`, `price_renew` and `currency` in `data`; nothing is charged)",
             "x-error-codes": [
-              "DOMAIN_PRICE_CHANGED"
+              "DOMAIN_PRICE_CHANGED",
+              "DOMAIN_OPERATION_IN_PROGRESS",
+              "DOMAIN_IDEMPOTENCY_KEY_REUSED"
             ],
             "content": {
               "application/json": {
@@ -34247,14 +34275,18 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "Validation Error",
+            "description": "A premium domain is renewed 1 year at a time (`DOMAIN_PREMIUM_YEARS_FIXED`)",
+            "x-error-codes": [
+              "DOMAIN_PREMIUM_YEARS_FIXED"
+            ],
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "x-error-code-location": "root_or_data"
           },
           "429": {
             "description": "Rate limit exceeded",
@@ -34267,9 +34299,10 @@
             }
           },
           "503": {
-            "description": "Domain provider renewal failed",
+            "description": "Domain provider renewal failed, or the renewal price could not be determined (nothing is charged)",
             "x-error-codes": [
-              "DOMAIN_SERVICE_UNAVAILABLE"
+              "DOMAIN_SERVICE_UNAVAILABLE",
+              "DOMAIN_PROVIDER_UNAVAILABLE"
             ],
             "content": {
               "application/json": {
@@ -62329,7 +62362,7 @@
           "Social"
         ],
         "summary": "Upload an image or a video for a post",
-        "description": "`multipart/form-data` with one `file` part. The type is decided from the file's BYTES, never from its name or declared type: JPEG, PNG, WEBP and GIF images; MP4 and QuickTime video. Anything else answers 422 `social_media_type`. Size caps by family (413 `social_media_too_large`), and a storage quota per workspace reserved before storing (429 `social_media_quota`). The file is kept private; media no post uses is deleted after 7 days.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 80/minute.",
+        "description": "`multipart/form-data` with one `file` part. The type is decided from the file's BYTES, never from its name or declared type: JPEG, PNG, WEBP and GIF images; MP4 and QuickTime video. Anything else answers 422 `social_media_type`. When the workspace can publish on Instagram, which only takes JPEG, a WEBP or PNG image is stored as JPEG (longest side 2048 px, transparency over white): the answer's `content_type` and `bytes` are the stored file's. Size caps by family (413 `social_media_too_large`), and a storage quota per workspace reserved before storing (429 `social_media_quota`). The file is kept private; media no post uses is deleted after 7 days.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 80/minute.",
         "operationId": "uploadSocialMedia",
         "security": [
           {
@@ -94136,7 +94169,7 @@
           "Coupons"
         ],
         "summary": "Edit one of my coupons",
-        "description": "Absent fields are untouched. Whether it is single-use, and whether it has a cap, never change; an existing cap of 2 or more may only go up; archived is final.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. The issuer is always the caller's own space.",
+        "description": "Absent fields are untouched. Whether it is single-use, and whether it has a cap, never change; an existing cap of 2 or more may only go up. An archived coupon is final: any change answers 422 with reason `archived_final`.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. The issuer is always the caller's own space.",
         "operationId": "updateCoupon",
         "security": [
           {
@@ -103569,6 +103602,8 @@
                       "family": "bank",
                       "label": "Cuenta principal",
                       "masked": "Checking •••• 4321",
+                      "account_type": "checking",
+                      "last4": "4321",
                       "is_default": true,
                       "cooling_off_until": "2026-09-14T18:02:11Z",
                       "created_at": "2026-09-11T18:02:11Z"
@@ -103779,6 +103814,8 @@
                     "family": "bank",
                     "label": "Cuenta principal",
                     "masked": "Checking •••• 4321",
+                    "account_type": "checking",
+                    "last4": "4321",
                     "is_default": true,
                     "cooling_off_until": "2026-09-14T18:02:11Z",
                     "created_at": "2026-09-11T18:02:11Z"
@@ -103994,6 +104031,8 @@
                     "family": "bank",
                     "label": "Cuenta principal",
                     "masked": "Checking •••• 4321",
+                    "account_type": "checking",
+                    "last4": "4321",
                     "is_default": true,
                     "cooling_off_until": "2026-09-14T18:02:11Z",
                     "created_at": "2026-09-11T18:02:11Z"
@@ -105054,6 +105093,8 @@
                     "net_amount": "98.50",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4321",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4321",
                     "release_authority": "tenant",
                     "created_at": "2026-09-11T18:02:11Z"
                   }
@@ -105294,6 +105335,8 @@
                         "net_amount": "98.50",
                         "method_family": "bank",
                         "destination_masked": "Checking •••• 4321",
+                        "destination_account_type": "checking",
+                        "destination_last4": "4321",
                         "release_authority": "tenant",
                         "created_at": "2026-09-11T18:02:11Z"
                       }
@@ -117630,6 +117673,7 @@
         },
         "security": [],
         "x-rate-limit": [
+          "24000/minute",
           "2400/minute"
         ]
       }
@@ -117773,6 +117817,7 @@
         },
         "security": [],
         "x-rate-limit": [
+          "24000/minute",
           "2400/minute"
         ]
       }
@@ -117876,6 +117921,7 @@
         },
         "security": [],
         "x-rate-limit": [
+          "480/minute",
           "40/minute"
         ]
       }
@@ -118007,6 +118053,7 @@
         },
         "security": [],
         "x-rate-limit": [
+          "24000/minute",
           "2400/minute"
         ]
       }
@@ -140659,7 +140706,7 @@
           "Cash Out"
         ],
         "summary": "Payouts the platform releases (staff)",
-        "description": "Payouts whose settlement account is the platform's — the shared global account, or the account of a workspace the platform operates. Each row names its tenant.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "description": "Payouts whose settlement account is the platform's — the shared global account, or the account of a workspace the platform operates. Each row names its workspace and says where it is in the payment flow (`stage`).\n\n`stage=open` (default) is everything still to be paid, oldest first. `paid` and `failed` come newest first. The full destination is never part of the answer.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
         "operationId": "listPlatformCashOutPayouts",
         "security": [
           {
@@ -140668,35 +140715,25 @@
         ],
         "parameters": [
           {
-            "name": "release_authority",
+            "name": "stage",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "Which queue. Only `platform` is listed by this endpoint.",
-              "default": "platform",
-              "title": "Release Authority"
-            },
-            "description": "Which queue. Only `platform` is listed by this endpoint."
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "enum": [
+                "open",
+                "requested",
+                "approved",
+                "transferring",
+                "paid",
+                "failed",
+                "all"
               ],
-              "description": "Filter by payout state.",
-              "default": "pending_release",
-              "title": "Status"
+              "type": "string",
+              "description": "Where the payout is in the payment flow.",
+              "default": "open",
+              "title": "Stage"
             },
-            "description": "Filter by payout state."
+            "description": "Where the payout is in the payment flow."
           },
           {
             "name": "app_id",
@@ -140764,37 +140801,335 @@
         ],
         "responses": {
           "200": {
-            "description": "Queue",
+            "description": "Payouts",
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_PlatformPayoutsPage_"
+                },
                 "example": {
                   "success": true,
                   "data": {
                     "items": [
                       {
                         "id": "66e1c0ffee0000000000cd01",
+                        "status": "pending_release",
+                        "stage": "transferring",
+                        "app": {
+                          "id": "507f1f77bcf86cd799439011",
+                          "name": "Weddimi"
+                        },
                         "user": {
                           "user_id": "66e1c0ffee0000000000aa01",
                           "email": "ana@example.com"
                         },
-                        "currency": "USD",
-                        "amount": "100.00",
-                        "fee_amount": "1.50",
-                        "net_amount": "98.50",
+                        "currency": "GTQ",
+                        "amount": "6385.90",
+                        "fee_amount": "0.00",
+                        "net_amount": "6385.90",
                         "method_family": "bank",
-                        "destination_masked": "Checking •••• 4321",
-                        "status": "pending_release",
+                        "destination_masked": "Checking •••• 4032",
+                        "destination_account_type": "checking",
+                        "destination_last4": "4032",
                         "age_seconds": 7200,
-                        "created_at": "2026-09-11T18:02:11Z",
-                        "release_authority": "platform"
+                        "created_at": "2026-12-17T22:28:00Z",
+                        "release_authority": "platform",
+                        "approved_at": "2026-12-17T22:40:00Z",
+                        "approved_by_staff_id": "66e1c0ffee0000000000bb01",
+                        "transfer_attempt_id": "b1f0c2d3e4f5460798a1b2c3d4e5f607",
+                        "transfer_started_at": "2026-12-17T22:41:00Z",
+                        "transfer_started_by_staff_id": "66e1c0ffee0000000000bb01"
                       }
                     ],
                     "total": 1,
                     "limit": 50,
                     "skip": 0
                   },
-                  "msg": "Payouts awaiting release"
+                  "msg": "Payouts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "cash_out_config_value_invalid"
+                  },
+                  "msg": "'fee_bps_bank' must be at most 3000"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "rate_limit_exceeded"
+                  },
+                  "msg": "Too many requests"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/cash-out/payouts/{payout_id}": {
+      "get": {
+        "tags": [
+          "Platform Admin",
+          "Cash Out"
+        ],
+        "summary": "One payout and its history (staff)",
+        "description": "The payout, who did each step and when, and whether the merchant was told (`email_state`, which is read from the history and not from a date anybody could have set). Only payouts the platform releases; any other answers 404.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "operationId": "getPlatformCashOutPayout",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "payout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Id of the payout.",
+              "title": "Payout Id"
+            },
+            "description": "Id of the payout."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_PlatformPayoutDetail_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "66e1c0ffee0000000000cd01",
+                    "status": "pending_release",
+                    "stage": "transferring",
+                    "app": {
+                      "id": "507f1f77bcf86cd799439011",
+                      "name": "Weddimi"
+                    },
+                    "user": {
+                      "user_id": "66e1c0ffee0000000000aa01",
+                      "email": "ana@example.com"
+                    },
+                    "currency": "GTQ",
+                    "amount": "6385.90",
+                    "fee_amount": "0.00",
+                    "net_amount": "6385.90",
+                    "method_family": "bank",
+                    "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
+                    "age_seconds": 7200,
+                    "created_at": "2026-12-17T22:28:00Z",
+                    "release_authority": "platform",
+                    "approved_at": "2026-12-17T22:40:00Z",
+                    "approved_by_staff_id": "66e1c0ffee0000000000bb01",
+                    "transfer_attempt_id": "b1f0c2d3e4f5460798a1b2c3d4e5f607",
+                    "transfer_started_at": "2026-12-17T22:41:00Z",
+                    "transfer_started_by_staff_id": "66e1c0ffee0000000000bb01",
+                    "events": [
+                      {
+                        "action": "approved",
+                        "at": "2026-12-17T22:40:00Z",
+                        "actor_id": "66e1c0ffee0000000000bb01",
+                        "actor_kind": "staff"
+                      }
+                    ]
+                  },
+                  "msg": "Payout"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such payout",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "CASH_OUT_PAYOUT_NOT_FOUND"
+                  },
+                  "msg": "That payout does not exist"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "rate_limit_exceeded"
+                  },
+                  "msg": "Too many requests"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/cash-out/payouts/{payout_id}/approve": {
+      "post": {
+        "tags": [
+          "Platform Admin",
+          "Cash Out"
+        ],
+        "summary": "Approve a payout before paying it (staff)",
+        "description": "Records who approved it and when. Moves no money. Repeating it answers the same payout. Nobody approves their own.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "operationId": "approvePlatformCashOutPayout",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "payout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Id of the payout.",
+              "title": "Payout Id"
+            },
+            "description": "Id of the payout."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payout approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_PlatformPayoutDetail_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "66e1c0ffee0000000000cd01",
+                    "status": "pending_release",
+                    "stage": "transferring",
+                    "app": {
+                      "id": "507f1f77bcf86cd799439011",
+                      "name": "Weddimi"
+                    },
+                    "user": {
+                      "user_id": "66e1c0ffee0000000000aa01",
+                      "email": "ana@example.com"
+                    },
+                    "currency": "GTQ",
+                    "amount": "6385.90",
+                    "fee_amount": "0.00",
+                    "net_amount": "6385.90",
+                    "method_family": "bank",
+                    "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
+                    "age_seconds": 7200,
+                    "created_at": "2026-12-17T22:28:00Z",
+                    "release_authority": "platform",
+                    "approved_at": "2026-12-17T22:40:00Z",
+                    "approved_by_staff_id": "66e1c0ffee0000000000bb01",
+                    "transfer_attempt_id": "b1f0c2d3e4f5460798a1b2c3d4e5f607",
+                    "transfer_started_at": "2026-12-17T22:41:00Z",
+                    "transfer_started_by_staff_id": "66e1c0ffee0000000000bb01",
+                    "events": [
+                      {
+                        "action": "approved",
+                        "at": "2026-12-17T22:40:00Z",
+                        "actor_id": "66e1c0ffee0000000000bb01",
+                        "actor_kind": "staff"
+                      }
+                    ]
+                  },
+                  "msg": "Payout approved"
                 }
               }
             }
@@ -140834,15 +141169,408 @@
             }
           },
           "409": {
-            "description": "Conflicting state, or a payout this surface does not release",
+            "description": "The payout is not in a state that allows this; nothing was changed",
+            "x-error-codes": [
+              "CASH_OUT_PAYOUT_NOT_PENDING"
+            ],
+            "x-error-code-location": "data",
             "content": {
               "application/json": {
                 "example": {
                   "success": false,
                   "data": {
-                    "code": "CASH_OUT_RELEASE_AUTHORITY_MISMATCH"
+                    "code": "CASH_OUT_PAYOUT_NOT_PENDING"
                   },
-                  "msg": "This payout is released by the workspace administrator"
+                  "msg": "This payout is no longer awaiting release"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "rate_limit_exceeded"
+                  },
+                  "msg": "Too many requests"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/cash-out/payouts/{payout_id}/transfer/start": {
+      "post": {
+        "tags": [
+          "Platform Admin",
+          "Cash Out"
+        ],
+        "summary": "Take a payout before transferring it (staff)",
+        "description": "Call it BEFORE opening the bank. It answers a `transfer_attempt_id`, which the next steps ask for. If somebody else took it, 409. Repeating your own answers the same attempt.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "operationId": "startPlatformCashOutTransfer",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "payout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Id of the payout.",
+              "title": "Payout Id"
+            },
+            "description": "Id of the payout."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transfer started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_PlatformPayoutDetail_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "66e1c0ffee0000000000cd01",
+                    "status": "pending_release",
+                    "stage": "transferring",
+                    "app": {
+                      "id": "507f1f77bcf86cd799439011",
+                      "name": "Weddimi"
+                    },
+                    "user": {
+                      "user_id": "66e1c0ffee0000000000aa01",
+                      "email": "ana@example.com"
+                    },
+                    "currency": "GTQ",
+                    "amount": "6385.90",
+                    "fee_amount": "0.00",
+                    "net_amount": "6385.90",
+                    "method_family": "bank",
+                    "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
+                    "age_seconds": 7200,
+                    "created_at": "2026-12-17T22:28:00Z",
+                    "release_authority": "platform",
+                    "approved_at": "2026-12-17T22:40:00Z",
+                    "approved_by_staff_id": "66e1c0ffee0000000000bb01",
+                    "transfer_attempt_id": "b1f0c2d3e4f5460798a1b2c3d4e5f607",
+                    "transfer_started_at": "2026-12-17T22:41:00Z",
+                    "transfer_started_by_staff_id": "66e1c0ffee0000000000bb01",
+                    "events": [
+                      {
+                        "action": "approved",
+                        "at": "2026-12-17T22:40:00Z",
+                        "actor_id": "66e1c0ffee0000000000bb01",
+                        "actor_kind": "staff"
+                      }
+                    ]
+                  },
+                  "msg": "Transfer started"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The payout is the caller's own",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "CASH_OUT_SELF_RELEASE_FORBIDDEN"
+                  },
+                  "msg": "You cannot release your own payout"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such payout",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "CASH_OUT_PAYOUT_NOT_FOUND"
+                  },
+                  "msg": "That payout does not exist"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The payout is not in a state that allows this; nothing was changed",
+            "x-error-codes": [
+              "CASH_OUT_TRANSFER_TAKEN",
+              "CASH_OUT_PAYOUT_NOT_APPROVED",
+              "CASH_OUT_PAYOUT_NOT_PENDING"
+            ],
+            "x-error-code-location": "data",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "CASH_OUT_TRANSFER_TAKEN"
+                  },
+                  "msg": "Somebody else is already making this transfer"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "rate_limit_exceeded"
+                  },
+                  "msg": "Too many requests"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/cash-out/payouts/{payout_id}/transfer/release": {
+      "post": {
+        "tags": [
+          "Platform Admin",
+          "Cash Out"
+        ],
+        "summary": "Let go of a transfer that did not go out (staff)",
+        "description": "Back to approved, so that anybody can try again. It asks to declare that the bank was checked, and why. Whoever started it can do it at any time; anybody else, 24 hours later.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "operationId": "releasePlatformCashOutTransfer",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "payout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Id of the payout.",
+              "title": "Payout Id"
+            },
+            "description": "Id of the payout."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashOutTransferReleaseRequest"
+              },
+              "example": {
+                "transfer_attempt_id": "b1f0c2d3e4f5460798a1b2c3d4e5f607",
+                "bank_checked": true,
+                "note": "El banco rechazó la transferencia"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transfer released",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_PlatformPayoutDetail_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "66e1c0ffee0000000000cd01",
+                    "status": "pending_release",
+                    "stage": "approved",
+                    "app": {
+                      "id": "507f1f77bcf86cd799439011",
+                      "name": "Weddimi"
+                    },
+                    "user": {
+                      "user_id": "66e1c0ffee0000000000aa01",
+                      "email": "ana@example.com"
+                    },
+                    "currency": "GTQ",
+                    "amount": "6385.90",
+                    "fee_amount": "0.00",
+                    "net_amount": "6385.90",
+                    "method_family": "bank",
+                    "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
+                    "age_seconds": 7200,
+                    "created_at": "2026-12-17T22:28:00Z",
+                    "release_authority": "platform",
+                    "approved_at": "2026-12-17T22:40:00Z",
+                    "approved_by_staff_id": "66e1c0ffee0000000000bb01",
+                    "events": [
+                      {
+                        "action": "approved",
+                        "at": "2026-12-17T22:40:00Z",
+                        "actor_id": "66e1c0ffee0000000000bb01",
+                        "actor_kind": "staff"
+                      }
+                    ],
+                    "last_release_at": "2026-12-17T22:45:00Z",
+                    "last_release_by_staff_id": "66e1c0ffee0000000000bb01",
+                    "last_release_note": "El banco rechazó la transferencia"
+                  },
+                  "msg": "Transfer released"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The payout is the caller's own",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "CASH_OUT_SELF_RELEASE_FORBIDDEN"
+                  },
+                  "msg": "You cannot release your own payout"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such payout",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "CASH_OUT_PAYOUT_NOT_FOUND"
+                  },
+                  "msg": "That payout does not exist"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The payout is not in a state that allows this; nothing was changed",
+            "x-error-codes": [
+              "CASH_OUT_TRANSFER_NOT_STARTED",
+              "CASH_OUT_TRANSFER_NOT_YOURS",
+              "CASH_OUT_PAYOUT_NOT_PENDING"
+            ],
+            "x-error-code-location": "data",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "CASH_OUT_TRANSFER_NOT_STARTED"
+                  },
+                  "msg": "That transfer is not in progress"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
@@ -140883,17 +141611,174 @@
                 }
               }
             }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/cash-out/payouts/{payout_id}/notify": {
+      "post": {
+        "tags": [
+          "Platform Admin",
+          "Cash Out"
+        ],
+        "summary": "Send the payment email again (staff)",
+        "description": "Only for a paid payout. `outcome` says what really happened: an email that another send is still delivering is `failed` with `in_flight`, never `already_sent`. Two calls within five minutes send one email.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "operationId": "notifyPlatformCashOutPayout",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "payout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Id of the payout.",
+              "title": "Payout Id"
+            },
+            "description": "Id of the payout."
           },
-          "503": {
-            "description": "The audit trail could not be written, so nothing was shown",
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notice processed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_PlatformPayoutNoticeOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "outcome": "sent",
+                    "payout": {
+                      "id": "66e1c0ffee0000000000cd01",
+                      "status": "paid",
+                      "stage": "paid",
+                      "app": {
+                        "id": "507f1f77bcf86cd799439011",
+                        "name": "Weddimi"
+                      },
+                      "user": {
+                        "user_id": "66e1c0ffee0000000000aa01",
+                        "email": "ana@example.com"
+                      },
+                      "currency": "GTQ",
+                      "amount": "6385.90",
+                      "fee_amount": "0.00",
+                      "net_amount": "6385.90",
+                      "method_family": "bank",
+                      "destination_masked": "Checking •••• 4032",
+                      "destination_account_type": "checking",
+                      "destination_last4": "4032",
+                      "age_seconds": 7200,
+                      "created_at": "2026-12-17T22:28:00Z",
+                      "release_authority": "platform",
+                      "approved_at": "2026-12-17T22:40:00Z",
+                      "approved_by_staff_id": "66e1c0ffee0000000000bb01",
+                      "transfer_attempt_id": "b1f0c2d3e4f5460798a1b2c3d4e5f607",
+                      "transfer_started_at": "2026-12-17T22:41:00Z",
+                      "transfer_started_by_staff_id": "66e1c0ffee0000000000bb01",
+                      "events": [
+                        {
+                          "action": "approved",
+                          "at": "2026-12-17T22:40:00Z",
+                          "actor_id": "66e1c0ffee0000000000bb01",
+                          "actor_kind": "staff"
+                        }
+                      ],
+                      "settlement_reference": "TRF-2026-12-0042",
+                      "released_at": "2026-12-17T22:50:00Z",
+                      "email_state": "sent"
+                    }
+                  },
+                  "msg": "Notice processed"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such payout",
             "content": {
               "application/json": {
                 "example": {
                   "success": false,
                   "data": {
-                    "code": "CASH_OUT_AUDIT_UNAVAILABLE"
+                    "code": "CASH_OUT_PAYOUT_NOT_FOUND"
                   },
-                  "msg": "The destination cannot be shown right now"
+                  "msg": "That payout does not exist"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The payout is not in a state that allows this; nothing was changed",
+            "x-error-codes": [
+              "CASH_OUT_PAYOUT_NOT_PAID"
+            ],
+            "x-error-code-location": "data",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "CASH_OUT_PAYOUT_NOT_PAID"
+                  },
+                  "msg": "This payout has not been paid"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "code": "rate_limit_exceeded"
+                  },
+                  "msg": "Too many requests"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
@@ -141042,7 +141927,7 @@
           "Cash Out"
         ],
         "summary": "Reveal a payout destination (staff)",
-        "description": "Same contract as the workspace surface: the audit event is written BEFORE anything is decrypted, and if it cannot be written the destination is not shown. The ceiling is a count of those durable events per actor per hour.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "description": "Same contract as the workspace surface: the audit event is written BEFORE anything is decrypted, and if it cannot be written the destination is not shown. The ceiling is a count of those durable events per actor per hour. A payout the platform pays needs a transfer in progress first.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
         "operationId": "revealPlatformCashOutDestination",
         "security": [
           {
@@ -141085,7 +141970,9 @@
             "description": "Destination",
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_PlatformPayoutDestinationOut_"
+                },
                 "example": {
                   "success": true,
                   "data": {
@@ -141137,15 +142024,20 @@
             }
           },
           "409": {
-            "description": "Conflicting state, or a payout this surface does not release",
+            "description": "The payout is not in a state that allows this; nothing was changed",
+            "x-error-codes": [
+              "CASH_OUT_TRANSFER_NOT_STARTED",
+              "CASH_OUT_PAYOUT_NOT_PENDING"
+            ],
+            "x-error-code-location": "data",
             "content": {
               "application/json": {
                 "example": {
                   "success": false,
                   "data": {
-                    "code": "CASH_OUT_RELEASE_AUTHORITY_MISMATCH"
+                    "code": "CASH_OUT_TRANSFER_NOT_STARTED"
                   },
-                  "msg": "This payout is released by the workspace administrator"
+                  "msg": "That transfer is not in progress"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
@@ -141217,7 +142109,7 @@
           "Cash Out"
         ],
         "summary": "Record that the platform made the transfer (staff)",
-        "description": "Only for payouts whose settlement account is the platform's. A payout the WORKSPACE releases answers **409** here rather than 404: the row exists and the caller may see it, they simply are not the one who releases it.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "description": "Closes the transfer in progress and writes to the merchant. Anybody on staff may record it, with the attempt id. Repeating the same request answers the same payment and sends no second email; a different reference is a 409.\n\nOnly the registered account can be paid. A payout the WORKSPACE releases answers **409** here rather than 404: the row exists and the caller may see it, they simply are not the one who releases it.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
         "operationId": "markPlatformCashOutPayoutPaid",
         "security": [
           {
@@ -141260,25 +142152,64 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CashOutMarkPaidRequest"
+                "$ref": "#/components/schemas/CashOutPlatformMarkPaidRequest"
               },
               "example": {
-                "settlement_reference": "TRF-2026-09-0042"
+                "transfer_attempt_id": "b1f0c2d3e4f5460798a1b2c3d4e5f607",
+                "settlement_reference": "TRF-2026-12-0042"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Paid",
+            "description": "Payout marked as paid",
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_PlatformPayoutDetail_"
+                },
                 "example": {
                   "success": true,
                   "data": {
                     "id": "66e1c0ffee0000000000cd01",
-                    "status": "paid"
+                    "status": "paid",
+                    "stage": "paid",
+                    "app": {
+                      "id": "507f1f77bcf86cd799439011",
+                      "name": "Weddimi"
+                    },
+                    "user": {
+                      "user_id": "66e1c0ffee0000000000aa01",
+                      "email": "ana@example.com"
+                    },
+                    "currency": "GTQ",
+                    "amount": "6385.90",
+                    "fee_amount": "0.00",
+                    "net_amount": "6385.90",
+                    "method_family": "bank",
+                    "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
+                    "age_seconds": 7200,
+                    "created_at": "2026-12-17T22:28:00Z",
+                    "release_authority": "platform",
+                    "approved_at": "2026-12-17T22:40:00Z",
+                    "approved_by_staff_id": "66e1c0ffee0000000000bb01",
+                    "transfer_attempt_id": "b1f0c2d3e4f5460798a1b2c3d4e5f607",
+                    "transfer_started_at": "2026-12-17T22:41:00Z",
+                    "transfer_started_by_staff_id": "66e1c0ffee0000000000bb01",
+                    "events": [
+                      {
+                        "action": "approved",
+                        "at": "2026-12-17T22:40:00Z",
+                        "actor_id": "66e1c0ffee0000000000bb01",
+                        "actor_kind": "staff"
+                      }
+                    ],
+                    "settlement_reference": "TRF-2026-12-0042",
+                    "released_at": "2026-12-17T22:50:00Z",
+                    "email_state": "sent"
                   },
                   "msg": "Payout marked as paid"
                 }
@@ -141320,15 +142251,21 @@
             }
           },
           "409": {
-            "description": "Conflicting state, or a payout this surface does not release",
+            "description": "The payout is not in a state that allows this; nothing was changed",
+            "x-error-codes": [
+              "CASH_OUT_TRANSFER_NOT_STARTED",
+              "CASH_OUT_PAYOUT_NOT_PENDING",
+              "CASH_OUT_RELEASE_AUTHORITY_MISMATCH"
+            ],
+            "x-error-code-location": "data",
             "content": {
               "application/json": {
                 "example": {
                   "success": false,
                   "data": {
-                    "code": "CASH_OUT_RELEASE_AUTHORITY_MISMATCH"
+                    "code": "CASH_OUT_TRANSFER_NOT_STARTED"
                   },
-                  "msg": "This payout is released by the workspace administrator"
+                  "msg": "That transfer is not in progress"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
@@ -141337,18 +142274,11 @@
             }
           },
           "422": {
-            "description": "Validation error",
+            "description": "Validation Error",
             "content": {
               "application/json": {
-                "example": {
-                  "success": false,
-                  "data": {
-                    "code": "cash_out_config_value_invalid"
-                  },
-                  "msg": "'fee_bps_bank' must be at most 3000"
-                },
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -141369,23 +142299,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "description": "The audit trail could not be written, so nothing was shown",
-            "content": {
-              "application/json": {
-                "example": {
-                  "success": false,
-                  "data": {
-                    "code": "CASH_OUT_AUDIT_UNAVAILABLE"
-                  },
-                  "msg": "The destination cannot be shown right now"
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
           }
         },
         "x-rate-limit": [
@@ -141400,7 +142313,7 @@
           "Cash Out"
         ],
         "summary": "Record that a transfer could not be made (staff)",
-        "description": "Accepts ANY payout awaiting release, including one the workspace would normally release. A transfer that bounced has to be recordable by whoever is holding the problem; refusing the correction would strand the merchant's money in `pending_release` for ever. The GROSS amount returns to their withdrawable balance.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "description": "Accepts ANY payout awaiting release, including one the workspace would normally release. A transfer that bounced has to be recordable by whoever is holding the problem; refusing the correction would strand the merchant's money in `pending_release` for ever. The GROSS amount returns to their withdrawable balance. Refused while a transfer is in progress: release it first.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
         "operationId": "markPlatformCashOutPayoutFailed",
         "security": [
           {
@@ -141453,15 +142366,49 @@
         },
         "responses": {
           "200": {
-            "description": "Failed",
+            "description": "Payout marked as failed",
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_PlatformPayoutDetail_"
+                },
                 "example": {
                   "success": true,
                   "data": {
                     "id": "66e1c0ffee0000000000cd01",
-                    "status": "failed"
+                    "status": "failed",
+                    "stage": "failed",
+                    "app": {
+                      "id": "507f1f77bcf86cd799439011",
+                      "name": "Weddimi"
+                    },
+                    "user": {
+                      "user_id": "66e1c0ffee0000000000aa01",
+                      "email": "ana@example.com"
+                    },
+                    "currency": "GTQ",
+                    "amount": "6385.90",
+                    "fee_amount": "0.00",
+                    "net_amount": "6385.90",
+                    "method_family": "bank",
+                    "destination_masked": "Checking •••• 4032",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4032",
+                    "age_seconds": 7200,
+                    "created_at": "2026-12-17T22:28:00Z",
+                    "release_authority": "platform",
+                    "approved_at": "2026-12-17T22:40:00Z",
+                    "approved_by_staff_id": "66e1c0ffee0000000000bb01",
+                    "events": [
+                      {
+                        "action": "approved",
+                        "at": "2026-12-17T22:40:00Z",
+                        "actor_id": "66e1c0ffee0000000000bb01",
+                        "actor_kind": "staff"
+                      }
+                    ],
+                    "failure_reason": "La cuenta rebotó la transferencia",
+                    "released_at": "2026-12-17T22:50:00Z"
                   },
                   "msg": "Payout marked as failed"
                 }
@@ -141503,15 +142450,20 @@
             }
           },
           "409": {
-            "description": "Conflicting state, or a payout this surface does not release",
+            "description": "The payout is not in a state that allows this; nothing was changed",
+            "x-error-codes": [
+              "CASH_OUT_TRANSFER_IN_PROGRESS",
+              "CASH_OUT_PAYOUT_NOT_PENDING"
+            ],
+            "x-error-code-location": "data",
             "content": {
               "application/json": {
                 "example": {
                   "success": false,
                   "data": {
-                    "code": "CASH_OUT_RELEASE_AUTHORITY_MISMATCH"
+                    "code": "CASH_OUT_TRANSFER_IN_PROGRESS"
                   },
-                  "msg": "This payout is released by the workspace administrator"
+                  "msg": "A transfer is in progress; release it before rejecting the payout"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
@@ -146593,7 +147545,7 @@
           "Platform Admin"
         ],
         "summary": "Declare the banks of a month's close (staff)",
-        "description": "Banks, what the payment provider has not deposited and its reserves, payouts marked paid the bank has not debited, the close's exchange rate (quetzales per unit) and, on the first close only, the opening balances. Amounts are non-negative decimal strings. Send `expected_version` (the `version` you read) to refuse overwriting someone else's edit (409 `finance_declaration_stale`). A closed month refuses it.\n\n**Full console access only.** Platform money: never a workspace, an agent or the MCP.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "description": "Banks, what the payment provider has not deposited and its reserves, payouts marked paid the bank has not debited, the close's exchange rate (quetzales per unit) and, on the first close only, the opening balances. Amounts are non-negative decimal strings. Send `expected_version` (the `version` you read) to refuse overwriting someone else's edit (409 `finance_declaration_stale`). A closed month refuses it.\n\n**Opening custody (first close only).** The first closable month has no daily photo of the day before its day 1, so its third-party money at the start cannot be measured. `opening.custody` declares it per currency (one item per currency), with `opening.custody_cut_off` (`YYYY-MM-DD`, at most 31 days before the month's first day and never after it) and `opening.custody_note` (required). Accepted only for the first closable month while no month is closed (422 `finance_config_value_invalid` with `data.key`); it is used only where the photo is missing — the cash block then says `where_it_went.opening_custody_source: \"declared\"` — and is frozen with the declaration by the close. Every change is audited with its previous value.\n\n**Full console access only.** Platform money: never a workspace, an agent or the MCP.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
         "operationId": "putPlatformFinanceDeclaration",
         "security": [
           {
@@ -146674,7 +147626,16 @@
                     }
                   ],
                   "retained_earnings": [],
-                  "losses_to_carry": []
+                  "losses_to_carry": [],
+                  "custody": [
+                    {
+                      "label": "Custodia de apertura",
+                      "currency": "GTQ",
+                      "amount": "31000.00"
+                    }
+                  ],
+                  "custody_cut_off": "2026-11-30",
+                  "custody_note": "Saldo de terceros al cierre del 30-11 según el estado del proveedor"
                 }
               }
             }
@@ -166633,7 +167594,7 @@
                       "email": "admin@appstart.gt"
                     },
                     "subject": "No me llegan los pagos",
-                    "status": "resolved",
+                    "status": "closed",
                     "priority": "high",
                     "source_ticket_id": "66f0a1b2c3d4e5f607182955",
                     "platform_assignee_id": "66b0f1a2c3d4e5f607182931",
@@ -166655,7 +167616,7 @@
                       },
                       {
                         "author_id": "66f0a1b2c3d4e5f607182922",
-                        "body": "Marcamos este ticket como resuelto porque no recibimos respuesta en 72 horas. Responde para reabrirlo.",
+                        "body": "Este ticket se cerró por inactividad: no recibimos respuesta en 72 horas. Puedes reabrirlo con un nuevo mensaje.",
                         "created_at": "2026-10-15T18:17:00Z",
                         "author_kind": "system",
                         "event": "auto_resolved"
@@ -186861,7 +187822,7 @@
                   "data": {
                     "id": "6abedd4bd6b0aa0d0d829fc0",
                     "subject": "pago",
-                    "status": "resolved",
+                    "status": "closed",
                     "priority": "high",
                     "user_id": "507f1f77bcf86cd799439022",
                     "assignee_id": "507f1f77bcf86cd799439033",
@@ -186880,7 +187841,7 @@
                       },
                       {
                         "author_id": "507f1f77bcf86cd799439022",
-                        "body": "Marcamos este ticket como resuelto porque no recibimos respuesta en 72 horas. Responde para reabrirlo.",
+                        "body": "Este ticket se cerró por inactividad: no recibimos respuesta en 72 horas. Puedes reabrirlo con un nuevo mensaje.",
                         "created_at": "2026-10-04T13:17:00Z",
                         "author_kind": "system",
                         "event": "auto_resolved"
@@ -189891,6 +190852,8 @@
                         "net_amount": "98.50",
                         "method_family": "bank",
                         "destination_masked": "Checking •••• 4321",
+                        "destination_account_type": "checking",
+                        "destination_last4": "4321",
                         "status": "pending_release",
                         "age_seconds": 7200,
                         "created_at": "2026-09-11T18:02:11Z",
@@ -190324,6 +191287,8 @@
                     "net_amount": "98.50",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4321",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4321",
                     "release_authority": "tenant",
                     "settlement_reference": "TRF-2026-09-0042",
                     "created_at": "2026-09-11T18:02:11Z",
@@ -190543,6 +191508,8 @@
                     "net_amount": "98.50",
                     "method_family": "bank",
                     "destination_masked": "Checking •••• 4321",
+                    "destination_account_type": "checking",
+                    "destination_last4": "4321",
                     "release_authority": "tenant",
                     "failure_reason": "La cuenta rebotó la transferencia",
                     "created_at": "2026-09-11T18:02:11Z",
@@ -196459,7 +197426,9 @@
                     "on_expired",
                     "on_dismiss",
                     "on_refunded",
-                    "on_reversed"
+                    "on_reversed",
+                    "on_invoicing_ready",
+                    "on_invoicing_failed"
                   ],
                   "type": "string"
                 },
@@ -196467,10 +197436,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Filter by any of the seven supported payment events.",
+              "description": "Filter by any supported event: the payment events, `on_invoicing_ready` or `on_invoicing_failed`.",
               "title": "Event"
             },
-            "description": "Filter by any of the seven supported payment events."
+            "description": "Filter by any supported event: the payment events, `on_invoicing_ready` or `on_invoicing_failed`."
           },
           {
             "name": "from",
@@ -196537,6 +197506,8 @@
                         "id": "507f1f77bcf86cd799439011",
                         "event_id": "evt_example_approved",
                         "event": "on_approved",
+                        "subject_kind": "transaction",
+                        "subject_id": null,
                         "transaction_id": "507f1f77bcf86cd799439012",
                         "destination": "https://merchant.example.com/events",
                         "status": "pending",
@@ -196695,6 +197666,8 @@
                     "id": "507f1f77bcf86cd799439011",
                     "event_id": "evt_example_approved",
                     "event": "on_approved",
+                    "subject_kind": "transaction",
+                    "subject_id": null,
                     "transaction_id": "507f1f77bcf86cd799439012",
                     "destination": "https://merchant.example.com/events",
                     "status": "pending",
@@ -196868,6 +197841,8 @@
                     "id": "507f1f77bcf86cd799439011",
                     "event_id": "evt_example_approved",
                     "event": "on_approved",
+                    "subject_kind": "transaction",
+                    "subject_id": null,
                     "transaction_id": "507f1f77bcf86cd799439012",
                     "destination": "https://merchant.example.com/events",
                     "status": "pending",
@@ -196903,6 +197878,8 @@
                     "id": "507f1f77bcf86cd799439011",
                     "event_id": "evt_example_approved",
                     "event": "on_approved",
+                    "subject_kind": "transaction",
+                    "subject_id": null,
                     "transaction_id": "507f1f77bcf86cd799439012",
                     "destination": "https://merchant.example.com/events",
                     "status": "pending",
@@ -198729,7 +199706,7 @@
                   "data": {
                     "id": "507f1f77bcf86cd799439011",
                     "subject": "Cannot publish content",
-                    "status": "resolved",
+                    "status": "closed",
                     "priority": "high",
                     "user_id": "507f1f77bcf86cd799439022",
                     "messages": [
@@ -198746,7 +199723,7 @@
                       },
                       {
                         "author_id": "507f1f77bcf86cd799439022",
-                        "body": "Marcamos este ticket como resuelto porque no recibimos respuesta en 72 horas. Responde para reabrirlo.",
+                        "body": "Este ticket se cerró por inactividad: no recibimos respuesta en 72 horas. Puedes reabrirlo con un nuevo mensaje.",
                         "created_at": "2026-05-03T13:17:00Z",
                         "author_kind": "system",
                         "event": "auto_resolved"
@@ -211695,6 +212672,41 @@
         "title": "ActionType",
         "description": "Category of human action requested by an agent."
       },
+      "ActivationEventConfig": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "title": "Url",
+            "description": "Webhook destination URL. Sent verbatim, **query string included** — register `https://host/path?token=…` and the dispatcher requests exactly that. Only the host is matched against the allowlist."
+          },
+          "method": {
+            "type": "string",
+            "const": "POST",
+            "title": "Method",
+            "description": "Always `POST` for this event.",
+            "default": "POST"
+          },
+          "headers": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Headers",
+            "description": "Extra headers sent with every delivery of this event — up to 20. Use them to get past an access gate in front of your receiver. These reserved names are refused here rather than dropped at delivery time, because the dispatcher sets them itself: `Authorization`, `Connection`, `Content-Length`, `Content-Type`, `Expect`, `Host`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `X-Webhook-Signature`, `X-Webhook-Timestamp`."
+          },
+          "body_template": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Body Template",
+            "description": "Not supported for this event: the body is fixed. Leave it out or send `{}`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "ActivationEventConfig",
+        "description": "Destination of an invoicing-activation event: always ``POST``, fixed body.\n\nA template is REFUSED, not ignored, so an integrator is never left waiting\nfor fields that will not arrive."
+      },
       "ActivationStatusResponse": {
         "properties": {
           "state": {
@@ -211729,7 +212741,7 @@
               }
             ],
             "title": "Ready At",
-            "description": "When the activation window elapses (OTP_VALIDATED only)"
+            "description": "When the business became ready, or when its activation window elapses. `null` while a test invoice is still pending (see `verification`)."
           },
           "otp_requested_at": {
             "anyOf": [
@@ -211756,6 +212768,42 @@
             ],
             "title": "Updated At",
             "description": "When this activation record was last modified."
+          },
+          "signature_renewable": {
+            "type": "boolean",
+            "title": "Signature Renewable",
+            "description": "True when the business's electronic signature can be uploaded again (`POST /businesses/{businessId}/invoicing/activation/certificate`): to change it, renew it, or re-deliver one that never reached the certifier.",
+            "default": false
+          },
+          "signature_delivery": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature Delivery",
+            "description": "Set while the last uploaded signature has not been accepted by the certifier: `pending` — it is stored and retried automatically, nothing to do; `failed` — the automatic retries ran out, upload it again. `null` when there is nothing outstanding.",
+            "examples": [
+              "pending"
+            ]
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivationVerification"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Progress of the test invoice after the code was validated. `null` when there is none, or once it was certified."
           }
         },
         "type": "object",
@@ -211766,6 +212814,48 @@
         ],
         "title": "ActivationStatusResponse",
         "description": "Client-facing view of a business's FEL activation.\n\n``state`` is the persisted machine state; ``display_status`` is the derived,\nUI-facing status (``not_started | otp_pending | activating | active``) where\n``active`` means the grace window has elapsed (``ready`` is true)."
+      },
+      "ActivationVerification": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "verifying",
+              "action_required"
+            ],
+            "title": "State",
+            "description": "`verifying`: a Q1 test invoice is being issued (and voided), nothing to do. `action_required`: the merchant has to act, see `reason`; the electronic signature can be uploaded again.",
+            "examples": [
+              "verifying"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "signature_invalid",
+                  "signature_required",
+                  "verification_exhausted"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "`signature_invalid`: the signature expired or was replaced. `signature_required`: the signature never got registered. `verification_exhausted`: the checks ran out; uploading the signature starts them again. `null` while verifying.",
+            "examples": [
+              "signature_required"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "ActivationVerification",
+        "description": "Progress of the test invoice that proves the business can invoice."
       },
       "ActivePaymentLinksSummary": {
         "properties": {
@@ -221360,6 +222450,21 @@
               "bajaebooks.pro"
             ]
           },
+          "reference_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Key",
+            "description": "Why the movement happened, as a stable key for the client to translate. `accounts_cover`: your other accounts covered what a purchase was missing. Null when there is nothing to add; treat unknown values as null.",
+            "examples": [
+              "accounts_cover"
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/BalanceHistoryStatus",
             "description": "Normalized outcome",
@@ -221417,6 +222522,15 @@
             "description": "Why it went there, as a stable key (e.g. `approval_unverified`, `topup`, `reclassified`, `usage`). Null when there is nothing to explain.",
             "examples": [
               "approval_unverified"
+            ]
+          },
+          "store_sale": {
+            "type": "boolean",
+            "title": "Store Sale",
+            "description": "True when the movement is a sale of one of your stores whose money is held in the store's own balance, whatever its outcome (a refunded one too).",
+            "default": false,
+            "examples": [
+              false
             ]
           },
           "gross": {
@@ -222728,23 +223842,33 @@
       "Body_repairInvoicingCertificate": {
         "properties": {
           "signatureFile": {
-            "type": "string",
-            "contentMediaType": "application/octet-stream",
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Signaturefile",
-            "description": "PKCS#12 signing certificate (.pfx/.p12)"
+            "description": "PKCS#12 signing certificate (.pfx/.p12). Omit it together with the password to re-deliver the stored one."
           },
           "signaturePassword": {
-            "type": "string",
-            "maxLength": 256,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Signaturepassword",
-            "description": "Certificate password (used once, never stored)"
+            "description": "Certificate password. Kept encrypted only until the first issued invoice."
           }
         },
         "type": "object",
-        "required": [
-          "signatureFile",
-          "signaturePassword"
-        ],
         "title": "Body_repairInvoicingCertificate"
       },
       "Body_startInvoicingActivation": {
@@ -222765,7 +223889,7 @@
             "type": "string",
             "maxLength": 256,
             "title": "Signaturepassword",
-            "description": "Certificate password (used once, never stored)"
+            "description": "Certificate password. Kept encrypted only until the business issues an invoice."
           }
         },
         "type": "object",
@@ -224027,7 +225151,7 @@
             "maxLength": 280,
             "minLength": 1,
             "title": "Reason",
-            "description": "Why the transfer could not be made. Shown to nobody but the audit trail."
+            "description": "Why the payout was not made. The merchant reads it in their panel."
           }
         },
         "additionalProperties": false,
@@ -224169,6 +225293,37 @@
         ],
         "title": "CashOutPayoutRequest"
       },
+      "CashOutPlatformMarkPaidRequest": {
+        "properties": {
+          "transfer_attempt_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Transfer Attempt Id",
+            "description": "The attempt in progress, as the payout shows it.",
+            "examples": [
+              "b1f0c2d3e4f5460798a1b2c3d4e5f607"
+            ]
+          },
+          "settlement_reference": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Settlement Reference",
+            "description": "Reference of the transfer, as the sending bank shows it. The merchant sees it.",
+            "examples": [
+              "TRF-2026-12-0042"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "transfer_attempt_id",
+          "settlement_reference"
+        ],
+        "title": "CashOutPlatformMarkPaidRequest"
+      },
       "CashOutQuoteRequest": {
         "properties": {
           "currency": {
@@ -224230,6 +225385,44 @@
         "additionalProperties": false,
         "type": "object",
         "title": "CashOutSettingsRequest"
+      },
+      "CashOutTransferReleaseRequest": {
+        "properties": {
+          "transfer_attempt_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Transfer Attempt Id",
+            "description": "The attempt being released."
+          },
+          "bank_checked": {
+            "type": "boolean",
+            "const": true,
+            "title": "Bank Checked",
+            "description": "Declares that the bank was checked and the transfer did not go out.",
+            "examples": [
+              true
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 280,
+            "minLength": 1,
+            "title": "Note",
+            "description": "What happened. The next person who opens this payout reads it.",
+            "examples": [
+              "El banco rechazó la transferencia"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "transfer_attempt_id",
+          "bank_checked",
+          "note"
+        ],
+        "title": "CashOutTransferReleaseRequest"
       },
       "CatalogItem": {
         "properties": {
@@ -227609,6 +228802,21 @@
             "description": "What the movement was FOR — the domain, the campaign, the trade.",
             "examples": [
               "example.com"
+            ]
+          },
+          "reference_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Key",
+            "description": "Why the movement happened, as a stable key for the client to translate. `accounts_cover`: your other accounts covered what a purchase was missing. Null when there is nothing to add; treat unknown values as null.",
+            "examples": [
+              "accounts_cover"
             ]
           },
           "occurred_at": {
@@ -232923,15 +234131,46 @@
               "on_expired",
               "on_dismiss",
               "on_refunded",
-              "on_reversed"
+              "on_reversed",
+              "on_invoicing_ready",
+              "on_invoicing_failed"
             ],
             "title": "Event",
-            "description": "Payment status event delivered to the configured destination."
+            "description": "Event delivered to the configured destination."
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "transaction",
+              "invoicing_activation"
+            ],
+            "title": "Subject Kind",
+            "description": "What the delivery reports: `transaction` (a payment status change) or `invoicing_activation` (whether a business can already invoice).",
+            "default": "transaction"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id",
+            "description": "Business identifier for `invoicing_activation`; null for `transaction`."
           },
           "transaction_id": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Transaction Id",
-            "description": "Related transaction identifier; retries never reexecute it."
+            "description": "Related transaction identifier; retries never reexecute it. Null when `subject_kind` is not `transaction`."
           },
           "destination": {
             "type": "string",
@@ -233584,15 +234823,46 @@
               "on_expired",
               "on_dismiss",
               "on_refunded",
-              "on_reversed"
+              "on_reversed",
+              "on_invoicing_ready",
+              "on_invoicing_failed"
             ],
             "title": "Event",
-            "description": "Payment status event delivered to the configured destination."
+            "description": "Event delivered to the configured destination."
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "transaction",
+              "invoicing_activation"
+            ],
+            "title": "Subject Kind",
+            "description": "What the delivery reports: `transaction` (a payment status change) or `invoicing_activation` (whether a business can already invoice).",
+            "default": "transaction"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id",
+            "description": "Business identifier for `invoicing_activation`; null for `transaction`."
           },
           "transaction_id": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Transaction Id",
-            "description": "Related transaction identifier; retries never reexecute it."
+            "description": "Related transaction identifier; retries never reexecute it. Null when `subject_kind` is not `transaction`."
           },
           "destination": {
             "type": "string",
@@ -234925,10 +236195,10 @@
           },
           "years": {
             "type": "integer",
-            "maximum": 10,
+            "maximum": 1,
             "minimum": 1,
             "title": "Years",
-            "description": "Registration years to add after transfer",
+            "description": "Years added by the transfer. Always 1; renew afterwards for a longer term",
             "default": 1
           },
           "whois_privacy": {
@@ -243227,6 +244497,15 @@
               "2024-01-15T10:30:00Z"
             ]
           },
+          "is_activation_test": {
+            "type": "boolean",
+            "title": "Is Activation Test",
+            "description": "True for the Q1 test invoice issued, and voided right away, to prove that the business can invoice. It is not a sale.",
+            "default": false,
+            "examples": [
+              false
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -243491,6 +244770,15 @@
             "description": "Cancellation reason",
             "examples": [
               "Datos incorrectos del receptor"
+            ]
+          },
+          "is_activation_test": {
+            "type": "boolean",
+            "title": "Is Activation Test",
+            "description": "True for the Q1 test invoice issued, and voided right away, to prove that the business can invoice. It is not a sale.",
+            "default": false,
+            "examples": [
+              false
             ]
           },
           "fel_synced": {
@@ -253601,6 +254889,924 @@
         "title": "PlatformOverview",
         "description": "Platform-wide figures for the console home."
       },
+      "PlatformPayoutAppRef": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Workspace id."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Workspace name.",
+            "examples": [
+              "Weddimi"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "PlatformPayoutAppRef"
+      },
+      "PlatformPayoutDestinationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Payout id."
+          },
+          "family": {
+            "type": "string",
+            "title": "Family",
+            "description": "bank, paypal or crypto."
+          },
+          "destination": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Destination",
+            "description": "The full destination."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "family",
+          "destination"
+        ],
+        "title": "PlatformPayoutDestinationOut"
+      },
+      "PlatformPayoutDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Payout id."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Stored state of the payout."
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "preparing",
+              "requested",
+              "approved",
+              "transferring",
+              "paid",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Stage",
+            "description": "Where it is in the payment flow."
+          },
+          "app": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlatformPayoutAppRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Workspace of the beneficiary."
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlatformPayoutUserRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who gets paid."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "ISO 4217 currency.",
+            "examples": [
+              "GTQ"
+            ]
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Gross amount, as a decimal string."
+          },
+          "fee_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Amount",
+            "description": "Fee withheld, as a decimal string."
+          },
+          "net_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Amount",
+            "description": "What has to be transferred."
+          },
+          "method_family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method Family",
+            "description": "bank, paypal or crypto."
+          },
+          "destination_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Masked",
+            "description": "Registered destination, masked.",
+            "examples": [
+              "Checking •••• 4032"
+            ]
+          },
+          "destination_account_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "checking",
+                  "savings"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Account Type",
+            "description": "Bank account type, for the client to word in its own language. Null for a digital account or a wallet.",
+            "examples": [
+              "checking"
+            ]
+          },
+          "destination_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Last4",
+            "description": "Last four characters of the account or wallet, when the mask shows them.",
+            "examples": [
+              "4321"
+            ]
+          },
+          "age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Seconds",
+            "description": "How long ago it was asked for."
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At",
+            "description": "When it was asked for."
+          },
+          "release_authority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Authority",
+            "description": "Who releases it."
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At",
+            "description": "When it was approved."
+          },
+          "approved_by_staff_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By Staff Id",
+            "description": "Who approved it."
+          },
+          "transfer_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Attempt Id",
+            "description": "Transfer in progress, or the one that paid it."
+          },
+          "transfer_started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Started At",
+            "description": "When that transfer started."
+          },
+          "transfer_started_by_staff_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Started By Staff Id",
+            "description": "Who started it."
+          },
+          "settlement_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settlement Reference",
+            "description": "Reference of the transfer."
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason",
+            "description": "Why it was rejected."
+          },
+          "released_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released At",
+            "description": "When it was paid or rejected."
+          },
+          "last_release_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Release At",
+            "description": "When a transfer was last released."
+          },
+          "last_release_by_staff_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Release By Staff Id",
+            "description": "Who released it."
+          },
+          "last_release_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Release Note",
+            "description": "What they wrote."
+          },
+          "email_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sent",
+                  "retrying",
+                  "unconfirmed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email State",
+            "description": "Whether the merchant was told; empty until it is paid."
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformPayoutEventOut"
+            },
+            "type": "array",
+            "title": "Events",
+            "description": "History, newest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "stage"
+        ],
+        "title": "PlatformPayoutDetail"
+      },
+      "PlatformPayoutEventOut": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "description": "What happened.",
+            "examples": [
+              "approved"
+            ]
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At",
+            "description": "When."
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id",
+            "description": "Who; empty when the system did it."
+          },
+          "actor_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Kind",
+            "description": "staff or user."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Transfer reference, when it applies."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Reason or note, when it applies."
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "PlatformPayoutEventOut",
+        "description": "One step of the payout's history."
+      },
+      "PlatformPayoutNoticeOut": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "already_sent",
+              "suppressed",
+              "failed",
+              "no_recipient"
+            ],
+            "title": "Outcome",
+            "description": "What really happened to the email."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Cause, when it did not go out."
+          },
+          "payout": {
+            "$ref": "#/components/schemas/PlatformPayoutDetail",
+            "description": "The payout after the attempt."
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "payout"
+        ],
+        "title": "PlatformPayoutNoticeOut"
+      },
+      "PlatformPayoutRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Payout id."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Stored state of the payout."
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "preparing",
+              "requested",
+              "approved",
+              "transferring",
+              "paid",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Stage",
+            "description": "Where it is in the payment flow."
+          },
+          "app": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlatformPayoutAppRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Workspace of the beneficiary."
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlatformPayoutUserRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who gets paid."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "ISO 4217 currency.",
+            "examples": [
+              "GTQ"
+            ]
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Gross amount, as a decimal string."
+          },
+          "fee_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Amount",
+            "description": "Fee withheld, as a decimal string."
+          },
+          "net_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Amount",
+            "description": "What has to be transferred."
+          },
+          "method_family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method Family",
+            "description": "bank, paypal or crypto."
+          },
+          "destination_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Masked",
+            "description": "Registered destination, masked.",
+            "examples": [
+              "Checking •••• 4032"
+            ]
+          },
+          "destination_account_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "checking",
+                  "savings"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Account Type",
+            "description": "Bank account type, for the client to word in its own language. Null for a digital account or a wallet.",
+            "examples": [
+              "checking"
+            ]
+          },
+          "destination_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Last4",
+            "description": "Last four characters of the account or wallet, when the mask shows them.",
+            "examples": [
+              "4321"
+            ]
+          },
+          "age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Seconds",
+            "description": "How long ago it was asked for."
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At",
+            "description": "When it was asked for."
+          },
+          "release_authority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Authority",
+            "description": "Who releases it."
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At",
+            "description": "When it was approved."
+          },
+          "approved_by_staff_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By Staff Id",
+            "description": "Who approved it."
+          },
+          "transfer_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Attempt Id",
+            "description": "Transfer in progress, or the one that paid it."
+          },
+          "transfer_started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Started At",
+            "description": "When that transfer started."
+          },
+          "transfer_started_by_staff_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Started By Staff Id",
+            "description": "Who started it."
+          },
+          "settlement_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settlement Reference",
+            "description": "Reference of the transfer."
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason",
+            "description": "Why it was rejected."
+          },
+          "released_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released At",
+            "description": "When it was paid or rejected."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "stage"
+        ],
+        "title": "PlatformPayoutRow",
+        "description": "One payout in the platform's queue. Everything but its identity is\noptional: a row with a gap has to be shown, not answered with a 500."
+      },
+      "PlatformPayoutUserRef": {
+        "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id",
+            "description": "Beneficiary id."
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "Beneficiary email.",
+            "examples": [
+              "ana@example.com"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "PlatformPayoutUserRef"
+      },
+      "PlatformPayoutsPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformPayoutRow"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Payouts of this page."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many match the filter."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "description": "Rows per page."
+          },
+          "skip": {
+            "type": "integer",
+            "title": "Skip",
+            "description": "Rows skipped."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "skip"
+        ],
+        "title": "PlatformPayoutsPage"
+      },
       "PlatformStorePayoutsConfigRequest": {
         "properties": {
           "operator_app_ids": {
@@ -254631,14 +256837,17 @@
             "anyOf": [
               {
                 "type": "string",
-                "const": "auto_resolved"
+                "enum": [
+                  "auto_resolved",
+                  "auto_close_warning"
+                ]
               },
               {
                 "type": "null"
               }
             ],
             "title": "Event",
-            "description": "Machine-readable event of a `system` message: `auto_resolved` means the ticket was marked resolved automatically because the customer did not answer the support team's last message in time; replying reopens it. `null` on every other message, which is rendered by its `body` (the `body` of an event message is a fallback text for clients that do not know the event)."
+            "description": "Machine-readable event of a `system` message. `auto_close_warning`: the ticket will be closed for inactivity unless the customer answers. `auto_resolved`: the ticket was closed for inactivity (the customer did not answer the support team's last message in time); replying reopens it. `null` on every other message, which is rendered by its `body` (the `body` of an event message is a fallback text for clients that do not know the event)."
           }
         },
         "type": "object",
@@ -260306,7 +262515,7 @@
           "signaturePassword": {
             "type": "string",
             "title": "Signaturepassword",
-            "description": "Password of the generated certificate. Shown once — it is never stored."
+            "description": "Password of the generated certificate. Shown once; it cannot be retrieved later."
           },
           "signatureFilename": {
             "type": "string",
@@ -260325,7 +262534,7 @@
           "activation"
         ],
         "title": "SatActivationResponse",
-        "description": "Result of a self-service activation.\n\n``signaturePassword`` is generated for this certificate and returned EXACTLY\nONCE: it is not stored anywhere, so a client that discards it cannot ask for\nit again."
+        "description": "Result of a self-service activation.\n\n``signaturePassword`` is generated for this certificate and returned EXACTLY\nONCE: a client that discards it cannot ask for it again (the encrypted copy\nkept until the first invoice is for re-delivery and is never returned)."
       },
       "ScheduleWrite": {
         "properties": {
@@ -269904,6 +272113,40 @@
             "examples": [
               "Checking •••• 3628"
             ]
+          },
+          "method_account_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "checking",
+                  "savings"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method Account Type",
+            "description": "Bank account type, for the client to word in its own language. Null for a digital account or a wallet.",
+            "examples": [
+              "checking"
+            ]
+          },
+          "method_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method Last4",
+            "description": "Last four characters of the account or wallet, when the mask shows them.",
+            "examples": [
+              "3628"
+            ]
           }
         },
         "type": "object",
@@ -278463,6 +280706,134 @@
           "msg"
         ],
         "title": "SuccessResponse[PlatformOverview]"
+      },
+      "SuccessResponse_PlatformPayoutDestinationOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlatformPayoutDestinationOut",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[PlatformPayoutDestinationOut]"
+      },
+      "SuccessResponse_PlatformPayoutDetail_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlatformPayoutDetail",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[PlatformPayoutDetail]"
+      },
+      "SuccessResponse_PlatformPayoutNoticeOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlatformPayoutNoticeOut",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[PlatformPayoutNoticeOut]"
+      },
+      "SuccessResponse_PlatformPayoutsPage_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlatformPayoutsPage",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[PlatformPayoutsPage]"
       },
       "SuccessResponse_PlatformTaskOut_": {
         "properties": {
@@ -291838,14 +294209,17 @@
             "anyOf": [
               {
                 "type": "string",
-                "const": "auto_resolved"
+                "enum": [
+                  "auto_resolved",
+                  "auto_close_warning"
+                ]
               },
               {
                 "type": "null"
               }
             ],
             "title": "Event",
-            "description": "Machine-readable event of a `system` message: `auto_resolved` means the ticket was marked resolved automatically because the customer did not answer the support team's last message in time; replying reopens it. `null` on every other message, which is rendered by its `body` (the `body` of an event message is a fallback text for clients that do not know the event)."
+            "description": "Machine-readable event of a `system` message. `auto_close_warning`: the ticket will be closed for inactivity unless the customer answers. `auto_resolved`: the ticket was closed for inactivity (the customer did not answer the support team's last message in time); replying reopens it. `null` on every other message, which is rendered by its `body` (the `body` of an event message is a fallback text for clients that do not know the event)."
           },
           "id": {
             "anyOf": [
@@ -295520,6 +297894,28 @@
               }
             ],
             "description": "Destination to notify when a previously approved payment is reversed (e.g. an issuer-side chargeback), or `null` to leave this event unconfigured."
+          },
+          "on_invoicing_ready": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivationEventConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Destination to notify when a business can already issue invoices, or `null` to leave this event unconfigured."
+          },
+          "on_invoicing_failed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivationEventConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Destination to notify when a business has to act before it can invoice, or `null` to leave this event unconfigured."
           }
         },
         "type": "object",
@@ -295724,6 +298120,15 @@
             "description": "Public URL of the certified tax document, or `null` when the invoice has none (not yet certified, or a mock invoice). A `null` here means there is nothing to view or download — the client can disable those affordances from the list alone, with no per-row detail request.",
             "examples": [
               "https://invoices.example.com/document?uuid=A1B2C3D4-E5F6-7890-ABCD-EF1234567890"
+            ]
+          },
+          "is_activation_test": {
+            "type": "boolean",
+            "title": "Is Activation Test",
+            "description": "True for the Q1 test invoice issued, and voided right away, to prove that the business can invoice. It is not a sale.",
+            "default": false,
+            "examples": [
+              false
             ]
           },
           "created_at": {

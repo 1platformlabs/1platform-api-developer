@@ -2,6 +2,12 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Activación de facturación con prueba
+
+- Facturación electrónica: tras validar el código, One Platform certifica una factura real de Q1.00 a Consumidor Final que se anula sola; el comercio queda activo cuando esa prueba se certifica. `ready_at` es `null` mientras se verifica y `GET /businesses/{businessId}/invoicing/activation` trae `verification` (`state` y `reason`). Las facturas ganan `is_activation_test`. Se retira el plazo fijo tras verificar el código. Actualiza prompt y skill `facturacion-electronica`.
+- Webhooks: dos eventos nuevos, `on_invoicing_ready` y `on_invoicing_failed` (siempre `POST`, cuerpo fijo, `422` con plantilla), con `event_id`, motivos y hasta 10 reintentos. Las entregas ganan `subject_kind` y `subject_id`, y `transaction_id` puede ser `null`. Actualiza prompt y skill `webhooks`.
+- Servidor MCP: nueva herramienta de sólo lectura `getInvoicingActivation` en el toolset `invoicing`; las operaciones de activación quedan fuera por manejar firma, contraseñas y códigos.
+
 ## [Unreleased] — Sugerencias de dominios y total multi-año
 
 - Dominios: nueva operación `GET /domains/suggestions` (`suggestDomains`): disponibilidad y precio del nombre pedido y del mismo nombre en otras extensiones, con `register_totals` (total a cobrar por 1 a 10 años). `POST /domains` acepta `expected_total` opcional; si el total vigente es mayor responde `409` `DOMAIN_PRICE_CHANGED` sin cobrar, y un premium con más de 1 año responde `422` `DOMAIN_PREMIUM_YEARS_FIXED`.

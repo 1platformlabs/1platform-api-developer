@@ -791,7 +791,7 @@
             }
           },
           "422": {
-            "description": "Biblioteca Viva requires the tenant's primary library archetype; Immersive Media requires a primary library, audio, or streaming archetype.",
+            "description": "Biblioteca Viva and Library Editorial require the tenant's primary library archetype. New Library Editorial selections require rollout access (TEMPLATE_NOT_AVAILABLE). Immersive Media requires a primary library, audio, or streaming archetype.",
             "content": {
               "application/json": {
                 "example": {
@@ -4248,7 +4248,7 @@
           "entitlement"
         ],
         "summary": "Checkout",
-        "description": "Create a checkout link for the calling member.\n\nTenant-aware (D-18): resolves the entitlement provider from the tenant's\n``config.payments`` (kind/base_url) + env-namespaced secret, and maps the\nrequested ``plan_ref`` (a ``config.plans`` slug) to the provider's product\nid via ``plan_product_map`` before delegating. Carries Atlas's\n``tenant_id`` / ``scope`` / ``scope_ref`` so the provider can echo them\nback on the resulting webhook (those fields drive\n``EntitlementRepository.grant`` once the payment confirms). The scope is\nderived from the catalog, never taken from the request (atlas-api#390):\n``scope='plan'`` and the plan's entitlement ref; a plan that is missing,\ndisabled or free answers 422 ``PLAN_NOT_IN_CATALOG``. A ``mock``\nprovider returns a fake URL (no real charge).\n\n``return_url`` goes through the same guard as the guest checkout\n(atlas-api#376): https or site-relative only, checked before the\nprovider is asked for a link.",
+        "description": "Create a checkout link for the calling member.\n\nTenant-aware (D-18): resolves the entitlement provider from the tenant's\n``config.payments`` (kind/base_url) + env-namespaced secret, and maps the\nrequested ``plan_ref`` (a ``config.plans`` slug) to the provider's product\nid via ``plan_product_map`` before delegating. Carries Atlas's\n``tenant_id`` / ``scope`` / ``scope_ref`` so the provider can echo them\nback on the resulting webhook (those fields drive\n``EntitlementRepository.grant`` once the payment confirms). The scope is\nderived from the catalog, never taken from the request (atlas-api#390):\n``scope='plan'`` and the plan's entitlement ref; a plan that is missing,\ndisabled or free answers 422 ``PLAN_NOT_IN_CATALOG``. A ``mock``\nprovider returns a fake URL (no real charge).\n\n``return_url`` goes through the same guard as the guest checkout\n(atlas-api#376): https or site-relative only, checked before the\nprovider is asked for a link.\n\nA member whose parental controls block purchases gets 403\n``PURCHASES_BLOCKED_BY_PARENTAL`` before the provider is contacted\n(atlas-api#435).",
         "operationId": "checkout_api_v1_entitlements_checkout_post",
         "parameters": [
           {
@@ -4483,6 +4483,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "CHECKOUT_NOT_ALLOWED: purchases are blocked for the member with this email."
           },
           "422": {
             "description": "Invalid return_url (must be https or site-relative), or the requested plan_ref cannot be sold: it is not in the tenant's plan catalog, is disabled or is not a paid plan (PLAN_NOT_IN_CATALOG), or it resolves to an unusable entitlement reference (PLAN_REF_INVALID). On the guest checkout also BOT_CHECK_FAILED: the anti-bot token is missing (when required), rejected, or was solved for another action or a host that is not the tenant's.",
@@ -5034,6 +5037,28 @@
             "description": "Optional audiobook chapter (1-based ``order`` from the item's ``metadata.audio_chapters``). 404 ``CHAPTER_NOT_FOUND`` when the order does not exist. The chapter asset is ``metadata.assets['audio_ch_{order}']`` when uploaded; otherwise the URL derives from the full audio asset (same file — mocks-first, L-28) and the app seeks using the chapter offsets."
           },
           {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "read",
+                    "download"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Why the client asks: ``read`` (in-app reader / player) or ``download`` (file). Only matters when the site requires a subscription for one of the two; omitted, the request is treated as the purpose the site walls.",
+              "title": "Purpose"
+            },
+            "description": "Why the client asks: ``read`` (in-app reader / player) or ``download`` (file). Only matters when the site requires a subscription for one of the two; omitted, the request is treated as the purpose the site walls."
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -5122,7 +5147,7 @@
             }
           },
           "402": {
-            "description": "Free member crossed a freemium gate without the required plan or exhausted the daily distinct-title quota — a subscription is required.",
+            "description": "``FREEMIUM_GATE_BLOCKED`` — free member crossed a freemium gate without the required plan or exhausted the daily distinct-title quota. ``SUBSCRIPTION_REQUIRED`` — the site requires a paid plan for this purpose (``details: {mode, purpose}``); no quota was spent. Both are flat bodies (``{code, message}``).",
             "content": {
               "application/json": {
                 "example": {
@@ -5683,7 +5708,7 @@
             }
           },
           "422": {
-            "description": "Biblioteca Viva requires the tenant's primary library archetype; Immersive Media requires a primary library, audio, or streaming archetype.",
+            "description": "Biblioteca Viva and Library Editorial require the tenant's primary library archetype. New Library Editorial selections require rollout access (TEMPLATE_NOT_AVAILABLE). Immersive Media requires a primary library, audio, or streaming archetype (TEMPLATE_NOT_ALLOWED_FOR_ARCHETYPE). app.freemium.subscription_required other than 'off' needs the free tier on (SUBSCRIPTION_MODE_NEEDS_FREEMIUM), 'downloads'/'reading' need purpose_aware_clients (SUBSCRIPTION_MODE_NEEDS_PURPOSE), and any mode needs a paid, enabled plan with an https checkout (SUBSCRIPTION_PLAN_MISSING); nothing is saved.",
             "content": {
               "application/json": {
                 "example": {
@@ -8945,7 +8970,7 @@
           "admin-media"
         ],
         "summary": "Patch Media Integration",
-        "description": "Write the tenant's media-supply integration. Secrets are sealed with\nFernet at rest; an omitted secret preserves the stored ciphertext.",
+        "description": "Write the tenant's media-supply integration. Secrets are sealed with\nFernet at rest; an omitted secret preserves the stored ciphertext.\n\n``mask_delivery`` is NOT the operator's (MCN-08): it picks the host that\nserves the tenant's covers and is turned on by the platform only after the\ntenant's own media host answers. Naming it here — even ``null`` — is a 422,\nnever a silent no-op, so nobody believes they switched it.",
         "operationId": "admin.media_integration_patch",
         "parameters": [
           {
@@ -9076,11 +9101,13 @@
             "description": "Tenant not found (TENANT_NOT_FOUND)."
           },
           "422": {
-            "description": "Validation Error",
+            "description": "mask_delivery is set by the platform, not by the tenant operator.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                "example": {
+                  "detail": {
+                    "code": "MASK_DELIVERY_NOT_WRITABLE"
+                  }
                 }
               }
             }
@@ -18351,6 +18378,151 @@
         ]
       }
     },
+    "/api/v1/admin/identity-verifications/summary": {
+      "get": {
+        "tags": [
+          "admin",
+          "admin-identity"
+        ],
+        "summary": "Identity Summary",
+        "description": "Verification counts for this site: by status, approved by document\ncountry, and starts taken today against the site's daily ceiling.",
+        "operationId": "admin.identity_verifications_summary",
+        "parameters": [
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          },
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "X-Admin-Tenant-Slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Tenant-Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "atlas_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Atlas Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySummaryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "``UNAUTHORIZED`` — no valid session credential (``{\"detail\": {\"code\": \"UNAUTHORIZED\"}}``). ``SESSION_REVOKED`` — the token predates the member's session revocation; sign in again (flat: ``{\"code\": \"SESSION_REVOKED\", \"message\": ...}``).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "``TENANT_SWITCH_FORBIDDEN`` — ``X-Admin-Tenant-Slug`` names a tenant the caller may not switch into (flat envelope).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "TENANT_SWITCH_FORBIDDEN"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/plan-grants": {
       "get": {
         "tags": [
@@ -20873,6 +21045,147 @@
       }
     },
     "/api/v1/me/progress/{content_id}": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Get Progress",
+        "description": "Return the signed-in member's saved position for one published title.",
+        "operationId": "me.progress_get",
+        "parameters": [
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Content Id"
+            }
+          },
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "atlas_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Atlas Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "``UNAUTHORIZED`` — no valid session credential (``{\"detail\": {\"code\": \"UNAUTHORIZED\"}}``). ``SESSION_REVOKED`` — the token predates the member's session revocation; sign in again (flat: ``{\"code\": \"SESSION_REVOKED\", \"message\": ...}``).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "``TENANT_MISMATCH`` — the ``X-Tenant-Slug``/host tenant is not the caller's own and no operator grant covers it.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "TENANT_MISMATCH"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No progress for this published title and member."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
       "patch": {
         "tags": [
           "me"
@@ -22436,6 +22749,337 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/identity-verification": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Get Identity Verification",
+        "description": "The reader's verification state for this site.\n\nRe-reads an open verification from the identity service at most once\nevery 30 seconds (this is the call the return page makes).",
+        "operationId": "me.identity_verification_get",
+        "parameters": [
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "atlas_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Atlas Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityVerificationStateOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in. ``UNAUTHORIZED`` — no valid session credential (``{\"detail\": {\"code\": \"UNAUTHORIZED\"}}``). ``SESSION_REVOKED`` — the token predates the member's session revocation; sign in again (flat: ``{\"code\": \"SESSION_REVOKED\", \"message\": ...}``).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "``TENANT_MISMATCH`` — the ``X-Tenant-Slug``/host tenant is not the caller's own and no operator grant covers it.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "TENANT_MISMATCH"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "``RATE_LIMITED`` — too many requests from this client (``{\"code\": \"RATE_LIMITED\", \"message\": ...}``). Retry later.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "RATE_LIMITED"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Start Identity Verification",
+        "description": "Start (or resume) the reader's identity verification and return the\npage to send them to. Refusals before the identity service is called cost\nnothing; see ``IdentityVerificationService.start`` for the order.",
+        "operationId": "me.identity_verification_start",
+        "parameters": [
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "atlas_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Atlas Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityVerificationStartIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "An open verification is reused (same redirect)."
+          },
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityVerificationStartOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "``UNAUTHORIZED`` — no valid session credential (``{\"detail\": {\"code\": \"UNAUTHORIZED\"}}``). ``SESSION_REVOKED`` — the token predates the member's session revocation; sign in again (flat: ``{\"code\": \"SESSION_REVOKED\", \"message\": ...}``).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "``TENANT_MISMATCH`` — the ``X-Tenant-Slug``/host tenant is not the caller's own and no operator grant covers it.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "TENANT_MISMATCH"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The site does not offer verification.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "IDENTITY_GATE_DISABLED"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already a subscriber or verified, no attempts left, no privacy policy, under review, or another start in flight.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "IDENTITY_NOT_NEEDED"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Anti-bot check failed or consent missing/outdated.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "BOT_CHECK_FAILED"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A daily verification ceiling is full. ``RATE_LIMITED`` — too many requests from this client (``{\"code\": \"RATE_LIMITED\", \"message\": ...}``). Retry later.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "IDENTITY_DAILY_CAP"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Verification temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "IDENTITY_UNAVAILABLE"
+                  }
                 }
               }
             }
@@ -27263,6 +27907,27 @@
             "description": "Platform availability filter (AM-27). ``app`` hides ``web_only`` items; ``web`` hides ``app_only`` items. Omitted ⇒ no filter (all items). Items without an ``availability`` value are treated as available everywhere (backward-compatible)."
           },
           {
+            "name": "author_slug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact author byline slug, including names without a person profile. Uses the tenant's materialized author index.",
+              "title": "Author Slug"
+            },
+            "description": "Exact author byline slug, including names without a person profile. Uses the tenant's materialized author index."
+          },
+          {
             "name": "has_audio",
             "in": "query",
             "required": false,
@@ -27335,7 +28000,7 @@
             }
           },
           "503": {
-            "description": "Catalog is momentarily at capacity; retry after the ``Retry-After`` interval. Shed deliberately so a bulk walker cannot drain the connection pool other routes need (atlas-api#234).",
+            "description": "Catalog is momentarily at capacity; retry after the ``Retry-After`` interval. Shed deliberately so a bulk walker cannot drain the connection pool other routes need (atlas-api#234). AUTHOR_INDEX_PENDING indicates that the requested author filter is still being populated for this tenant.",
             "content": {
               "application/json": {
                 "example": {
@@ -28075,7 +28740,7 @@
           "public"
         ],
         "summary": "Author Profile",
-        "description": "Public author profile: typed bio/born/country + published works.\n\nTenant-scoped ``by_slug`` resolution (404 ``PERSON_NOT_FOUND``). Biblioteca\nViva also treats a person with no published works as not found; classic\nretains the historical empty profile. Works\nare matched by ``metadata.people`` slug or the ``metadata.author``\nbyline — NOT ``cast_crew`` — so a library author's books actually\nsurface. Distinct from ``/people/{slug}/credits`` (cast_crew, grouped),\nwhich is left untouched for backward compatibility.",
+        "description": "Public author profile: typed bio/born/country + published works.\n\nTenant-scoped ``by_slug`` resolution (404 ``PERSON_NOT_FOUND``). Editorial library\ntemplates also treat a person with no published works as not found; classic\nretains the historical empty profile. Works\nare matched by ``metadata.people`` slug or the ``metadata.author``\nbyline — NOT ``cast_crew`` — so a library author's books actually\nsurface. Distinct from ``/people/{slug}/credits`` (cast_crew, grouped),\nwhich is left untouched for backward compatibility.",
         "operationId": "public.author_profile",
         "parameters": [
           {
@@ -29419,17 +30084,9 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "library",
-                    "streaming",
-                    "live",
-                    "tv",
-                    "education",
-                    "podcast",
-                    "events",
-                    "audio"
-                  ],
-                  "type": "string"
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
                 },
                 {
                   "type": "null"
@@ -29588,6 +30245,110 @@
           },
           "422": {
             "description": "Token does not match the accepted format"
+          }
+        },
+        "security": [
+          {
+            "integrationKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{slug}/media": {
+      "patch": {
+        "tags": [
+          "platform:provisioning"
+        ],
+        "summary": "Switch a tenant's own media host on or off (service-to-service)",
+        "description": "Set ``config.media_supply.mask_delivery`` — the platform's switch (MCN-08).\n\n``true`` makes the tenant's covers come from ``media.<primary_domain>``; it\nmust only be sent once that host answers (the cutover script probes first).\nThe tenant operator cannot write this field. The rest of ``media_supply``\n(sealed secrets, ``enabled``, ``base_url``) is preserved. The tenant's\ncached cover URLs are dropped after the commit, so the next page serves\nthe new host and not what was cached under the old one.",
+        "operationId": "write_tenant_media_api_v1_platform_tenants__slug__media_patch",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformTenantMediaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformTenantMediaResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Atlas-Key-Expires-At": {
+                "description": "ISO-8601 UTC instant the integration key expires. Present ONLY when the key is inside its expiry notice window (or already expired) — re-issue it.",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Integration key missing or invalid"
+          },
+          "403": {
+            "description": "Integration key lacks tenants.media.write capability"
+          },
+          "404": {
+            "description": "No tenant with that slug.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "TENANT_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Body is not exactly {mask_delivery: bool}"
+          },
+          "429": {
+            "description": "``RATE_LIMITED`` — too many requests from this client (``{\"code\": \"RATE_LIMITED\", \"message\": ...}``). Retry later.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "RATE_LIMITED"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -32188,6 +32949,126 @@
         ]
       }
     },
+    "/api/v1/platform/autopublish/tenants/{tenant_id}/catalog": {
+      "get": {
+        "tags": [
+          "platform-autopublish"
+        ],
+        "summary": "What is left of the shared catalog for one tenant",
+        "description": "Pending titles (no ficha and no job yet, same kinds and exclusions as the claim), the queue by status, and the tenant's allowance. Never returns the price. with_yield=1 adds the recent publish yield (one scan; ask once per campaign, never per job).",
+        "operationId": "platformAutopublishCatalog",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tenant Id"
+            }
+          },
+          {
+            "name": "with_yield",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "With Yield"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformCatalogCounts"
+                }
+              }
+            },
+            "headers": {
+              "X-Atlas-Key-Expires-At": {
+                "description": "ISO-8601 UTC instant the integration key expires. Present ONLY when the key is inside its expiry notice window (or already expired) — re-issue it.",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Integration key required",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "INTEGRATION_KEY_REQUIRED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Capability or scope missing",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "INTEGRATION_SCOPE_INVALID"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such site",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "TENANT_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "integrationKey": []
+          }
+        ]
+      }
+    },
     "/api/v1/platform/autopublish/jobs:claim": {
       "post": {
         "tags": [
@@ -32266,13 +33147,133 @@
         ]
       }
     },
+    "/api/v1/platform/autopublish/tenants/{tenant_id}/similarity:check": {
+      "post": {
+        "tags": [
+          "platform-autopublish"
+        ],
+        "summary": "Compare a draft with what other sites already published for this title",
+        "description": "Read-only: no commit, no quota. Returns only the verdict and the longest shared run of words, capped at the threshold; never another site's text or id.",
+        "operationId": "platformAutopublishSimilarityCheck",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tenant Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimilarityCheckBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarityCheckResult"
+                }
+              }
+            },
+            "headers": {
+              "X-Atlas-Key-Expires-At": {
+                "description": "ISO-8601 UTC instant the integration key expires. Present ONLY when the key is inside its expiry notice window (or already expired) — re-issue it.",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Integration key required",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "INTEGRATION_KEY_REQUIRED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Capability or scope missing",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "INTEGRATION_SCOPE_INVALID"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such site",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "TENANT_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "integrationKey": []
+          }
+        ]
+      }
+    },
     "/api/v1/platform/autopublish/jobs/{job_id}:release": {
       "post": {
         "tags": [
           "platform-autopublish"
         ],
         "summary": "Return a job to the queue without waiting for the lease to expire",
-        "description": "A worker may declare failure, never success.\n\n``done`` is written exclusively by the publish transaction. If a worker could\ndeclare it, a crashed run would mark a title published that was never\ninserted and never charged — and the title would never be retried.",
+        "description": "Acts only on a job that is still leased (and, with worker_id, leased by that worker); otherwise it is a no-op and still answers 204. USAGE_CUT requires worker_id and gives the lease's attempt back.",
         "operationId": "platformAutopublishReleaseJob",
         "parameters": [
           {
@@ -34980,6 +35981,16 @@
                 "type": "null"
               }
             ]
+          },
+          "identity_gate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppIdentityGate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": true,
@@ -35124,6 +36135,32 @@
           },
           "plans_layout": {
             "$ref": "#/components/schemas/AppPlansLayout"
+          },
+          "subscription_required": {
+            "type": "string",
+            "enum": [
+              "off",
+              "downloads",
+              "reading",
+              "all"
+            ],
+            "title": "Subscription Required",
+            "default": "off"
+          },
+          "purpose_aware_clients": {
+            "type": "boolean",
+            "title": "Purpose Aware Clients",
+            "default": false
+          },
+          "identity_gate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppIdentityGateView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -35306,6 +36343,57 @@
         "type": "object",
         "title": "AppGenreRailsConfig",
         "description": "Per-tenant editorial-home genre-rails knobs (AM-05) — mirrors ``AppReaderConfig``.\n\nAdditive sub-object of ``AppConfig``; ``None`` for every pre-existing tenant\n⇒ the app applies the safe defaults (``initial=4``, ``step=4``,\n``prefetch_px=800``, ``page_size=12``, ``max=20``) — no migration, zero\nregression. Every field is **optional** so the dashboard can clear one knob\nback to the app default independently; the app's ``resolveGenreRailsConfig``\nis tolerant and clamps ``initial``/``step`` to ``max``. ``extra=\"forbid\"``\nbecause the dashboard admin is the only writer.\n\nBounds keep a config from degrading the home: counts are capped at 100 and\nthe prefetch trigger at 10000px so a bad value can't request giant pages or\nmount an absurd number of rails."
+      },
+      "AppIdentityGate": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": false
+          },
+          "books_per_day": {
+            "type": "integer",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Books Per Day",
+            "default": 3
+          },
+          "daily_start_cap": {
+            "type": "integer",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Daily Start Cap",
+            "default": 30
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AppIdentityGate",
+        "description": "Per-site switch \"verify your identity to read for free\" (D-2).\n\nAdditive sub-object of ``AppConfig``: ``None`` (or ``enabled=false``) for\nevery pre-existing tenant ⇒ exactly today's behaviour. Bounds are refused\non write (422); the cross-field rule (needs an active VIP wall) lives in\n``app.services.identity.gate.validate_identity_gate`` because it reads\n``app.freemium`` too."
+      },
+      "AppIdentityGateView": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "default": false
+          },
+          "books_per_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Books Per Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AppIdentityGateView",
+        "description": "PUBLIC projection of the identity gate, served inside ``app.freemium``\nby ``GET /tenants/by-host`` (atlas-kyc-lectura-epublibre D-2).\n\nRead-only: it is computed on the way out (``project_identity_gate``) and\ndropped on every write. ``available`` is the EFFECTIVE switch (global ∧\nsite ∧ configured ∧ wall active); never carries the day's quota."
       },
       "AppKpis": {
         "properties": {
@@ -37122,6 +38210,20 @@
             },
             "type": "array",
             "title": "Text Source Formats"
+          },
+          "peer_source_windows": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SourceWindows"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Peer Source Windows"
           }
         },
         "type": "object",
@@ -39760,6 +40862,27 @@
                 "type": "null"
               }
             ]
+          },
+          "subscription_required": {
+            "type": "string",
+            "enum": [
+              "off",
+              "downloads",
+              "reading",
+              "all"
+            ],
+            "title": "Subscription Required",
+            "default": "off"
+          },
+          "keeps_unlocked": {
+            "type": "boolean",
+            "title": "Keeps Unlocked",
+            "default": true
+          },
+          "identity_unlocked": {
+            "type": "boolean",
+            "title": "Identity Unlocked",
+            "default": false
           }
         },
         "type": "object",
@@ -40142,6 +41265,194 @@
         ],
         "title": "HomeSnapshot",
         "description": "The public home of a tenant, as of ``generated_at``.\n\nEvery field mirrors the response model of the endpoint it replaces, so\nthe dashboard can consume this snapshot with the types it already has."
+      },
+      "IdentitySummaryOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Status"
+          },
+          "by_country": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Country"
+          },
+          "started_today": {
+            "type": "integer",
+            "title": "Started Today"
+          },
+          "daily_start_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Start Cap"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "available",
+          "by_status",
+          "by_country",
+          "started_today",
+          "daily_start_cap"
+        ],
+        "title": "IdentitySummaryOut"
+      },
+      "IdentityVerificationStartIn": {
+        "properties": {
+          "consent_version": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Consent Version"
+          },
+          "bot_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Token"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "es",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "return_host": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Host"
+          }
+        },
+        "type": "object",
+        "required": [
+          "consent_version"
+        ],
+        "title": "IdentityVerificationStartIn"
+      },
+      "IdentityVerificationStartOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "pending",
+            "title": "Status"
+          },
+          "redirect_url": {
+            "type": "string",
+            "title": "Redirect Url"
+          },
+          "attempts_left": {
+            "type": "integer",
+            "title": "Attempts Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "redirect_url",
+          "attempts_left"
+        ],
+        "title": "IdentityVerificationStartOut"
+      },
+      "IdentityVerificationStateOut": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pending",
+              "in_review",
+              "approved",
+              "declined",
+              "expired",
+              "duplicate"
+            ],
+            "title": "Status"
+          },
+          "attempts_left": {
+            "type": "integer",
+            "title": "Attempts Left"
+          },
+          "books_per_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Books Per Day"
+          },
+          "books_left_today": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Books Left Today"
+          },
+          "privacy_ready": {
+            "type": "boolean",
+            "title": "Privacy Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "status",
+          "attempts_left",
+          "privacy_ready"
+        ],
+        "title": "IdentityVerificationStateOut"
       },
       "ImportSummaryResult": {
         "properties": {
@@ -42227,7 +43538,8 @@
                 "type": "null"
               }
             ],
-            "title": "Mask Delivery"
+            "title": "Mask Delivery",
+            "description": "Platform-owned: always refused here (422 MASK_DELIVERY_NOT_WRITABLE)."
           }
         },
         "type": "object",
@@ -42240,13 +43552,9 @@
             "type": "boolean",
             "title": "Enabled",
             "default": true
-          },
-          "mask_delivery": {
-            "type": "boolean",
-            "title": "Mask Delivery",
-            "default": true
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "MediaSupplyPreset",
         "description": "The tenant's Media integration (``config.media_supply``).\n\n``enabled`` defaults to on because the shared, content-addressed store\nis where a tenant's bytes go unless it says otherwise, and a tenant\nwith it off serves a catalog of placeholder covers over artwork it\nalready owns. It is a switch, not a credential: the credential is the\nplatform's and is sealed server-side — see\n:func:`seal_platform_media_supply`."
@@ -43768,6 +45076,150 @@
         ],
         "title": "PlansResponse"
       },
+      "PlatformCatalogCounts": {
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tenant Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "lease_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lease Expires At"
+          },
+          "remaining_units": {
+            "type": "integer",
+            "title": "Remaining Units"
+          },
+          "paused_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Reason"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "published": {
+            "type": "integer",
+            "title": "Published"
+          },
+          "queued": {
+            "type": "integer",
+            "title": "Queued"
+          },
+          "leased": {
+            "type": "integer",
+            "title": "Leased"
+          },
+          "blocked": {
+            "type": "integer",
+            "title": "Blocked"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "orphan_done": {
+            "type": "integer",
+            "title": "Orphan Done",
+            "description": "Jobs marked done whose ficha no longer exists; never re-enqueued."
+          },
+          "exhausted": {
+            "type": "integer",
+            "title": "Exhausted",
+            "description": "Failed jobs closed by the retry cap (subset of failed)."
+          },
+          "next_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Available At",
+            "description": "Earliest end of a retry backoff among queued jobs; null when none waits."
+          },
+          "max_leased_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Leased Until",
+            "description": "Latest end of a lease still running; null when no lease is running."
+          },
+          "recent_yield": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent Yield",
+            "description": "done / (done + blocked) over the jobs that ended in the last 30 days, only with with_yield=1 and a sample of at least 200; otherwise null."
+          },
+          "recent_sample": {
+            "type": "integer",
+            "title": "Recent Sample"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "slug",
+          "enabled",
+          "lease_expires_at",
+          "remaining_units",
+          "paused_reason",
+          "pending",
+          "published",
+          "queued",
+          "leased",
+          "blocked",
+          "failed",
+          "orphan_done",
+          "exhausted",
+          "next_available_at",
+          "max_leased_until",
+          "recent_yield",
+          "recent_sample"
+        ],
+        "title": "PlatformCatalogCounts",
+        "description": "The catalog and queue state of ONE tenant.\n\n``pending`` counts live titles the top-up can still enqueue: no ficha and no\njob of any status, with the same kinds and ``excluded_ids`` as the claim.\nThe queue counts are per status; ``exhausted`` is the subset of ``failed``\nthe retry cap closed. A campaign is over when ``pending``, ``queued`` and\n``leased`` are all zero."
+      },
       "PlatformIntegrationKeyRequest": {
         "properties": {
           "vendor": {
@@ -44024,6 +45476,40 @@
         ],
         "title": "PlatformPlansResponse"
       },
+      "PlatformTenantMediaRequest": {
+        "properties": {
+          "mask_delivery": {
+            "type": "boolean",
+            "title": "Mask Delivery",
+            "description": "true serves covers from media.<primary_domain>; false from the base host. Turn on only once that host answers."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mask_delivery"
+        ],
+        "title": "PlatformTenantMediaRequest",
+        "description": "Platform write of the tenant's media-delivery host switch (MCN-08)."
+      },
+      "PlatformTenantMediaResponse": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "mask_delivery": {
+            "type": "boolean",
+            "title": "Mask Delivery"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "mask_delivery"
+        ],
+        "title": "PlatformTenantMediaResponse"
+      },
       "PlatformTenantProvisionRequest": {
         "properties": {
           "slug": {
@@ -44207,16 +45693,6 @@
           },
           "archetype": {
             "type": "string",
-            "enum": [
-              "library",
-              "streaming",
-              "live",
-              "tv",
-              "education",
-              "podcast",
-              "events",
-              "audio"
-            ],
             "title": "Archetype"
           },
           "primary_domain": {
@@ -45081,6 +46557,16 @@
               }
             ],
             "title": "Client Request Id"
+          },
+          "source_windows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceWindows"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -45884,6 +47370,19 @@
               }
             ],
             "title": "Last Error"
+          },
+          "worker_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Id"
           }
         },
         "additionalProperties": false,
@@ -47739,6 +49238,74 @@
         "type": "object",
         "title": "SignOutAck"
       },
+      "SimilarityCheckBody": {
+        "properties": {
+          "media_title_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Media Title Id"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "synopsis_long": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synopsis Long"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "media_title_id",
+          "summary"
+        ],
+        "title": "SimilarityCheckBody",
+        "description": "El borrador a comparar. Ni ``kind`` ni texto fuente: los deriva el servidor."
+      },
+      "SimilarityCheckResult": {
+        "properties": {
+          "peers": {
+            "type": "integer",
+            "title": "Peers"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "too_similar"
+            ],
+            "title": "Verdict"
+          },
+          "max_shared_run_words": {
+            "type": "integer",
+            "title": "Max Shared Run Words"
+          },
+          "threshold_words": {
+            "type": "integer",
+            "title": "Threshold Words"
+          }
+        },
+        "type": "object",
+        "required": [
+          "peers",
+          "verdict",
+          "max_shared_run_words",
+          "threshold_words"
+        ],
+        "title": "SimilarityCheckResult",
+        "description": "Sólo el veredicto. Nunca texto ni ``tenant_id`` de otro sitio (D-3).\n\n``max_shared_run_words`` va en tramos: ``0`` (menos de 8 palabras), ``8``\n(8 a 11) o ``threshold_words`` (12 o más). La cifra exacta permitiría\nreconstruir palabra por palabra el texto de otro sitio enviando borradores\nfabricados."
+      },
       "SiteVerification": {
         "properties": {
           "google": {
@@ -47863,6 +49430,82 @@
           "delivery_kind"
         ],
         "title": "SourceSignResult"
+      },
+      "SourceWindow": {
+        "properties": {
+          "decile": {
+            "type": "integer",
+            "maximum": 9,
+            "minimum": 0,
+            "title": "Decile"
+          },
+          "start": {
+            "type": "integer",
+            "maximum": 3145728,
+            "minimum": 0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "maximum": 3145728,
+            "exclusiveMinimum": 0,
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decile",
+          "start",
+          "end"
+        ],
+        "title": "SourceWindow"
+      },
+      "SourceWindows": {
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "dec10-v1",
+              "whole-v1"
+            ],
+            "title": "Plan"
+          },
+          "total_chars": {
+            "type": "integer",
+            "maximum": 3145728,
+            "minimum": 0,
+            "title": "Total Chars"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/SourceWindow"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Windows"
+          },
+          "source_checksum": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Checksum"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plan",
+          "total_chars"
+        ],
+        "title": "SourceWindows",
+        "description": "Procedencia de una ficha: plan, total extraído y ventanas usadas."
       },
       "SubscriptionCreate": {
         "properties": {
@@ -48573,7 +50216,8 @@
             "enum": [
               "classic",
               "biblioteca_viva",
-              "immersive_media"
+              "immersive_media",
+              "library_editorial"
             ],
             "title": "Site Template",
             "default": "classic"
@@ -48676,7 +50320,7 @@
         },
         "type": "object",
         "title": "TenantConfigPresets",
-        "description": "Optional per-tenant config the base create doesn't accept.\n\nOmit any field to take the epublibre-shaped default. ``app`` and\n``seo`` are validated (scheme pattern, host format). ``plans`` is\nstored verbatim under ``config.plans`` (sibling of ``config.payments``).\n``media_supply.mask_delivery`` opts the tenant into covers-CDN masking."
+        "description": "Optional per-tenant config the base create doesn't accept.\n\nOmit any field to take the epublibre-shaped default. ``app`` and\n``seo`` are validated (scheme pattern, host format). ``plans`` is\nstored verbatim under ``config.plans`` (sibling of ``config.payments``).\n``media_supply`` takes only ``enabled``; ``mask_delivery`` is sealed\n``false`` and written later by ``PATCH /platform/tenants/{slug}/media``."
       },
       "TenantCopy": {
         "properties": {
@@ -49071,10 +50715,18 @@
             "enum": [
               "classic",
               "biblioteca_viva",
-              "immersive_media"
+              "immersive_media",
+              "library_editorial"
             ],
             "title": "Site Template",
             "default": "classic"
+          },
+          "library_editorial_available": {
+            "type": "boolean",
+            "title": "Library Editorial Available",
+            "description": "Whether this tenant may newly select Library Editorial.",
+            "default": false,
+            "readOnly": true
           },
           "branding": {
             "$ref": "#/components/schemas/BrandingSettings"
@@ -49171,7 +50823,8 @@
                 "enum": [
                   "classic",
                   "biblioteca_viva",
-                  "immersive_media"
+                  "immersive_media",
+                  "library_editorial"
                 ]
               },
               {

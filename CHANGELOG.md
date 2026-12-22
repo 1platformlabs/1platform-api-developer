@@ -2,6 +2,11 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Guías editoriales en sitios de Atlas
+
+- Atlas API: guías del sitio. Lectura pública `GET /public/pages/{slug}` y `GET /public/pages?placement=home|catalog|sitemap` en «Exploración del catálogo»; administración en `/admin/pages` (alta, edición con `version`, publicar, despublicar, slug fijo tras publicar, Markdown restringido, ajuste del modo de publicación del agente) en «Gestión de contenido».
+- OpenAPI de atlas-api refrescada a PROD (suma las 7 operaciones de #153) más las 10 operaciones de guías de esta épica, que llegan a PROD con su despliegue.
+
 ## [Unreleased] — Activación de facturación con prueba
 
 - Facturación electrónica: tras validar el código, One Platform certifica una factura real de Q1.00 a Consumidor Final que se anula sola; el comercio queda activo cuando esa prueba se certifica. `ready_at` es `null` mientras se verifica y `GET /businesses/{businessId}/invoicing/activation` trae `verification` (`state` y `reason`). Las facturas ganan `is_activation_test`. Se retira el plazo fijo tras verificar el código. Actualiza prompt y skill `facturacion-electronica`.

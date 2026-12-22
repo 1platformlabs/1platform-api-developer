@@ -1,6 +1,6 @@
 ---
 name: sitios-web
-description: Registrar sitios web propios, consultarlos y crear sitios servidos por la plataforma con la One Platform API.
+description: Registrar sitios web propios, crear sitios de contenido y directorios servidos por la plataforma y monetizarlos con la One Platform API.
 ---
 
 # Sitios web
@@ -27,6 +27,22 @@ Requiere la skill `1platform-hub`.
 4. Generar contenido tiene costo en el saldo: `POST /api/v1/posts/content/` sólo con confirmación del desarrollador;
    el resultado se consulta con `GET /api/v1/posts/content/jobs/{job_id}`.
 
-Guía: https://developer.1platform.pro/docs/saas/1platform-api/sitios-web-y-contenido.md
+5. Sitios de contenido (blog o directorio) servidos por la plataforma: `POST /api/v1/users/websites/blogs` los crea;
+   `getWebsiteModules` (`GET /api/v1/users/websites/{website_id}/modules`) lee anuncios, directorio y tienda destacada, y
+   `patchWebsiteModules` (`PATCH` en la misma ruta) los cambia: un módulo ausente no se toca y `null` lo quita. Los anuncios
+   guardan sólo el identificador `pub-` y 16 dígitos del dueño; los ingresos son de su cuenta y nada los garantiza.
+6. Referidos, páginas, tema y condiciones para publicar solo: `listWebsiteReferrals`, `getWebsiteReferralStats` (clics
+   aproximados), `listWebsitePages`, `getWebsiteTheme` y `getWebsiteContentReadiness` sólo leen. Crear referidos, escribir
+   páginas y aplicar un tema (`createWebsiteReferral`, `putWebsitePage`, `putWebsiteTheme`) se implementan por REST, no por MCP.
+7. Directorio: `listWebsiteDirectoryListings`, `getWebsiteListing` y `listWebsiteDirectoryReports` leen fichas y reportes.
+   `importWebsiteDirectoryListings` (`POST /api/v1/users/websites/{website_id}/directory/listings/import`, hasta 200 filas)
+   escribe: envíela **siempre primero con `dry_run: true`** (omitirlo también sólo previsualiza; escribir exige `dry_run: false`), muestre al dueño el resumen y los rechazos con su `reason`, y
+   repita con `dry_run: false` sólo con su confirmación. Repetirla no duplica fichas ni pisa lo que el dueño editó a mano, y una fila con problema se rechaza sola, sin tumbar el lote. Cambiar una ficha (`replaceWebsiteDirectoryListing` con `expected_updated_at`, o `updateWebsiteListingStatus` para sólo el estado) se implementa por REST, no por MCP.
 
-El toolset `sites` sólo consulta sitios y contenido; no registra sitios ni ejecuta generación.
+Guía: https://developer.1platform.pro/docs/saas/1platform-api/sitios-web-y-contenido.md
+Guías de sitios de contenido: https://developer.1platform.pro/docs/saas/1platform-api/sitios-web-y-contenido/sitios-de-contenido.md,
+https://developer.1platform.pro/docs/saas/1platform-api/sitios-web-y-contenido/temas-y-palabras-derivadas.md y
+https://developer.1platform.pro/docs/saas/1platform-api/sitios-web-y-contenido/directorio.md
+
+El toolset `sites` consulta sitios, contenido, módulos, referidos, páginas, tema y fichas; la única escritura que expone es la
+importación de fichas, con prueba previa. No registra sitios ni ejecuta generación.

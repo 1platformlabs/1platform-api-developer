@@ -1,0 +1,160 @@
+---
+title: Directorio de negocios
+description: Configure un directorio, importe fichas con prueba previa, entienda su nivel de calidad y atienda los reportes de los lectores.
+sidebar_position: 6
+---
+
+# Directorio de negocios
+
+Un directorio es un sitio de contenido con fichas de negocios (clínicas, talleres, escuelas) organizadas por estado, ciudad y categoría. Cada ficha responde la intención de quien busca: teléfono, horario, dirección y qué servicios ofrece, siempre con su fuente y la fecha en que se comprobó. El directorio incluye el blog del sitio. Las llamadas llevan los dos tokens, como en [Sitios de contenido que generan ingresos](/docs/saas/1platform-api/sitios-web-y-contenido/sitios-de-contenido); `$WEBSITE_ID` es el sitio.
+
+Un sitio sin directorio configurado responde `404` con `site_directory_not_found` en estas operaciones. La plataforma puede no ofrecer directorios todavía: `available.directory` de `GET /users/websites/{website_id}/modules` lo dice (y `directory_enabled` de `GET /provisioning/options` lo dice antes de crear el sitio), y las escrituras responden `503` con `site_feature_disabled` mientras no estén ofrecidos.
+
+## Paso 1 — Configurar el directorio
+
+Se crea con el sitio (`directory` en `POST /users/websites/blogs`) o se enciende en un blog que ya existe, con el módulo `directory` de `PATCH /users/websites/{website_id}/modules`:
+
+```bash
+curl -X PATCH "$BASE_URL/users/websites/$WEBSITE_ID/modules" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "directory": {
+      "enabled": true,
+      "base": "clinicas",
+      "singular": "clínica",
+      "plural": "clínicas",
+      "schema_type": "MedicalClinic",
+      "categories": [{"id": "dentales", "name": "Dentales"}, {"id": "pediatria", "name": "Pediatría"}],
+      "fields": [{"key": "acepta_seguros", "label": "Acepta seguros", "type": "boolean", "required": false}],
+      "sources": [{"id": "denue", "name": "Directorio estadístico de unidades económicas", "url": "https://www.inegi.org.mx/app/mapa/denue/", "note": null}]
+    }
+  }'
+```
+
+| Campo | Qué es |
+|---|---|
+| `base` | Primer segmento de cada dirección: `/<base>/<estado>/<ciudad>/<ficha>/`. De 2 a 40 caracteres. **Queda fija para siempre desde que se publica la primera ficha**: `directory_base_locked` en `GET /users/websites/{website_id}/modules` pasa a `true` y sigue así aunque después oculte o borre todas las fichas |
+| `singular`, `plural` | Cómo se llama una ficha y varias |
+| `schema_type` | Tipo de negocio que se anuncia a los buscadores, de una lista cerrada: `LocalBusiness`, `MedicalClinic`, `Dentist`, `Restaurant`, `LodgingBusiness`, `Store`, `ProfessionalService`, `AutoRepair`, `BeautySalon`, `SportsActivityLocation` o `EducationalOrganization` |
+| `categories` | Hasta 40, con `id` estable (forma parte de la dirección) y `name` |
+| `fields` | Hasta 20 campos propios; `key` estable, `type` `text`, `boolean` o `list`, y `required` |
+| `sources` | Hasta 10 fuentes; las fichas apuntan a su `id` |
+
+Reglas: `base` no puede coincidir con una dirección que el sitio ya usa (`422` `site_module_invalid`); cambiarlo después de haber publicado una ficha responde `409` `site_directory_base_locked`; quitar una categoría, un campo o una fuente que alguna ficha todavía usa, **cambiar el tipo de un campo** que las fichas ya llenaron, o enviar `"directory": null` con fichas publicadas, responde `409` `site_directory_in_use` (apague el directorio con `enabled: false` en su lugar).
+
+## Paso 2 — Importar fichas con prueba previa
+
+`POST /users/websites/{website_id}/directory/listings/import` recibe hasta **200 filas** (y 2 MB) por petición, 30 peticiones por minuto. `dry_run` vale `true` si se omite: la petición **no escribe nada** y devuelve lo que pasaría con cada fila. Para escribir hay que enviar `dry_run: false` de forma explícita. Pruebe siempre primero, revise las filas rechazadas, y repita con `dry_run: false`.
+
+```bash
+curl -X POST "$BASE_URL/users/websites/$WEBSITE_ID/directory/listings/import" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "dry_run": true,
+    "rows": [
+      {"external_id": "denue:123", "name": "Consultorio Ejemplo", "state": "Jalisco", "city": "Guadalajara",
+       "category": "dentales", "phone": "+523312345678", "source": "denue", "checked_at": "2026-12-18"},
+      {"state": "Jalisco", "city": "Zapopan", "source": "denue", "checked_at": "2026-12-18"}
+    ]
+  }'
+```
+
+Cada fila de `data.rows` trae `index`, `result` (`created`, `updated`, `unchanged` o `rejected`), `listing_id`, `name`, `quality`, `reason` y `detail`; `data.summary` cuenta cada resultado y `data.dry_run` repite el modo. En este ejemplo, la primera fila se crearía con nivel `partial` y la segunda se rechaza con `reason: "missing_name"` y `detail: "name: required"`.
+
+Una fila tiene `name`, `state`, `city`, `source` (el `id` de una de las fuentes) y `checked_at` (`AAAA-MM-DD`) obligatorios. Opcionales: `external_id`, `category` (ids separados por `|`), `address`, `lat`, `lng`, `phone`, `phone2`, `whatsapp`, `website` (sólo `https`), `hours` (`mon-fri 09:00-18:00; sat 09:00-13:00; sun 24h`), `description`, `status` (`draft` o `published`; `published` si falta) y `attributes` con los valores de los campos propios, por `key`.
+
+- **Cada fila se juzga sola.** Una fila con problema se rechaza con su `reason` y no detiene a las demás: el lote nunca falla por una fila. `result` es `created`, `updated`, `unchanged` o `rejected`.
+- **Repetir una importación no duplica.** La identidad de una ficha es `source` más `external_id`; sin `external_id`, nombre, ciudad y dirección.
+- **No pisa lo que editó a mano.** Los campos que el dueño cambió (`locked_fields`) se conservan al reimportar.
+- **Cada dato guarda su fuente y fecha.** `facts` apunta, por campo, a la fuente y al día de comprobación.
+
+Motivos de rechazo (`reason`): `missing_name`, `missing_state`, `missing_city`, `missing_source`, `unknown_source`, `invalid_checked_at`, `invalid_status`, `forbidden_state`, `missing_identity`, `unknown_category`, `unknown_field`, `invalid_field_value`, `invalid_hours`, `invalid_<campo>`, `invalid_attributes`, `unknown_column` (una columna que la importación no tiene), `row_too_large` (una fila de más de 8,000 caracteres), `listing_limit` (el directorio admite 20,000 fichas), `conflict` (la ficha cambió durante la importación; repita la fila) y `slug_unavailable`. Un problema de una fila, incluidas las columnas de más o de menos y los valores demasiado largos o del tipo equivocado (`invalid_<campo>`, por ejemplo `invalid_name`, `invalid_phones` o `invalid_lat`), rechaza esa fila y nunca el lote. Una petición de más de 2 MB responde `422` `site_listing_invalid`; con un cuerpo que no cumple el esquema (por ejemplo, más de 200 filas) responde el `422` de validación de la API.
+
+## Paso 3 — Revisar la calidad
+
+Cada ficha tiene un `quality`:
+
+| Nivel | Condición |
+|---|---|
+| `complete` | Nombre, dirección, ciudad, una categoría, un teléfono o WhatsApp, horario y todo campo propio marcado como obligatorio |
+| `partial` | Nombre, ciudad, categoría y un contacto; le falta algo de lo anterior |
+| `basic` | El resto |
+
+`missing` lista lo que le falta para subir a `complete` (`address`, `category`, `contact`, `hours`, `field:<clave>`). Sólo las fichas **completas** se indexan y muestran anuncios, y un listado se indexa con 5 fichas completas o más. Las demás se sirven con `noindex` y fuera del mapa del sitio. Un dato sin confirmar se muestra como «No confirmado»: nunca se inventa.
+
+```bash
+curl "$BASE_URL/users/websites/$WEBSITE_ID/directory/listings?quality=partial&page_size=50" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+```
+
+Filtros: `page`, `page_size` (hasta 100), `status` (`draft`, `published`, `hidden`), `quality`, `category` y `q` (busca por el comienzo de las palabras del nombre, la ciudad o las categorías, sin distinguir acentos; 3 letras como mínimo por palabra). `counts` describe siempre el directorio entero.
+
+## Paso 4 — Administrar fichas
+
+- `POST .../directory/listings` crea una ficha a mano. Envíe `state` y `city` como **nombres**: el servidor deriva los segmentos de la dirección, y el `slug` de la ficha no cambia después. Es borrador salvo que envíe `status`.
+- `GET .../directory/listings/{listing_id}` lee una; `PUT` la **reemplaza** completa y marca como del dueño lo que cambió; `DELETE` la borra para siempre.
+- **Evite pisar un cambio ajeno.** Envíe en el `PUT` `expected_updated_at` con el `updated_at` que leyó: si alguien escribió la ficha después, no se escribe nada y responde `409` `site_listing_changed`. Léala de nuevo y repita.
+- **Cambiar sólo el estado.** `PATCH .../directory/listings/{listing_id}` con `{"status": "hidden"}` (o `published` o `draft`) cambia únicamente `status` y lo bloquea para que una importación posterior no lo deshaga; a diferencia de un reemplazo, no puede devolver valores de una copia vieja de la ficha. También responde `409` `site_listing_changed` si la ficha se escribió en ese mismo instante. Una ficha `hidden` o `draft` deja de servirse y de listarse en menos de dos minutos.
+- El `slug` nunca cambia. Si cambian el estado o la ciudad, la dirección anterior redirige con `301` a la nueva.
+
+```bash
+curl -X POST "$BASE_URL/users/websites/$WEBSITE_ID/directory/listings" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Consultorio Ejemplo",
+    "state": "Jalisco",
+    "city": "Guadalajara",
+    "categories": ["dentales"],
+    "address": "Av. Ejemplo 123",
+    "phones": ["+523312345678"],
+    "hours": [{"days": ["mon", "tue"], "opens": "09:00", "closes": "18:00"}],
+    "status": "published"
+  }'
+```
+
+La ficha trae `path` (`/clinicas/jalisco/guadalajara/consultorio-ejemplo/`), `quality`, `missing`, `locked_fields` y las fechas. Las direcciones de las fichas (`path`) son sólo ASCII: los caracteres que no lo son se codifican. Teléfonos: `+` y de 7 a 15 dígitos, hasta 4; hasta 5 categorías, 6 bloques de horario y 8 preguntas frecuentes. La descripción es texto plano, sin marcado ni enlaces.
+
+## Reportes de los lectores
+
+La ficha pública tiene un formulario para **reportar un dato** (`data`) o **reclamar el negocio** (`claim`). Siempre responde igual exista o no un reporte previo. El correo de quien reporta no se publica ni se registra, y se borra 180 días después de que el dueño resuelve el reporte, o al año si nadie lo atendió. Hay topes: 5 reportes por hora y ficha y 60 por hora y sitio; llegar al tope de un sitio no afecta a otros.
+
+```bash
+curl "$BASE_URL/users/websites/$WEBSITE_ID/directory/reports?status=pending" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+```
+
+`data.items` trae, por reporte, `id`, `kind`, `message`, `email` (`null` si no lo dejó), `status`, `created_at`, `resolved_at` y `listing` (`id`, `name` y `path` de la ficha); `data` suma `page`, `page_size`, `total` y `pending`, el conteo de pendientes.
+
+`PATCH .../directory/reports/{report_id}` con `{"status": "resolved"}` (o `dismissed`, o `pending` otra vez) lo marca. El dueño abre la ficha con `GET .../listings/{listing_id}` y la corrige con `PUT`.
+
+### Lectura pública
+
+Sin autenticación, bajo `/sites/{slug}`, con las fichas publicadas y sólo en el idioma principal del sitio: `GET /sites/{slug}/directory` (estados, ciudades, categorías y conteos), `/directory/listings` (listados y búsqueda de 24 por página, con las fichas completas primero), `/directory/listings/{ficha}` (con hasta 5 alternativas cercanas), `/directory/sitemap` (mil direcciones por página) y `POST /sites/{slug}/directory/reports`. Están en la [Referencia de API](/api-reference/1platform-api#tag/sites) para quien construya su propio cliente; el sitio servido por One Platform ya los consume.
+
+## Errores
+
+| Estado | `data.code` | Cuándo |
+|---|---|---|
+| `404` | `site_directory_not_found` | El sitio no tiene directorio configurado |
+| `404` | `site_listing_not_found` | La ficha no existe en ese directorio, o el listado público no tiene fichas |
+| `404` | `site_listing_report_not_found` | El reporte no existe |
+| `409` | `site_listing_duplicate` | El negocio ya está en el directorio |
+| `409` | `site_listing_limit` | El directorio tiene 20,000 fichas |
+| `409` | `site_listing_changed` | La ficha se escribió después del `updated_at` que envió, o en el mismo instante que un cambio de estado |
+| `409` | `site_directory_base_locked` | Cambia `base` después de haber publicado una ficha |
+| `409` | `site_directory_in_use` | Quita, o cambia el tipo de, algo que las fichas aún usan |
+| `422` | `site_listing_invalid` | Un valor de la ficha o de la importación no es válido (trae `data.detail`) |
+| `429` | `site_listing_report_limit` | Demasiados reportes de una ficha o de un sitio (operación pública) |
+| `503` | `site_feature_disabled` | La plataforma no ofrece directorios en este momento |
+
+Un sitio ajeno responde `404` `blog_not_found`, como en el resto de la guía. Mientras se actúa «como» otro usuario («ver como»), las escrituras de estas rutas responden `403`. Límites de solicitudes: 120 por minuto en lecturas y 60 por minuto en escrituras.
+
+[Referencia de API → Websites](/api-reference/1platform-api#tag/websites)

@@ -215412,6 +215412,388 @@
           "120/minute"
         ]
       }
+    },
+    "/api/v1/users/websites/{website_id}/directory/structure": {
+      "patch": {
+        "tags": [
+          "Websites"
+        ],
+        "summary": "Set the categories, fields and sources of a directory (owner)",
+        "description": "Only these three lists: it cannot switch the directory on or off, change its address or names, nor touch ads or the store. Each list you send replaces the current one whole, so read it first and send every item you want to keep; the lists you leave out stay as they are. A category, field or source that listings still use cannot be removed (409 `site_directory_in_use`). It shows on the site within two minutes.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (the site's owner).",
+        "operationId": "updateWebsiteDirectoryStructure",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "website_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Website ID (the site's row in your websites).",
+              "examples": [
+                "507f1f77bcf86cd799439011"
+              ],
+              "title": "Website Id"
+            },
+            "description": "Website ID (the site's row in your websites)."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryStructurePatch"
+              },
+              "example": {
+                "categories": [
+                  {
+                    "id": "dentales",
+                    "name": "Clínicas dentales"
+                  }
+                ],
+                "sources": [
+                  {
+                    "id": "denue",
+                    "name": "Directorio oficial de unidades económicas",
+                    "url": "https://ejemplo.gob.mx/"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The directory as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_DirectoryModule_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "enabled": true,
+                    "base": "clinicas",
+                    "singular": "clínica",
+                    "plural": "clínicas",
+                    "schema_type": "MedicalClinic",
+                    "fields": [],
+                    "categories": [
+                      {
+                        "id": "dentales",
+                        "name": "Clínicas dentales"
+                      }
+                    ],
+                    "sources": [
+                      {
+                        "id": "denue",
+                        "name": "Directorio oficial de unidades económicas",
+                        "url": "https://ejemplo.gob.mx/"
+                      }
+                    ]
+                  },
+                  "msg": "Directory structure updated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed while viewing as another user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not a site the caller owns, or it has no directory configured",
+            "x-error-codes": [
+              "blog_not_found",
+              "site_directory_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Listings still use something you are removing",
+            "x-error-codes": [
+              "site_directory_in_use"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "A value the directory cannot use",
+            "x-error-codes": [
+              "site_module_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The platform does not offer the directory right now",
+            "x-error-codes": [
+              "site_feature_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "60/minute"
+        ]
+      }
+    },
+    "/api/v1/users/websites/{website_id}/blog/delegation": {
+      "post": {
+        "tags": [
+          "Websites"
+        ],
+        "summary": "Point the site's domain at the platform (owner)",
+        "description": "For a domain bought here whose site waits with `action_code: delegate_nameservers`: sends the domain the nameservers that check asked for. You cannot choose others. DNS records kept at the domain's previous nameservers (e-mail included) stop applying. Afterwards check the domain again: the change can take from minutes to 48 hours.\n\nA domain registered elsewhere is refused (409 `DOMAIN_IS_EXTERNAL`): point it at your registrar.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (the blog's owner).",
+        "operationId": "delegateWebsiteDomain",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "website_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Website ID (the blog's row)",
+              "examples": [
+                "507f1f77bcf86cd799439011"
+              ],
+              "title": "Website Id"
+            },
+            "description": "Website ID (the blog's row)"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where the domain points now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_DomainDelegationView_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "domain": "clinicas.example",
+                    "status": "delegated",
+                    "nameservers": [
+                      "ana.ns.example",
+                      "bob.ns.example"
+                    ],
+                    "previous_nameservers": []
+                  },
+                  "msg": "Domain delegated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed while viewing as another user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not a site the caller owns, or its domain is no longer in the account",
+            "x-error-codes": [
+              "blog_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The site is not waiting for this, or the domain is registered elsewhere",
+            "x-error-codes": [
+              "site_delegation_not_ready",
+              "DOMAIN_IS_EXTERNAL"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The domain could not be changed right now",
+            "x-error-codes": [
+              "DOMAIN_SERVICE_UNAVAILABLE",
+              "DOMAIN_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "No body; send an empty object or nothing."
+              },
+              "example": {}
+            }
+          }
+        },
+        "x-rate-limit": [
+          "5/minute"
+        ]
+      }
     }
   },
   "components": {
@@ -315015,6 +315397,209 @@
           "text"
         ],
         "title": "XMeasureBody"
+      },
+      "DirectoryStructurePatch": {
+        "properties": {
+          "categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DirectoryCategory"
+                },
+                "type": "array",
+                "maxItems": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categories",
+            "description": "The complete list of categories, replacing the current one. Absent or null = unchanged.",
+            "examples": [
+              [
+                {
+                  "id": "dentales",
+                  "name": "Clínicas dentales"
+                }
+              ]
+            ]
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DirectoryField"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields",
+            "description": "The complete list of custom fields, replacing the current one. Absent or null = unchanged.",
+            "examples": [
+              [
+                {
+                  "key": "seguros",
+                  "label": "Seguros aceptados",
+                  "required": false,
+                  "type": "list"
+                }
+              ]
+            ]
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DirectorySource"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources",
+            "description": "The complete list of data sources, replacing the current one. Absent or null = unchanged.",
+            "examples": [
+              [
+                {
+                  "id": "denue",
+                  "name": "Directorio oficial",
+                  "url": "https://ejemplo.gob.mx/"
+                }
+              ]
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DirectoryStructurePatch",
+        "description": "Absent and ``null`` mean the same, unchanged: a client that fills in defaults empties nothing."
+      },
+      "SuccessResponse_DirectoryModule_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/DirectoryModule",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[DirectoryModule]"
+      },
+      "SuccessResponse_DomainDelegationView_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/DomainDelegationView",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[DomainDelegationView]"
+      },
+      "DomainDelegationView": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain",
+            "description": "The site's domain.",
+            "examples": [
+              "clinicas.example"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "delegated",
+              "already_delegated"
+            ],
+            "title": "Status",
+            "description": "`delegated`: the nameservers were sent now. `already_delegated`: nothing had to change.",
+            "examples": [
+              "delegated"
+            ]
+          },
+          "nameservers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Nameservers",
+            "description": "Where the domain points.",
+            "examples": [
+              [
+                "ana.ns.example",
+                "bob.ns.example"
+              ]
+            ]
+          },
+          "previous_nameservers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Previous Nameservers",
+            "description": "The custom nameservers it had before; empty when it used the default ones.",
+            "examples": [
+              []
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain",
+          "status",
+          "nameservers"
+        ],
+        "title": "DomainDelegationView"
       }
     },
     "securitySchemes": {

@@ -2,6 +2,11 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Sitios de contenido desde el MCP
+
+- Sitios de contenido: dos operaciones nuevas, `PATCH /users/websites/{website_id}/directory/structure` (`updateWebsiteDirectoryStructure`), que cambia sólo categorías, campos y fuentes, y `POST /users/websites/{website_id}/blog/delegation` (`delegateWebsiteDomain`), que apunta un dominio de la cuenta a la plataforma. Error nuevo `site_delegation_not_ready` (`409`).
+- Servidor MCP: el toolset `sites` gana `createSelfServiceBlog`, `getWebsiteBlogProvisioning`, `checkWebsiteBlogProvisioning`, `delegateWebsiteDomain` y `updateWebsiteDirectoryStructure`; el toolset `agents` gana `installCatalogTemplate`, `setAgentBudget`, `getAgentWebsites`, `setAgentWebsites`, `listContentTargets` y `createContentTarget`. Actualiza prompt y skill `sitios-web`.
+
 ## [Unreleased] — Activación de facturación con prueba
 
 - Facturación electrónica: tras validar el código, One Platform certifica una factura real de Q1.00 a Consumidor Final que se anula sola; el comercio queda activo cuando esa prueba se certifica. `ready_at` es `null` mientras se verifica y `GET /businesses/{businessId}/invoicing/activation` trae `verification` (`state` y `reason`). Las facturas ganan `is_activation_test`. Se retira el plazo fijo tras verificar el código. Actualiza prompt y skill `facturacion-electronica`.

@@ -44,6 +44,20 @@ curl -X PATCH "$BASE_URL/users/websites/$WEBSITE_ID/modules" \
 
 Reglas: `base` no puede coincidir con una dirección que el sitio ya usa (`422` `site_module_invalid`); cambiarlo después de haber publicado una ficha responde `409` `site_directory_base_locked`; quitar una categoría, un campo o una fuente que alguna ficha todavía usa, **cambiar el tipo de un campo** que las fichas ya llenaron, o enviar `"directory": null` con fichas publicadas, responde `409` `site_directory_in_use` (apague el directorio con `enabled: false` en su lugar).
 
+### Cambiar sólo categorías, campos y fuentes
+
+`PATCH /users/websites/{website_id}/directory/structure` cambia esas tres listas y nada más: el encendido, la dirección, los anuncios y la tienda destacada quedan como estaban. Una lista que no envía (o que vale `null`) no se toca; una lista que envía reemplaza a la anterior completa, y `[]` la vacía.
+
+```bash
+curl -X PATCH "$BASE_URL/users/websites/$WEBSITE_ID/directory/structure" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"categories": [{"id": "dentales", "name": "Dentales"}, {"id": "pediatria", "name": "Pediatría"}]}'
+```
+
+Responde `200` con el directorio como quedó. Valen las mismas reglas: quitar algo que una ficha usa responde `409` `site_directory_in_use`.
+
 ## Paso 2 — Importar fichas con prueba previa
 
 `POST /users/websites/{website_id}/directory/listings/import` recibe hasta **200 filas** (y 2 MB) por petición, 30 peticiones por minuto. `dry_run` vale `true` si se omite: la petición **no escribe nada** y devuelve lo que pasaría con cada fila. Para escribir hay que enviar `dry_run: false` de forma explícita. Pruebe siempre primero, revise las filas rechazadas, y repita con `dry_run: false`.

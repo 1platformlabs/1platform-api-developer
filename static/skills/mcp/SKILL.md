@@ -24,8 +24,13 @@ El servidor MCP expone la documentación y un conjunto acotado de operaciones de
     `analytics`, `email`, `domains`, `telemetry`, `sales`, `agents`, `scheduling`, `social`, `tasks`, `studio`, `prospecting` y `coupons`.
   Las escrituras no cobran saldo en el acto, no emiten documentos fiscales ni mueven dinero: links de pago, planes,
   clientes y suscripciones, solicitudes de terminal, visitas de la agenda, borradores y publicaciones programadas de
-  redes, tareas y subtareas, detener una ejecución de un agente y el estado de un error de telemetría. Agendar, mover
-  o cancelar una visita avisa a la persona y al asesor; una publicación programada se cobra cuando sale en la red.
+  redes, tareas y subtareas, editar un agente o detener una de sus ejecuciones y el estado de un error de telemetría.
+  Agendar, mover o cancelar una visita avisa a la persona y al asesor; una publicación programada se cobra cuando sale
+  en la red.
+- Encargar una pieza del estudio (`createStudioOrder`) tampoco cobra al pedirla: el precio confirmado
+  (`expected_amount`) queda sellado y se cobra al entregar. Envíe un `request_id` nuevo por cada pieza que la persona
+  confirme y repítalo, con el mismo contenido, en cada reintento tras un tiempo de espera o un error: así no se
+  encarga dos veces.
 - Acotar productos: `ONEPLATFORM_TOOLSETS=payments,shipping` (local) o la cabecera `X-OnePlatform-Toolsets` (alojado).
   `account` y la documentación se listan siempre. Los nombres en español de la versión 0.3.0 (`cuenta`, `pagos`…)
   se siguen aceptando.

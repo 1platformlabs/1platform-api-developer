@@ -21,7 +21,8 @@ El servidor MCP expone la documentación y un conjunto acotado de operaciones de
 - Sin llaves: `docs_search`, `docs_get_page` y `api_get_operation`.
 - Con llaves (`ONEPLATFORM_APP_KEY` y `ONEPLATFORM_USER_KEY`): las operaciones de la API agrupadas por producto
   (toolsets): `account`, `payments`, `payouts`, `subscriptions`, `terminal`, `invoicing`, `shipping`, `sites`,
-    `analytics`, `email`, `domains`, `telemetry`, `sales`, `agents`, `scheduling`, `social`, `tasks`, `studio`, `prospecting` y `coupons`.
+    `analytics`, `email`, `domains`, `telemetry`, `sales`, `agents`, `scheduling`, `social`, `tasks`, `studio`, `prospecting`, `coupons`,
+    `ads` y `data`. `ads` y `data` son de sólo lectura.
   Las escrituras no cobran saldo en el acto, no emiten documentos fiscales ni mueven dinero: links de pago, planes,
   clientes y suscripciones, solicitudes de terminal, visitas de la agenda, borradores y publicaciones programadas de
   redes, tareas y subtareas, editar un agente o detener una de sus ejecuciones y el estado de un error de telemetría.

@@ -1,0 +1,66 @@
+---
+title: Artículos de tienda en espera de saldo
+description: Lea los artículos que un agente escribió en el blog de una tienda, distinga los que quedaron en borrador por falta de dinero y publíquelos con un solo cobro.
+sidebar_position: 7
+---
+
+# Artículos de tienda en espera de saldo
+
+<p className="lead">Un agente puede escribir y publicar artículos en el blog de una tienda, y cada publicación tiene un precio. Si al terminar un artículo el dinero no alcanza, lo deja en borrador. La plataforma **nunca publica esos borradores por su cuenta**: lo decide el dueño del sitio.</p>
+
+## Reconocer un borrador en espera
+
+`GET /users/websites/{website_id}/store-blog/articles` lista los artículos del agente, del más nuevo al más antiguo. No se cobra. Cuatro campos describen la espera:
+
+- **`held_reason`** dice por qué el borrador espera dinero. Es `null` en cualquier otro artículo, incluidos los borradores que esperan una revisión del texto.
+- **`publish_ready`** es `true` cuando se cumplen las dos condiciones: la plataforma ya avisó al dueño en el Panel que puede publicarlo y el dinero todavía alcanza. Vuelve a `false` si el dinero deja de alcanzar.
+- **`publish_amount_cents`** y **`publish_currency`** son lo que costaría publicarlo hoy, en la unidad mínima de la moneda de su saldo principal. `0` significa que es gratis y `null`, que no espera dinero o que no tiene precio en este momento.
+
+| `held_reason` | Qué falta |
+|---|---|
+| `insufficient_balance` | El saldo no cubre la publicación. [Recargue el saldo](/docs/saas/1platform-api/plataforma/saldo-y-consumo#recargar-el-saldo) |
+| `budget_exhausted` | El agente no tiene presupuesto mensual suficiente. Suba su tope con `PUT /agents/{agent_id}/budget` |
+| `open_debt` | Hay un cobro de publicación anterior sin completar. Se completa solo cuando el saldo lo cubre |
+| `unpriced` | La publicación no tenía precio disponible. No depende de usted: vuelva a intentarlo más tarde |
+
+`held_reason` guarda el motivo del momento en que se retuvo el artículo. Puede seguir presente cuando el dinero ya alcanza: para saberlo, lea `publish_ready`.
+
+Cuando el dinero vuelve a alcanzar, el dueño recibe un único aviso por tienda en el Panel, aunque haya varios borradores. Una tienda que revisa los artículos antes de publicarlos no recibe ese aviso, así que ahí `publish_ready` no pasa a `true`. Desde el aviso, un borrador que nadie toca durante 30 días pasa a `dormant` y ya no se publica con esta operación.
+
+## Publicarlo
+
+`POST /users/websites/{website_id}/store-blog/articles/{post_id}/publish` publica el borrador. No lleva cuerpo y **cobra la publicación** al quedar en línea, así que muestre antes el precio y pida la confirmación del dueño.
+
+```bash
+curl -X POST "$BASE_URL/users/websites/$WEBSITE_ID/store-blog/articles/$POST_ID/publish" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+```
+
+- **El dinero y el texto se comprueban otra vez** en el momento de la llamada, y se cobra el precio de ese momento.
+- **Cada artículo se cobra una sola vez.** Repetir la llamada, o publicarlo a la vez desde la tienda, no cobra de nuevo.
+- `charge_state` informa el cobro. `none` significa que se cobrará en unos minutos.
+- Sólo el dueño del sitio puede publicar. Un administrador que ve el Panel como el dueño recibe `403`.
+- Se publica un artículo a la vez por cuenta.
+
+El servidor MCP no incluye esta operación, porque gasta saldo del dueño: se hace desde el Panel o por la API.
+
+## Errores
+
+El código viaja en `code`, en la raíz de la respuesta. Salvo donde se indica, el artículo sigue en borrador y no se cobró.
+
+| HTTP | `code` | Qué hacer |
+|---|---|---|
+| `402` | `store_blog_publish_no_funds` | Recargue el saldo |
+| `404` | `store_blog_article_not_found` | El artículo no existe o no es de este sitio |
+| `409` | `store_blog_article_not_publishable` | No esperaba dinero, o una persona lo editó, archivó o borró: revíselo en la tienda |
+| `409` | `store_blog_publish_in_progress` | Hay otra publicación en curso: espere un momento y repita |
+| `409` | `store_blog_publish_budget_exhausted` | Suba el tope mensual del agente |
+| `409` | `store_blog_publish_open_debt` | Hay un cobro de publicación anterior sin completar: revise el saldo y repita más tarde |
+| `409` | `store_blog_publish_needs_review` | El texto necesita la revisión de una persona |
+| `409` | `store_blog_publish_store_review` | La tienda revisa los artículos antes de publicarlos: publíquelo desde ella |
+| `409` | `store_blog_publish_refused` | La tienda no lo aceptó: revíselo en ella |
+| `503` | `store_blog_publish_unpriced` | No hay precio en este momento: repita más tarde |
+| `503` | `store_blog_publish_unavailable` | La tienda no respondió y el artículo **puede haber quedado en línea**. Compruébelo en unos minutos; repetir es seguro y no cobra dos veces |
+
+Todas las operaciones: [Referencia de API → Websites](/api-reference/1platform-api#tag/websites).

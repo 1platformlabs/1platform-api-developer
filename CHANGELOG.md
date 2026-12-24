@@ -2,6 +2,12 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Artículos de tienda en espera de saldo
+
+- Sitios web y contenido: nueva guía «Artículos de tienda en espera de saldo». `GET /users/websites/{website_id}/store-blog/articles` suma `held_reason`, `publish_ready`, `publish_amount_cents` y `publish_currency`, y `POST /users/websites/{website_id}/store-blog/articles/{post_id}/publish` (`publishStoreBlogArticle`) publica el borrador y cobra la publicación una sola vez. Actualiza prompt y skill `sitios-web`.
+- Servidor MCP: la guía «Integrar con IA» y la skill `mcp` suman los toolsets `ads` (tres lecturas) y `data`; prompt y skill `publicidad` nombran las lecturas de `ads`. Publicar un borrador en espera queda fuera del MCP porque gasta saldo.
+- OpenAPI de 1platform-api refrescada a PROD v5.227.0.
+
 ## [Unreleased] — Sitios de contenido desde el MCP
 
 - Sitios de contenido: dos operaciones nuevas, `PATCH /users/websites/{website_id}/directory/structure` (`updateWebsiteDirectoryStructure`), que cambia sólo categorías, campos y fuentes, y `POST /users/websites/{website_id}/blog/delegation` (`delegateWebsiteDomain`), que apunta un dominio de la cuenta a la plataforma. Error nuevo `site_delegation_not_ready` (`409`).

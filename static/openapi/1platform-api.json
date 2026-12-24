@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.225.3"
+    "version": "PRODv5.227.0"
   },
   "servers": [
     {
@@ -4338,6 +4338,204 @@
         },
         "x-rate-limit": [
           "200/minute"
+        ]
+      }
+    },
+    "/api/v1/users/websites/{website_id}/store-blog/articles/{post_id}/publish": {
+      "post": {
+        "tags": [
+          "Websites"
+        ],
+        "summary": "Publish an article that was waiting for money",
+        "description": "Publishes an article the agent left as a draft because the balance, the agent's monthly budget or an open charge did not allow it (`held_reason` in the list). The platform never publishes these on its own.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- **Charged** — the publication fee, once per article, when it goes live. Calling it again, or publishing it from the store at the same time, never charges twice\n- The money and the wording are checked again at the moment of the call\n- Only the owner of the website can call it; an admin viewing the panel as the owner cannot (403)",
+        "operationId": "publishStoreBlogArticle",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "website_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Website ID",
+              "examples": [
+                "507f1f77bcf86cd799439011"
+              ],
+              "title": "Website Id"
+            },
+            "description": "Website ID"
+          },
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "description": "Identifier of the article, from the list",
+              "examples": [
+                "6650f1c2a9b8c0d1e2f3a4b5"
+              ],
+              "title": "Post Id"
+            },
+            "description": "Identifier of the article, from the list"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The article is live",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_StoreBlogArticlePublishResult_"
+                },
+                "example": {
+                  "success": true,
+                  "msg": "Article published",
+                  "data": {
+                    "post_id": "6650f1c2a9b8c0d1e2f3a4b5",
+                    "status": "published",
+                    "url": "https://tienda.example.com/blog/como-elegir-cafe",
+                    "charge_state": "charged"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "`store_blog_publish_no_funds` — the balance does not cover the publication fee",
+            "x-error-codes": [
+              "store_blog_publish_no_funds"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "403": {
+            "description": "An admin viewing the panel as the owner cannot publish",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "`store_blog_article_not_found` — not one of your articles",
+            "x-error-codes": [
+              "store_blog_article_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The article stays a draft: it was not waiting for money or a person changed it, another publication is in progress, the agent's budget is exhausted, a charge is still open, its wording needs a review, or the store reviews or refused it",
+            "x-error-codes": [
+              "store_blog_article_not_publishable",
+              "store_blog_publish_in_progress",
+              "store_blog_publish_budget_exhausted",
+              "store_blog_publish_open_debt",
+              "store_blog_publish_needs_review",
+              "store_blog_publish_store_review",
+              "store_blog_publish_refused"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Malformed article id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The store did not answer, or publishing cannot be priced right now. It is safe to retry",
+            "x-error-codes": [
+              "store_blog_publish_unavailable",
+              "store_blog_publish_unpriced"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
         ]
       }
     },
@@ -105464,6 +105662,164 @@
         ]
       }
     },
+    "/api/v1/integrations/service-keys/renew": {
+      "post": {
+        "tags": [
+          "Service key integrations"
+        ],
+        "summary": "Exchange a service key for its successor — the secret is shown once",
+        "description": "Mints the successor of the key in `Authorization` and returns it **once**. No body.\n\nThe successor has the same holder, capabilities and scope, and lives as long as the key did. The key presented is **not** revoked: it keeps working until it expires.\n\nOnly for keys the platform marked for automatic renewal, and only in their last days. If the answer is lost, ask again: a successor nobody used is revoked and another one is minted. Once the successor has been used the answer is 409 `service_key_already_renewed`.\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` (any capability, any scope).",
+        "operationId": "renewServiceKey",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`",
+              "title": "Authorization"
+            },
+            "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Renewed — the secret is in this response and nowhere else",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_ServiceKeyRenewedView_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "secret": "SERVICE_API_KEY_EXAMPLE",
+                    "key_prefix": "Ef56Gh78",
+                    "expires_at": "2027-02-11T05:00:00Z",
+                    "capabilities": [
+                      "coupons.store"
+                    ],
+                    "replaces": "Ab12Cd34"
+                  },
+                  "msg": "Service key renewed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, unknown, revoked or expired service key",
+            "x-error-codes": [
+              "service_key_invalid"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "msg": "Invalid service credentials",
+                  "code": "service_key_invalid"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key is not marked for automatic renewal",
+            "x-error-codes": [
+              "service_key_renewal_not_allowed"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "msg": "This service key may not renew itself",
+                  "code": "service_key_renewal_not_allowed"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Too early (`service_key_not_due`, with `data.expires_at`), or its successor is already in use (`service_key_already_renewed`)",
+            "x-error-codes": [
+              "service_key_not_due",
+              "service_key_already_renewed"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "expires_at": "2027-01-22T05:00:00+00:00"
+                  },
+                  "msg": "This service key is not due for renewal yet",
+                  "code": "service_key_not_due"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Nothing was minted; try again later",
+            "x-error-codes": [
+              "service_key_renewal_unavailable"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "msg": "The service key was not renewed; try again later",
+                  "code": "service_key_renewal_unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "10/hour"
+        ]
+      }
+    },
     "/api/v1/integrations/invoicing/stores/{slug}/issuer": {
       "get": {
         "tags": [
@@ -153914,7 +154270,7 @@
           "Platform Admin"
         ],
         "summary": "Read the client news configuration (staff)",
-        "description": "The platform `client_news` values: whether the weekly client mail is on, its signature, the extra names an edition may never mention, the product terms removed from that list and the workspaces whose people do not receive it.\n\nThe workspace never sees nor writes this namespace.\n\n**Full console access only.**\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "description": "The platform `client_news` values: whether the weekly client mail is on, its signature, the extra names an edition may never mention, the product terms removed from that list and the workspaces whose people do not receive it.\n\n`name_sources` says whether the names of the stores and content sites, which the server loads by itself, are up to date. Without them the client mail is held.\n\nThe workspace never sees nor writes this namespace.\n\n**Full console access only.**\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
         "operationId": "getPlatformClientNewsConfig",
         "security": [
           {
@@ -192961,7 +193317,8 @@
                         "expires_at": "2026-11-14T00:00:00Z",
                         "created_at": "2026-10-31T00:00:00Z",
                         "note": "staging",
-                        "issued_via": "console"
+                        "issued_via": "console",
+                        "auto_renew": false
                       }
                     ],
                     "total": 1,
@@ -193097,6 +193454,7 @@
                     "created_at": "2026-10-31T00:00:00Z",
                     "note": "staging",
                     "issued_via": "console",
+                    "auto_renew": false,
                     "secret": "SERVICE_API_KEY_EXAMPLE"
                   },
                   "msg": "Service key issued"
@@ -193285,7 +193643,8 @@
                     "expires_at": "2026-11-14T00:00:00Z",
                     "created_at": "2026-10-31T00:00:00Z",
                     "note": "staging",
-                    "issued_via": "console"
+                    "issued_via": "console",
+                    "auto_renew": false
                   },
                   "msg": "Service key revoked"
                 }
@@ -230508,6 +230867,21 @@
             ],
             "title": "Changed",
             "description": "Keys this write changed (only on PATCH)."
+          },
+          "name_sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClientNewsNameSource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Sources",
+            "description": "State of the names loaded from the stores and content sites (only on GET)."
           }
         },
         "additionalProperties": false,
@@ -230716,6 +231090,76 @@
         ],
         "title": "ClientNewsIssueRequest",
         "description": "One weekly client edition (D-5). The agent posts the same bytes on every retry."
+      },
+      "ClientNewsNameSource": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "stores",
+              "sites"
+            ],
+            "title": "Source",
+            "description": "Where the names come from.",
+            "examples": [
+              "stores"
+            ]
+          },
+          "usable": {
+            "type": "boolean",
+            "title": "Usable",
+            "description": "False when there is no reading of the last 7 days: the client mail is held.",
+            "examples": [
+              true
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At",
+            "description": "Last good reading.",
+            "examples": [
+              "2026-12-23T10:00:00Z"
+            ]
+          },
+          "names": {
+            "type": "integer",
+            "title": "Names",
+            "description": "Names an edition may not mention, from this source.",
+            "examples": [
+              12
+            ]
+          },
+          "ignored": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ignored",
+            "description": "Names left out for being too short or everyday words. Add one to `denylist` to refuse it anyway.",
+            "examples": [
+              [
+                "blog"
+              ]
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "usable",
+          "names",
+          "ignored"
+        ],
+        "title": "ClientNewsNameSource"
       },
       "ClientNewsPeriod": {
         "properties": {
@@ -271918,6 +272362,11 @@
             "title": "Issued Via",
             "description": "`console` or `script`: the door that minted it. The console revokes only its own."
           },
+          "auto_renew": {
+            "type": "boolean",
+            "title": "Auto Renew",
+            "description": "True when the holder may exchange it for a successor before it expires. Set only by the operator script."
+          },
           "secret": {
             "type": "string",
             "title": "Secret",
@@ -271936,6 +272385,7 @@
           "expires_at",
           "created_at",
           "issued_via",
+          "auto_renew",
           "secret"
         ],
         "title": "ServiceKeyIssuedView"
@@ -271983,6 +272433,48 @@
           "console_issuable"
         ],
         "title": "ServiceKeyListView"
+      },
+      "ServiceKeyRenewedView": {
+        "properties": {
+          "secret": {
+            "type": "string",
+            "title": "Secret",
+            "description": "The new key (`SERVICE_API_KEY_EXAMPLE`). Shown ONCE: only its digest is stored."
+          },
+          "key_prefix": {
+            "type": "string",
+            "title": "Key Prefix",
+            "description": "First characters of the new secret, enough to recognise it in a log."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At",
+            "description": "When the new key stops working (UTC)."
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Capabilities",
+            "description": "What the new key may do: exactly what the previous one could."
+          },
+          "replaces": {
+            "type": "string",
+            "title": "Replaces",
+            "description": "Prefix of the key presented. It keeps working until it expires."
+          }
+        },
+        "type": "object",
+        "required": [
+          "secret",
+          "key_prefix",
+          "expires_at",
+          "capabilities",
+          "replaces"
+        ],
+        "title": "ServiceKeyRenewedView"
       },
       "ServiceKeyView": {
         "properties": {
@@ -272077,6 +272569,11 @@
             "type": "string",
             "title": "Issued Via",
             "description": "`console` or `script`: the door that minted it. The console revokes only its own."
+          },
+          "auto_renew": {
+            "type": "boolean",
+            "title": "Auto Renew",
+            "description": "True when the holder may exchange it for a successor before it expires. Set only by the operator script."
           }
         },
         "type": "object",
@@ -272090,7 +272587,8 @@
           "expired",
           "expires_at",
           "created_at",
-          "issued_via"
+          "issued_via",
+          "auto_renew"
         ],
         "title": "ServiceKeyView"
       },
@@ -280698,6 +281196,61 @@
               21
             ]
           },
+          "held_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Reason",
+            "description": "Why a draft is waiting for money: insufficient_balance, budget_exhausted, open_debt or unpriced. Only these drafts can be published with the publish operation; null for any other article.",
+            "examples": [
+              "budget_exhausted"
+            ]
+          },
+          "publish_ready": {
+            "type": "boolean",
+            "title": "Publish Ready",
+            "description": "True when the owner was already told that a waiting draft can be published and the money still covers it. False again if the money is gone.",
+            "default": false,
+            "examples": [
+              false
+            ]
+          },
+          "publish_amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publish Amount Cents",
+            "description": "What publishing a waiting draft costs today, in minor units of `publish_currency`; 0 when it is free, null when it is not waiting for money or has no price. If another of your balances pays, it is this same price in the currency of that balance.",
+            "examples": [
+              1560
+            ]
+          },
+          "publish_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publish Currency",
+            "description": "Currency of `publish_amount_cents`: the one of your main balance.",
+            "examples": [
+              "GTQ"
+            ]
+          },
           "has_data": {
             "type": "boolean",
             "title": "Has Data",
@@ -280718,6 +281271,64 @@
         ],
         "title": "StoreBlogArticleItem",
         "description": "One article written by an agent, with its charge and search visibility."
+      },
+      "StoreBlogArticlePublishResult": {
+        "properties": {
+          "post_id": {
+            "type": "string",
+            "title": "Post Id",
+            "description": "Identifier of the post.",
+            "examples": [
+              "6650f1c2a9b8c0d1e2f3a4b5"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Article state after the call.",
+            "examples": [
+              "published"
+            ]
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Public address of the article.",
+            "examples": [
+              "https://tienda.example.com/blog/como-elegir-cafe"
+            ]
+          },
+          "charge_state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "bower_pending",
+              "none_bower_refused",
+              "charged",
+              "debt"
+            ],
+            "title": "Charge State",
+            "description": "Charge state of the publication fee. `none` means it will be charged within minutes.",
+            "examples": [
+              "charged"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "post_id",
+          "status",
+          "charge_state"
+        ],
+        "title": "StoreBlogArticlePublishResult",
+        "description": "A waiting draft its owner just published."
       },
       "StoreBlogArticlesResponse": {
         "properties": {
@@ -290943,6 +291554,38 @@
         ],
         "title": "SuccessResponse[ServiceKeyListView]"
       },
+      "SuccessResponse_ServiceKeyRenewedView_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/ServiceKeyRenewedView",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[ServiceKeyRenewedView]"
+      },
       "SuccessResponse_ServiceKeyView_": {
         "properties": {
           "success": {
@@ -291902,6 +292545,38 @@
           "msg"
         ],
         "title": "SuccessResponse[StatementResponse]"
+      },
+      "SuccessResponse_StoreBlogArticlePublishResult_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/StoreBlogArticlePublishResult",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[StoreBlogArticlePublishResult]"
       },
       "SuccessResponse_StoreBlogArticlesResponse_": {
         "properties": {
@@ -316033,6 +316708,10 @@
     {
       "name": "Invoice integrations",
       "description": "The storefront's machine door into electronic invoicing, with a platform service key: issue, read, void and close by hand the invoice of a store order, with the business of the store's owner and at most once per order reference. Only stores the platform registered. Not for browsers nor panels."
+    },
+    {
+      "name": "Service key integrations",
+      "description": "What a service key may do about itself: exchange itself for its successor shortly before it expires. Only keys the platform marked for it. Server to server. Not for browsers nor panels."
     },
     {
       "name": "Identity verification",

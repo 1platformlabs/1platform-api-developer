@@ -81,6 +81,8 @@ Cada fila de `data.rows` trae `index`, `result` (`created`, `updated`, `unchange
 
 Una fila tiene `name`, `state`, `city`, `source` (el `id` de una de las fuentes) y `checked_at` (`AAAA-MM-DD`) obligatorios. Opcionales: `external_id`, `category` (ids separados por `|`), `address`, `lat`, `lng`, `phone`, `phone2`, `whatsapp`, `website` (sólo `https`), `hours` (`mon-fri 09:00-18:00; sat 09:00-13:00; sun 24h`), `description`, `status` (`draft` o `published`; `published` si falta) y `attributes` con los valores de los campos propios, por `key`.
 
+Para importar una fotografía use la columna `photo` con la dirección HTTPS de la imagen (hasta 500 caracteres). Puede describir lo que se ve en `photo_alt` (hasta 160 caracteres). Si envía la descripción, incluya también la dirección de la foto. Use imágenes que tenga permiso de publicar.
+
 - **Cada fila se juzga sola.** Una fila con problema se rechaza con su `reason` y no detiene a las demás: el lote nunca falla por una fila. `result` es `created`, `updated`, `unchanged` o `rejected`.
 - **Repetir una importación no duplica.** La identidad de una ficha es `source` más `external_id`; sin `external_id`, nombre, ciudad y dirección.
 - **No pisa lo que editó a mano.** Los campos que el dueño cambió (`locked_fields`) se conservan al reimportar.
@@ -127,6 +129,7 @@ curl -X POST "$BASE_URL/users/websites/$WEBSITE_ID/directory/listings" \
     "city": "Guadalajara",
     "categories": ["dentales"],
     "address": "Av. Ejemplo 123",
+    "photo": {"url": "https://ejemplo.com/entrada.jpg", "alt": "Entrada del consultorio por la avenida"},
     "phones": ["+523312345678"],
     "hours": [{"days": ["mon", "tue"], "opens": "09:00", "closes": "18:00"}],
     "status": "published"
@@ -134,6 +137,29 @@ curl -X POST "$BASE_URL/users/websites/$WEBSITE_ID/directory/listings" \
 ```
 
 La ficha trae `path` (`/clinicas/jalisco/guadalajara/consultorio-ejemplo/`), `quality`, `missing`, `locked_fields` y las fechas. Las direcciones de las fichas (`path`) son sólo ASCII: los caracteres que no lo son se codifican. Teléfonos: `+` y de 7 a 15 dígitos, hasta 4; hasta 5 categorías, 6 bloques de horario y 8 preguntas frecuentes. La descripción es texto plano, sin marcado ni enlaces.
+
+En una ficha individual, `photo` reúne la dirección y su descripción. Al reemplazar la ficha con `PUT`, omita `photo` para conservar la imagen o envíe `"photo": null` para quitarla.
+
+## Solicitudes de alta
+
+El enlace **Agrega tu clínica** lleva al formulario de `/clinicas/agregar/` cuando la base del directorio es `clinicas`. En inglés el último segmento es `add`. Quien visita el directorio puede proponer un negocio sin iniciar sesión. El sitio recibe la solicitud para revisarla y la ficha sigue sin publicar.
+
+Si usa su propio formulario, envíe `name`, `state`, `city` y `email` mediante `POST /sites/{slug}/directory/requests`. Use el identificador del sitio en la URL. También puede enviar `category` (el identificador de una categoría), `address`, `phone`, `website` y `message`.
+
+```bash
+curl -X POST "$BASE_URL/sites/$SITE_SLUG/directory/requests" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Consultorio Ejemplo",
+    "state": "Jalisco",
+    "city": "Guadalajara",
+    "email": "contacto@ejemplo.com"
+  }'
+```
+
+La respuesta `202` con `data.code` igual a `site_listing_request_received` confirma la recepción. Cada sitio admite hasta **20 solicitudes por hora**. Al superar ese límite recibirá `429` con `site_listing_report_limit`. El correo queda en el reporte privado.
+
+En **Reportes**, abra **Quiere aparecer** y seleccione **Crear ficha**. Revise los datos, incluido el código de país del teléfono, antes de guardar. Si la ficha se guarda, el panel marca la solicitud como resuelta. También puede descartarla. La publicación depende del estado que elija para la ficha.
 
 ## Reportes de los lectores
 
@@ -145,7 +171,10 @@ curl "$BASE_URL/users/websites/$WEBSITE_ID/directory/reports?status=pending" \
   -H "x-user-token: $USER_TOKEN"
 ```
 
-`data.items` trae, por reporte, `id`, `kind`, `message`, `email` (`null` si no lo dejó), `status`, `created_at`, `resolved_at` y `listing` (`id`, `name` y `path` de la ficha); `data` suma `page`, `page_size`, `total` y `pending`, el conteo de pendientes.
+`data.items` trae por reporte `id`, `kind`, `message`, `email`, `status`, `created_at`, `resolved_at`, `listing` y `proposal`. En `data` también encontrará `page`, `page_size`, `total` y `pending`, el conteo de pendientes.
+
+- Para una ficha existente, `listing` identifica la ficha con `id`, `name` y `path`.
+- Si `kind` es `new`, `listing` es `null` y `proposal` contiene los datos propuestos. Desde una integración, cree primero la ficha con los datos revisados y, solo si se guardó, marque el reporte como resuelto con la operación siguiente.
 
 `PATCH .../directory/reports/{report_id}` con `{"status": "resolved"}` (o `dismissed`, o `pending` otra vez) lo marca. El dueño abre la ficha con `GET .../listings/{listing_id}` y la corrige con `PUT`.
 

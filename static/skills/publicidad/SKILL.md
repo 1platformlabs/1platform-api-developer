@@ -37,7 +37,8 @@ Fije el presupuesto diario con `PUT /api/v1/ads/campaigns/{campaign_id}/daily-bu
 (`daily_coverage`; si no, `ads_daily_budget_not_covered`), y la campaña se pausa sola con `paused_reason: funds_low`.
 `GET .../results` trae `by_ad`. Detalle: https://developer.1platform.pro/docs/saas/1platform-api/publicidad/conversaciones-por-whatsapp
 
-El MCP no expone herramientas de gestión de campañas. Use sus herramientas de documentación para implementar
+Con el servidor MCP (toolset `ads`): `listAdsAccountLinks`, `getAdsSettings` y `listAdsSearchAccountCandidates`, sólo
+lectura. El MCP no expone herramientas de gestión de campañas. Use sus herramientas de documentación para implementar
 el cliente REST; el toolset `analytics` consulta métricas e ingresos de sitios y no sustituye esta integración.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/publicidad.md

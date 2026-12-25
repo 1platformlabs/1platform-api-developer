@@ -1,0 +1,126 @@
+---
+title: Temas y palabras derivadas
+description: Cambie el aspecto de un sitio de contenido con un tema, reutilícelo en otros sitios y compruebe qué falta para que los artículos se publiquen solos.
+sidebar_position: 5
+---
+
+# Temas y palabras derivadas
+
+Dos capacidades del sitio de contenido que no son un módulo de ingresos: su **tema** (colores, tipografías, forma de las tarjetas y orden de la portada) y las **palabras derivadas**, que el agente de contenido toma de lo que ya se busca en el sitio. Antes, cree el sitio como en [Sitios de contenido que generan ingresos](/docs/saas/1platform-api/sitios-web-y-contenido/sitios-de-contenido).
+
+## Temas {#temas}
+
+Un tema son valores cerrados: colores de seis dígitos, tipografías de una lista y secciones de un catálogo. Nunca es CSS, HTML ni código del cliente. Un sitio que no toca el tema se ve igual que antes.
+
+| Campo | Valores |
+|---|---|
+| `accent` | Color de marca: títulos, botones y enlaces |
+| `accent_contrast` | Color del texto sobre el color de marca |
+| `palette` | `canvas` (fondo), `ink` (texto) y `highlight` (realce) |
+| `display_font` | `space-grotesk`, `instrument-serif`, `system-serif`, `system-sans`, `system-mono` o `manrope` |
+| `reading_font` | `system-serif` o `system-sans` |
+| `card_style` | `border`, `flat` o `soft` |
+| `home_sections` | Orden de la portada, con valores de `hero`, `paths`, `recent`, `directory`, `store`, `cta` y `newsletter`. Sin repetir; `hero` y `recent` son obligatorias. Una sección que no se envía queda oculta |
+
+### Leer y aplicar un tema
+
+```bash
+curl "$BASE_URL/users/websites/$WEBSITE_ID/theme" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+```
+
+`PUT /users/websites/{website_id}/theme` recibe el tema **completo**; no hay cambios parciales.
+
+```bash
+curl -X PUT "$BASE_URL/users/websites/$WEBSITE_ID/theme" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "accent": "#0b5f73",
+    "accent_contrast": "#ffffff",
+    "display_font": "manrope",
+    "palette": {"canvas": "#f7fbfc", "ink": "#12262c", "highlight": "#8a4b12"},
+    "reading_font": "system-sans",
+    "card_style": "soft",
+    "home_sections": ["hero", "directory", "recent", "paths", "store", "cta", "newsletter"]
+  }'
+```
+
+La plataforma mide el contraste de cada texto que el sitio escribe con esos colores (tinta sobre fondo, texto secundario, color de marca sobre el fondo, blanco sobre el color de marca y realce sobre el fondo). Si un par queda por debajo de 4.5 a 1, **no cambia nada** y la respuesta dice cuál y cuánto falta (`data.pair`, `data.ratio` y `data.required`; el `code` puede venir en la raíz o en `data`).
+
+El error trae el `code` `site_theme_unreadable` y, en `data`, `pair` (el par de colores, por ejemplo `accent/palette.canvas`), `ratio` (lo que mide, por ejemplo 2.31) y `required` (4.5).
+
+Si la respuesta es un error a mitad del guardado, repetir la misma petición lo completa. Una sección que no existe responde `422` con `site_module_invalid`. Un blog sin configuración editorial responde `409` con `site_editorial_missing`.
+
+### Temas guardados
+
+Un tema guardado es una copia con nombre que se aplica a otros sitios del mismo usuario. Hay cuatro temas iniciales de temáticas distintas, `papel`, `noche`, `clinica` (Salud) y `bosque`, y hasta 20 propios.
+
+```bash
+curl "$BASE_URL/users/site-themes" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+```
+
+`GET /users/site-themes` devuelve `presets` (los iniciales, con nombre y descripción en `es` y `en`) y `saved` (los suyos). `POST /users/site-themes` con `{"name": "Mi tema", "values": {…}}` guarda uno; `PUT /users/site-themes/{theme_id}` lo renombra o cambia, y `DELETE` lo borra. **Aplicar** un tema guardado es enviar sus valores a `PUT /users/websites/{website_id}/theme`: el sitio conserva su propia copia, así que cambiar o borrar el tema guardado no altera los sitios donde ya se aplicó.
+
+| Estado | `data.code` | Cuándo |
+|---|---|---|
+| `404` | `site_theme_not_found` | No es uno de sus temas guardados |
+| `409` | `site_theme_name_taken` | Otro de sus temas tiene ese nombre |
+| `409` | `site_theme_limit` | Ya tiene 20 temas guardados |
+| `422` | `site_theme_unreadable` | Un par de colores no se lee; trae `pair`, `ratio` y `required` |
+| `422` | `site_module_invalid` | Un valor que no existe |
+
+## Palabras derivadas {#palabras-derivadas}
+
+El dueño fija sus **palabras objetivo** con las operaciones de palabras del contenido (`GET` y `POST /content/websites/{website_id}/targets`, `DELETE /content/targets/{target_id}`). Cuando las palabras del dueño ya se planificaron y no quedan artículos pendientes, el agente de contenido toma las consultas de los últimos 28 días del sitio en el buscador y deriva de ahí una palabra nueva. Cada palabra derivada:
+
+- comparte términos con una palabra objetivo del dueño, supera 10 impresiones y no repite una palabra, una búsqueda planificada ni un artículo ya existentes;
+- se crea como máximo **una por semana y sitio**, dentro del presupuesto del agente, y no ocupa los lugares de las palabras del dueño (no cuenta para su máximo);
+- no se vuelve a planificar ni a cobrar, salvo que su plan haya fallado o el dueño la archive.
+
+Sin palabra objetivo del dueño o sin datos del buscador, no se deriva nada. Un blog propio publicado y accesible se conecta solo al buscador, sin cobro y sin avisos de fallo mientras el dominio todavía no responde.
+
+En el listado, una derivada trae `origin: "search"` y un bloque `search` con la consulta; en cualquier otra palabra `search` es `null`:
+
+```bash
+curl "$BASE_URL/content/websites/$WEBSITE_ID/targets" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+```
+
+Cada palabra del listado trae `id`, `keyword`, `origin`, `published_count` y `search`. Para una derivada, `origin` es `search` y `search` trae `query`, `impressions`, `clicks`, `position`, `window_end` (el último día medido) y `parent_keyword`.
+
+`parent_keyword` es `null` si el dueño borró la palabra de la que salió. Las derivadas van después de las del dueño, de la más nueva a la más antigua. **Borrar** una derivada con `DELETE /content/targets/{target_id}` la **descarta**: deja de listarse y no se vuelve a derivar. Agregar a mano una palabra ya descartada la convierte en del dueño.
+
+### País del sitio
+
+Los planes analizan las búsquedas del país del sitio. Se elige en el alta con `region` o después con `PATCH /users/websites/{website_id}/landing` (`{"region": "MX"}`; `null` lo quita). Dos letras mayúsculas; si el buscador no admite el país, responde `422`. `GET .../landing` devuelve el valor guardado.
+
+### Qué falta para publicar solo
+
+`GET /users/websites/{website_id}/content-readiness` no cambia nada: lista las seis condiciones, siempre todas y en el mismo orden, y quién puede cumplir cada una.
+
+```bash
+curl "$BASE_URL/users/websites/$WEBSITE_ID/content-readiness" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+```
+
+`data` trae `ready`, `conditions` (cada una con `key`, `met` y `resolvable_by`) y `agent` (`id` y `name`, o `null`).
+
+| `key` | Significa |
+|---|---|
+| `published` | El sitio está publicado y responde |
+| `content_module` | La cuenta tiene el módulo de contenido |
+| `agent_installed` | El agente de contenido está instalado |
+| `budget` | El agente tiene presupuesto |
+| `assigned` | El sitio está asignado al agente |
+| `target_keyword` | Hay al menos una palabra objetivo activa |
+
+`ready` es `true` cuando todas se cumplen. Las de `resolvable_by: "platform"` las resuelve One Platform; las de `"owner"` las resuelve el dueño con las operaciones de [Agentes de IA](/docs/saas/1platform-api/agentes-de-ia) y de palabras del contenido. Instalar el agente, fijar su presupuesto y asignarle sitios compromete saldo del dueño, por eso esta operación sólo informa y el dueño lo confirma por su cuenta. `agent` es `null` si todavía no hay uno.
+
+[Referencia de API → Websites](/api-reference/1platform-api#tag/websites)

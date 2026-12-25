@@ -91,11 +91,36 @@ curl -X POST "$BASE_URL/businesses/$BUSINESS_ID/invoicing/activation/verify" \
   -d '{"code": "745631"}'
 ```
 
-El estado pasa a `activating`. La activación tarda: no es inmediata. Consulte
-`GET /businesses/{businessId}/invoicing/activation` hasta que `display_status` sea `active` y `ready` sea
-`true`; `ready_at` indica cuándo ocurrirá (por defecto, 24 horas después de verificar el código). Un código
+El estado pasa a `activating`. La activación no es inmediata: One Platform comprueba la firma emitiendo una
+**factura de prueba** real de Q1.00 a Consumidor Final, con la descripción «Verificación de activación». Esa factura
+se certifica y se anula sola, y no hace nada más con su comercio. El comercio queda listo cuando la prueba se
+certifica: entonces `display_status` es `active`, `ready` es `true` y `verification` es `null`.
+Consulte `GET /businesses/{businessId}/invoicing/activation` hasta ese momento. Un código
 inválido o vencido responde `422`, `409` significa que no hay una activación pendiente y `429`, que agotó los
 intentos.
+
+Mientras la prueba no se certifica, `ready` es `false` y `ready_at` es `null`: no hay una hora estimada. El campo
+`verification` (ausente o `null` cuando no hay una prueba en curso) dice en qué va:
+
+| `verification.state` | `verification.reason` | Qué significa |
+|---|---|---|
+| `verifying` | `null` | La prueba está en curso. No haga nada: siga consultando o espere el webhook |
+| `action_required` | `signature_invalid` | La firma venció o fue reemplazada en el portal tributario. Suba la vigente |
+| `action_required` | `signature_required` | La firma no llegó a registrarse. Súbala otra vez |
+| `action_required` | `verification_exhausted` | La prueba agotó sus intentos. Suba la firma otra vez: eso la reinicia |
+
+La firma se sube otra vez con `POST /businesses/{businessId}/invoicing/activation/certificate`. La prueba se reanuda
+en ese momento. Con `action_required`, `reason` siempre viene presente. `display_status` no gana valores nuevos: verificar se ve
+como `activating`. La factura de prueba aparece en las listas de facturas del comercio y del usuario con
+`is_activation_test` en `true`; las demás facturas lo traen en `false`. Excluya las de prueba de su conciliación.
+
+### Reciba el resultado por webhook {#reciba-el-resultado-por-webhook}
+
+En vez de consultar, puede configurar los eventos `on_invoicing_ready` (la prueba se certificó) y
+`on_invoicing_failed` (necesita su atención) con `PUT /webhooks/config/events`, como el resto de los eventos
+([Webhooks, paso 2](/docs/saas/1platform-api/plataforma/webhooks#eventos)). Cuando llega `on_invoicing_ready`, la
+consulta de la activación ya responde `ready` en `true`. El cuerpo, los motivos y cómo tratar los avisos
+desordenados están en [Webhooks: cuerpo saliente](/docs/saas/1platform-api/reference/webhooks-payload#avisos-de-activacion-de-facturacion).
 
 [Referencia de API → Electronic Invoicing (FEL)](/api-reference/1platform-api#tag/electronic-invoicing-fel)
 

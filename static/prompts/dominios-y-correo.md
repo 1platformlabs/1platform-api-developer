@@ -22,6 +22,12 @@ mensajes o comprometa dinero requiere un pedido explícito; no confunda preparar
 Use la skill `1platform-hub`. Sin los módulos de Dominios y Correo, la respuesta es `403` `module_disabled`.
 
 1. `GET /api/v1/domains/check` para disponibilidad y precio, y `GET /api/v1/domains` para los dominios del usuario.
+   `GET /api/v1/domains/suggestions?domain=<nombre>` (`suggestDomains`) devuelve el nombre y sus alternativas en otras
+   extensiones, cada una con `register_totals`: el total a cobrar por 1 a 10 años (el total del registrador para ese
+   plazo + el cargo anual de ICANN por año + el procesamiento). Muestre `register_totals[String(años)]` sin recalcular.
+   Al registrar, envíe ese valor como `expected_total` en `POST /api/v1/domains`: si el total vigente es mayor responde
+   `409` `DOMAIN_PRICE_CHANGED` sin cobrar (con el nuevo `data.total`; pida otra confirmación); si no, la `201` trae
+   `price_paid_usd`. Premium o asistido con `years` > 1: `422` `DOMAIN_PREMIUM_YEARS_FIXED`.
 2. Registrar (`POST /api/v1/domains`) y renovar (`POST /api/v1/domains/{domain_id}/renew`) se pagan con el saldo:
    sólo con confirmación del desarrollador. Un dominio comprado en otro lado se conecta con
    `POST /api/v1/domains/external` y se comprueba con `POST /api/v1/domains/{domain_id}/verify`.
@@ -33,7 +39,7 @@ Use la skill `1platform-hub`. Sin los módulos de Dominios y Correo, la respuest
    da los contadores de cada carpeta. Iniciar o responder envía correo real y exige
    `Idempotency-Key`: sólo con confirmación del desarrollador.
 
-Con el servidor MCP (toolsets `domains` y `email`): dominios, disponibilidad, precios, transferencias, registros de
+Con el servidor MCP (toolsets `domains` y `email`): dominios, disponibilidad, sugerencias, precios, transferencias, registros de
 correo y conversaciones, sólo lectura. Registrar, renovar, cambiar DNS y enviar correo se hace por la API.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/dominios-y-correo.md

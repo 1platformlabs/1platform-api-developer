@@ -2,6 +2,29 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Artículos de tienda en espera de saldo
+
+- Sitios web y contenido: nueva guía «Artículos de tienda en espera de saldo». `GET /users/websites/{website_id}/store-blog/articles` suma `held_reason`, `publish_ready`, `publish_amount_cents` y `publish_currency`, y `POST /users/websites/{website_id}/store-blog/articles/{post_id}/publish` (`publishStoreBlogArticle`) publica el borrador y cobra la publicación una sola vez. Actualiza prompt y skill `sitios-web`.
+- Servidor MCP: la guía «Integrar con IA» y la skill `mcp` suman los toolsets `ads` (tres lecturas) y `data`; prompt y skill `publicidad` nombran las lecturas de `ads`. Publicar un borrador en espera queda fuera del MCP porque gasta saldo.
+- OpenAPI de 1platform-api refrescada a PROD v5.227.0.
+
+## [Unreleased] — Sitios de contenido desde el MCP
+
+- Sitios de contenido: dos operaciones nuevas, `PATCH /users/websites/{website_id}/directory/structure` (`updateWebsiteDirectoryStructure`), que cambia sólo categorías, campos y fuentes, y `POST /users/websites/{website_id}/blog/delegation` (`delegateWebsiteDomain`), que apunta un dominio de la cuenta a la plataforma. Error nuevo `site_delegation_not_ready` (`409`).
+- Servidor MCP: el toolset `sites` gana `createSelfServiceBlog`, `getWebsiteBlogProvisioning`, `checkWebsiteBlogProvisioning`, `delegateWebsiteDomain` y `updateWebsiteDirectoryStructure`; el toolset `agents` gana `installCatalogTemplate`, `setAgentBudget`, `getAgentWebsites`, `setAgentWebsites`, `listContentTargets` y `createContentTarget`. Actualiza prompt y skill `sitios-web`.
+
+## [Unreleased] — Activación de facturación con prueba
+
+- Facturación electrónica: tras validar el código, One Platform certifica una factura real de Q1.00 a Consumidor Final que se anula sola; el comercio queda activo cuando esa prueba se certifica. `ready_at` es `null` mientras se verifica y `GET /businesses/{businessId}/invoicing/activation` trae `verification` (`state` y `reason`). Las facturas ganan `is_activation_test`. Se retira el plazo fijo tras verificar el código. Actualiza prompt y skill `facturacion-electronica`.
+- Webhooks: dos eventos nuevos, `on_invoicing_ready` y `on_invoicing_failed` (siempre `POST`, cuerpo fijo, `422` con plantilla), con `event_id`, motivos y hasta 10 reintentos. Las entregas ganan `subject_kind` y `subject_id`, y `transaction_id` puede ser `null`. Actualiza prompt y skill `webhooks`.
+- Servidor MCP: nueva herramienta de sólo lectura `getInvoicingActivation` en el toolset `invoicing`; las operaciones de activación quedan fuera por manejar firma, contraseñas y códigos.
+
+## [Unreleased] — Sugerencias de dominios y total multi-año
+
+- Dominios: nueva operación `GET /domains/suggestions` (`suggestDomains`): disponibilidad y precio del nombre pedido y del mismo nombre en otras extensiones, con `register_totals` (total a cobrar por 1 a 10 años). `POST /domains` acepta `expected_total` opcional; si el total vigente es mayor responde `409` `DOMAIN_PRICE_CHANGED` sin cobrar, y un premium con más de 1 año responde `422` `DOMAIN_PREMIUM_YEARS_FIXED`.
+- **Cambio de precio:** los registros por más de 1 año y las renovaciones ahora incluyen el cargo anual de ICANN por cada año; los integradores con `years` mayor que 1 pagan distinto que antes. Consulte el total en `register_totals` o `price_renew`.
+- Servidor MCP: nueva herramienta de sólo lectura `suggestDomains` en el toolset `domains`. Actualiza prompt y skill `dominios-y-correo`.
+
 ## [Unreleased] — Redes sociales desde y hacia otras secciones
 
 - Redes sociales: borradores desde otras secciones — `POST /social/posts/from-studio-asset`, `/from-site-blog-post` y `/from-sales-offer`, con `origin` en la publicación, `source_drafts_enabled` en `GET /social/config`, `media_note`, reutilización por fuente y sus códigos `social_source_*`.

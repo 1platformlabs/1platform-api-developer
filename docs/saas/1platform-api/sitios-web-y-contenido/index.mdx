@@ -1,6 +1,6 @@
 ---
 title: Sitios web y contenido
-description: Registre los sitios de sus usuarios, cree sitios servidos por la plataforma y genere contenido SEO con IA.
+description: Registre los sitios de sus usuarios, cree sitios de contenido y directorios servidos por la plataforma, monetícelos con anuncios y referidos, y genere contenido SEO con IA.
 sidebar_position: 1
 ---
 
@@ -19,7 +19,9 @@ import PromptParaAgente from '@site/src/components/PromptParaAgente';
 - **El contenido se genera en segundo plano.** Primero investiga keywords, luego encola un artículo y lo consulta hasta que termina. No hay webhook de fin de trabajo: el estado se consulta. Publicarlo en el sitio lo hace su integración. Luego puede pedir que se indexe. Cada operación de IA se cobra del saldo del usuario: con saldo insuficiente, la respuesta es `402`.
 - **Search Console se maneja por acciones.** `POST /users/websites/{website_id}/searchconsole` recibe `action`: `add`, `verify`, `delete`, `sitemaps`, `owners_add` u `owners_remove`. Las cuatro primeras se cobran, salvo `verify` cuando reconecta un sitio que perdió la propiedad; `sitemaps` sin propiedad verificada responde `412` sin cobrar. Los informes de rendimiento son gratis y exigen el sitio verificado (`409` si no lo está).
 - **Los plugins de WordPress se gestionan por órdenes.** El plugin instalado en el sitio publica su inventario y consulta las órdenes pendientes. Las órdenes (instalar, activar, desactivar, borrar o sincronizar) se crean con `POST .../plugin-orders`, que exige que el usuario del token haya verificado su correo desde el panel (`403` si no lo hizo). El plugin del sitio las reclama y reporta su resultado con `PATCH .../plugin-orders/{order_id}`. Repetir una orden idéntica aún activa devuelve la misma orden con `200`.
-- **Los pagos con tarjeta de una tienda se pueden pausar.** Si el cobro con tarjeta de una tienda falla, el dueño del sitio lo pausa con `PUT /users/websites/{website_id}/card-payments` (`{"paused": true}`) y lo reanuda con `{"paused": false}`. Mientras está pausado, los compradores siguen comprando por WhatsApp y, si la tienda lo tiene, con pago contra entrega; nadie puede iniciar un pago con tarjeta. Pausar exige que la tienda tenga listo su botón de WhatsApp (`409 STORE_CARD_PAUSE_NEEDS_WHATSAPP` si no); reanudar siempre se puede. `GET` devuelve el estado (`paused`, quién y cuándo lo cambió, `whatsapp_ready`, `cash_on_delivery_enabled`). Si la tienda no responde, `503 STORE_CARD_PAYMENTS_UNAVAILABLE`: el cambio es idempotente y se puede repetir.
+- **Los pagos con tarjeta de una tienda se pueden pausar.** Si el cobro con tarjeta de una tienda falla, el dueño del sitio lo pausa con `PUT /users/websites/{website_id}/card-payments` (`{"paused": true}`) y lo reanuda con `{"paused": false}`. Mientras está pausado, los compradores siguen comprando por WhatsApp y, si la tienda lo tiene, con pago contra entrega; nadie puede iniciar un pago con tarjeta. Pausar exige que la tienda tenga listo su botón de WhatsApp (`409 STORE_CARD_PAUSE_NEEDS_WHATSAPP` si no); reanudar siempre se puede. `GET` devuelve el estado (`paused`, quién y cuándo lo cambió, `whatsapp_ready`, `cash_on_delivery_enabled`). Si la tienda no responde, `503 STORE_CARD_PAYMENTS_UNAVAILABLE`: el cambio es idempotente y se puede repetir. Si la plataforma todavía no está habilitada para gestionar los pagos con tarjeta de las tiendas, `503 STORE_CARD_PAYMENTS_NOT_CONFIGURED`: no se aplicó nada y repetir no sirve hasta que se habilite.
+- **Un artículo de tienda sin dinero para publicarse queda en borrador.** `GET /users/websites/{website_id}/store-blog/articles` dice cuáles esperan dinero y por qué (`held_reason`). La plataforma nunca los publica sola: lo hace el dueño, y cada artículo se cobra una sola vez. Ver [Artículos de tienda en espera de saldo](/docs/saas/1platform-api/sitios-web-y-contenido/articulos-de-tienda).
+- **Un sitio de contenido se monetiza desde su dueño.** `POST /users/websites/blogs` crea un blog, o un directorio de negocios, en un dominio de la cuenta. Sus módulos se leen y se cambian con `GET` y `PATCH /users/websites/{website_id}/modules`: los **anuncios** guardan sólo el identificador de AdSense del dueño (los ingresos son de su cuenta), los **referidos** son direcciones `/ir/<nombre>/` que redirigen a un destino que el dueño cambia sin editar artículos, y la **tienda destacada** muestra hasta 8 productos de una tienda propia. También hay páginas estándar (privacidad, acerca de y contacto), temas, palabras derivadas de lo que ya se busca en el sitio y un directorio de fichas que se importa con prueba previa. Si la plataforma no ofrece una de esas capacidades por ahora, las escrituras responden `503` con `site_feature_disabled` y no cambian nada.
 - **Generadores de IA sueltos.** Comentarios de ejemplo, imágenes y fichas de perfil, cada uno en una llamada síncrona.
 
 ## Qué necesita {#qué-necesitas}
@@ -46,6 +48,23 @@ import PromptParaAgente from '@site/src/components/PromptParaAgente';
 | `DELETE /users/websites/{website_id}/custom-domain` | Cancelar una conexión de dominio pendiente |
 | `GET /users/websites/{website_id}/card-payments` | Ver si los pagos con tarjeta de una tienda están pausados |
 | `PUT /users/websites/{website_id}/card-payments` | Pausar o reanudar los pagos con tarjeta de una tienda |
+| `GET /users/websites/{website_id}/store-blog/articles` | Listar los artículos que un agente escribió en el blog de una tienda |
+| `POST /users/websites/{website_id}/store-blog/articles/{post_id}/publish` | Publicar un borrador que esperaba dinero (cobra la publicación) |
+| `POST /users/websites/blogs` | Crear un blog o un directorio en un dominio de la cuenta |
+| `GET /users/websites/{website_id}/blog/provisioning` | Leer cómo va la conexión del dominio (`POST` la revisa otra vez) |
+| `POST /users/websites/{website_id}/blog/delegation` | Apuntar el dominio de la cuenta a la plataforma |
+| `GET /users/websites/{website_id}/modules` | Leer anuncios, directorio y tienda destacada de un sitio de contenido |
+| `PATCH /users/websites/{website_id}/modules` | Encender, cambiar o quitar un módulo del sitio |
+| `GET /users/websites/{website_id}/referrals` | Listar los enlaces de referidos (también `POST`, `PATCH` y `DELETE`) |
+| `GET /users/websites/{website_id}/referrals/stats` | Clics por día y por enlace, aproximados |
+| `GET /users/websites/{website_id}/pages` | Leer las páginas de privacidad, acerca de y contacto (`PUT .../pages/{locale}/{key}` las escribe) |
+| `GET /users/websites/{website_id}/theme` | Leer el tema del sitio (`PUT` lo aplica) |
+| `GET /users/site-themes` | Temas iniciales y temas guardados del usuario |
+| `GET /users/websites/{website_id}/content-readiness` | Qué falta para que los artículos se publiquen solos |
+| `GET /users/websites/{website_id}/directory/listings` | Fichas del directorio (con `POST`, `PUT` y `DELETE`) |
+| `PATCH /users/websites/{website_id}/directory/structure` | Cambiar sólo categorías, campos y fuentes del directorio |
+| `POST /users/websites/{website_id}/directory/listings/import` | Importar hasta 200 fichas, o ensayar la importación con `dry_run` |
+| `GET /users/websites/{website_id}/directory/reports` | Reportes de los lectores sobre las fichas |
 | `POST /posts/keywords/` | Extraer keywords de un dominio |
 | `POST /posts/keywords/topic/` | Descubrir keywords de un tema |
 | `POST /posts/content/` | Encolar la generación de un artículo |
@@ -70,3 +89,11 @@ La publicación de enlaces patrocinados está en el mismo tag que Search Console
 - [Generar contenido con IA](/docs/saas/1platform-api/sitios-web-y-contenido/generar-contenido): keywords, trabajo asíncrono, consulta del resultado e indexación.
 
 - [Publicar un sitio con su dominio](/docs/saas/1platform-api/sitios-web-y-contenido/publicar-con-dominio): incluye crear una tienda sin dominio propio y conectarlo después.
+
+- [Sitios de contenido que generan ingresos](/docs/saas/1platform-api/sitios-web-y-contenido/sitios-de-contenido): crear el sitio, anuncios, referidos, páginas estándar, tienda destacada y errores.
+
+- [Temas y palabras derivadas](/docs/saas/1platform-api/sitios-web-y-contenido/temas-y-palabras-derivadas): tema y temas guardados, palabras que el agente deriva del buscador y condiciones para publicar solo.
+
+- [Directorio de negocios](/docs/saas/1platform-api/sitios-web-y-contenido/directorio): configurar, importar con prueba previa, calidad de las fichas y reportes.
+
+- [Artículos de tienda en espera de saldo](/docs/saas/1platform-api/sitios-web-y-contenido/articulos-de-tienda): qué borradores esperan dinero, cuándo se pueden publicar y qué se cobra.

@@ -1,0 +1,126 @@
+---
+title: Anuncios en el buscador
+description: Publique anuncios de texto en la red de búsqueda con la cuenta de anuncios propia de su espacio de trabajo, sin financiación previa, y lea el resultado por palabra clave.
+sidebar_position: 3
+---
+
+# Anuncios en el buscador
+
+<p className="lead">Además de la red social, la publicidad admite una **red de búsqueda**: anuncios de texto que aparecen cuando alguien busca las palabras clave que usted define. Funciona en **modo cuenta propia**: la campaña corre en la cuenta de anuncios de su espacio de trabajo y la red le cobra a esa cuenta. La plataforma no financia ni descuenta saldo.</p>
+
+## Disponibilidad
+
+La red de búsqueda se enciende **por espacio de trabajo**. Antes de ofrecerla, consulte `GET /ads/account-links`: la entrada `search` trae `available` (la red puede operar en la plataforma) y `enabled` (el interruptor de su espacio de trabajo). Si alguno es `false`, vincular y crear campañas responde `403` `ads_network_disabled` o `503` `ads_provider_unavailable`.
+
+## Cuenta propia: qué cambia
+
+| | Red social | Red de búsqueda |
+|---|---|---|
+| Cuenta de anuncios | La de la plataforma o la del espacio, según su configuración | **Siempre la del espacio de trabajo** (modo `own`) |
+| Financiación | `POST /ads/campaigns/{campaign_id}/fund` descuenta el saldo | **No hay financiación previa.** `fund` responde `409` `ads_own_account_no_funding` |
+| Presupuesto | Lo que se asigna con `fund` | `daily_budget` y `total_cap`, que son topes de gasto en la cuenta |
+| Liquidación | Lo no gastado vuelve al saldo | No hay saldo que devolver: el gasto lo paga la cuenta propia |
+| Quién la gestiona | Cualquier usuario con el módulo | Un **administrador** del espacio de trabajo, y nunca en modo «ver como» |
+
+En la respuesta de la API, la red se expresa siempre como `network: "social"` o `network: "search"`; el campo `account_mode` vale `own` para la búsqueda.
+
+## Cómo funciona
+
+1. **Ver las cuentas.** `GET /ads/account-links` devuelve una entrada por red: `network`, `available`, `enabled` y `link`. `link` es `null` si no hay cuenta vinculada; si existe trae `status` (`active` o `needs_reconnection`), `account_name`, `currency`, `linked_at` y `linked_by_me`. Nunca devuelve tokens ni identificadores de cuenta.
+2. **Autorizar.** `POST /ads/connection/authorize` con `{"network": "search"}` devuelve `authorize_url`, la ventana de consentimiento donde el administrador autoriza el acceso con su propia cuenta. Sin `network`, la operación se comporta como siempre y autoriza la red social.
+3. **Elegir la cuenta.** `GET /ads/account-links/search/candidates` lista las cuentas a las que llega esa autorización (`account_id`, `name`, `currency`, `time_zone`). Si `needs_authorization` es `true`, autorice primero. Las cuentas administradoras (que sólo agrupan otras cuentas) no se listan.
+4. **Vincular.** `POST /ads/account-links/search` con `{"account_id": "1234567890"}` responde `201` con el vínculo. Cada espacio de trabajo tiene **una** cuenta de búsqueda viva, y una cuenta pertenece a **un** espacio de trabajo.
+5. **Crear el borrador.** `POST /ads/campaigns` con `kind: "search"` (ver abajo). Un borrador no toca la red.
+6. **Publicar, pausar, reanudar y cerrar.** Las mismas operaciones que en la red social: `publish`, `pause`, `resume` y `close` sobre `/ads/campaigns/{campaign_id}`. Los campos `can_publish`, `can_pause`, `can_resume` y `can_close` de la campaña indican qué admite en ese momento; `can_fund` es siempre `false`.
+7. **Medir.** `GET /ads/campaigns/{campaign_id}/results` agrega el desglose por palabra clave.
+8. **Desvincular.** `DELETE /ads/account-links/search` responde `200` con `{"unlinked": true}`. Se rechaza con `409` `ads_account_link_in_use` mientras una campaña de esa cuenta no esté liquidada, y nunca revoca el acceso en la red.
+
+## Crear una campaña de búsqueda
+
+El cuerpo de `POST /ads/campaigns` se distingue por `kind`. Sin `kind` la operación crea una campaña de red social, con el mismo contrato de siempre. Con `kind: "search"` **no se envían** `objective`, `audience`, `creative` ni `provider`: el servidor fija la red y el modo de cuenta.
+
+| Campo | Regla |
+|---|---|
+| `name` | De 2 a 120 caracteres; sólo lo ve el dueño |
+| `starts_at` | Opcional, `YYYY-MM-DD`; por omisión, hoy |
+| `end_date` | Último día, inclusive, `YYYY-MM-DD` |
+| `daily_budget` | Cadena decimal mayor que 0, en la moneda de la cuenta |
+| `total_cap` | Cadena decimal; lo máximo que la campaña puede gastar. No puede ser menor que `daily_budget` |
+| `search.keywords` | De 1 a 50 objetos `{text, match, third_party_brand}`; `text` hasta 80 caracteres y `match` es `exact`, `phrase` o `broad` |
+| `search.negatives` | Hasta 100 objetos `{text, match}` |
+| `search.headlines` | De 3 a 15 títulos de hasta 30 caracteres |
+| `search.descriptions` | De 2 a 4 descripciones de hasta 90 caracteres |
+| `search.final_url` | URL absoluta `https` de un sitio de su espacio de trabajo (o de un dominio que la plataforma haya permitido). El servidor no la visita |
+| `search.languages` | De 1 a 3 códigos ISO 639-1 distintos |
+| `search.countries` | De 1 a 10 códigos ISO 3166 alfa-2 distintos |
+| `search.blocked_terms` | Hasta 50 términos que el texto del anuncio nunca puede contener |
+| `search.max_cpc` | Opcional; costo máximo por clic, en la moneda de la cuenta |
+
+`third_party_brand: true` marca una palabra clave que es la marca de otra empresa. Se admite como palabra clave, pero el servidor rechaza cualquier título o descripción que la contenga.
+
+```bash
+curl -X POST https://api.1platform.pro/api/v1/ads/campaigns \
+  -H "Authorization: Bearer ak-..." \
+  -H "x-user-token: sk-..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "kind": "search",
+    "name": "Tienda de café",
+    "end_date": "2026-12-31",
+    "daily_budget": "10.00",
+    "total_cap": "300.00",
+    "search": {
+      "keywords": [{"text": "café de altura", "match": "phrase", "third_party_brand": false}],
+      "negatives": [{"text": "gratis", "match": "broad"}],
+      "headlines": ["Café de altura", "Envío a todo el país", "Pruébelo hoy"],
+      "descriptions": ["Tostado por encargo y enviado en 48 horas.", "Compre en línea con pago seguro."],
+      "final_url": "https://ejemplo.gt/cafe",
+      "languages": ["es"],
+      "countries": ["GT"]
+    }
+  }'
+```
+
+La respuesta (`201`) es la campaña con `kind: "search"`, `network: "search"`, `account_mode: "own"`, `daily_budget`, `total_cap`, `end_date`, el bloque `search` y `review`: una entrada por anuncio con `status` (`approved`, `pending`, `disapproved` o `limited`) y, cuando hay un problema, un `reason` ya traducido. La revisión la hace la red; un anuncio `pending` todavía no se muestra.
+
+## Resultados por palabra clave
+
+`GET /ads/campaigns/{campaign_id}/results` conserva la forma de siempre (`spent_amount`, `impressions`, `clicks`, `results`, `daily`, `synced_at`, `has_data`) y, en una campaña de búsqueda, agrega:
+
+- `keywords`: por cada palabra clave, `text`, `match`, `impressions`, `clicks`, `cost` y `conversions`, acumulados.
+- `spent`: el gasto acumulado.
+- `total_cap`: el tope de gasto de la campaña.
+
+Como en la red social, los datos salen de lo ya conciliado, no de la red en vivo. `has_data: false` significa que la red todavía no reportó, que es distinto de una campaña con resultados en cero.
+
+## Conversión por alta de creador
+
+Cuando la campaña lleva tráfico a una tienda de creadores conectada como fuente de conversiones con el formato `bower_v1`, la tienda puede avisar de cada **primer alta de creador** con el evento `creator.signed_up`. El aviso viaja firmado, igual que `order.paid`, a `POST /conversions/inbound/{inbound_token}`:
+
+- Encabezados: `X-Bowerbird-Signature` (HMAC-SHA256 en hexadecimal de `timestamp + "." + body`), `X-Bowerbird-Timestamp` (ISO 8601 con zona horaria) y `X-Bowerbird-Event: creator.signed_up`.
+- Cuerpo: `event` (`creator.signed_up`), `external_id` (`signup:` más el identificador del usuario), `signed_up_at` (ISO 8601) y `click`, que lleva el identificador de clic de la campaña (`gclid`) o es `null`.
+
+`click` es `null` si no se conoce el identificador de clic; sólo se acepta con la forma `^[A-Za-z0-9_-]{1,100}$` y cualquier otro valor se descarta. El alta se registra como una conversión de tipo `signup` sin monto, en la primera moneda de la fuente, y es idempotente por `external_id`: el mismo alta informada dos veces responde `duplicate` y no registra nada nuevo.
+
+## Errores
+
+Los errores llevan su código en `data.code`.
+
+| Estado | Código | Cuándo |
+|---|---|---|
+| `403` | `ads_workspace_admin_required` | La operación es sólo para administradores o se invocó en modo «ver como» |
+| `403` | `ads_network_disabled` | La red de búsqueda no está habilitada para su espacio de trabajo |
+| `409` | `ads_own_account_no_funding` | Se intentó financiar una campaña de cuenta propia |
+| `409` | `ads_account_already_linked` | La cuenta ya está vinculada a otro espacio de trabajo |
+| `409` | `ads_account_link_exists` | Su espacio de trabajo ya tiene otra cuenta de búsqueda vinculada |
+| `409` | `ads_account_not_available` | La cuenta elegida no es una de las que alcanza la autorización |
+| `409` | `ads_account_link_in_use` | Al desvincular: hay campañas sin liquidar |
+| `409` | `ads_network_not_linked` | Se creó o publicó una campaña sin una cuenta de búsqueda vinculada y viva |
+| `422` | `ads_search_blocked_term` | Un título o descripción contiene un término bloqueado o una marca ajena |
+| `422` | `ads_search_invalid_spec` | Un campo de `search` no cumple las reglas; `data.field` dice cuál |
+| `422` | `ads_search_destination_not_allowed` | `final_url` no es de su espacio de trabajo ni de un dominio permitido |
+| `422` | `ads_search_manager_account` | Se eligió una cuenta administradora |
+| `503` | `ads_provider_unavailable` | La red de búsqueda no está disponible por ahora |
+| `503` | `ads_link_index_pending` | La vinculación todavía no está habilitada |
+
+Todas las operaciones: [Referencia de API → Ads](/api-reference/1platform-api#tag/ads).

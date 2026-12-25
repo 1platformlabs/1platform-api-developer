@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.224.0"
+    "version": "PRODv5.227.0"
   },
   "servers": [
     {
@@ -4338,6 +4338,204 @@
         },
         "x-rate-limit": [
           "200/minute"
+        ]
+      }
+    },
+    "/api/v1/users/websites/{website_id}/store-blog/articles/{post_id}/publish": {
+      "post": {
+        "tags": [
+          "Websites"
+        ],
+        "summary": "Publish an article that was waiting for money",
+        "description": "Publishes an article the agent left as a draft because the balance, the agent's monthly budget or an open charge did not allow it (`held_reason` in the list). The platform never publishes these on its own.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- **Charged** — the publication fee, once per article, when it goes live. Calling it again, or publishing it from the store at the same time, never charges twice\n- The money and the wording are checked again at the moment of the call\n- Only the owner of the website can call it; an admin viewing the panel as the owner cannot (403)",
+        "operationId": "publishStoreBlogArticle",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "website_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Website ID",
+              "examples": [
+                "507f1f77bcf86cd799439011"
+              ],
+              "title": "Website Id"
+            },
+            "description": "Website ID"
+          },
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "description": "Identifier of the article, from the list",
+              "examples": [
+                "6650f1c2a9b8c0d1e2f3a4b5"
+              ],
+              "title": "Post Id"
+            },
+            "description": "Identifier of the article, from the list"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The article is live",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_StoreBlogArticlePublishResult_"
+                },
+                "example": {
+                  "success": true,
+                  "msg": "Article published",
+                  "data": {
+                    "post_id": "6650f1c2a9b8c0d1e2f3a4b5",
+                    "status": "published",
+                    "url": "https://tienda.example.com/blog/como-elegir-cafe",
+                    "charge_state": "charged"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "`store_blog_publish_no_funds` — the balance does not cover the publication fee",
+            "x-error-codes": [
+              "store_blog_publish_no_funds"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "403": {
+            "description": "An admin viewing the panel as the owner cannot publish",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "`store_blog_article_not_found` — not one of your articles",
+            "x-error-codes": [
+              "store_blog_article_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The article stays a draft: it was not waiting for money or a person changed it, another publication is in progress, the agent's budget is exhausted, a charge is still open, its wording needs a review, or the store reviews or refused it",
+            "x-error-codes": [
+              "store_blog_article_not_publishable",
+              "store_blog_publish_in_progress",
+              "store_blog_publish_budget_exhausted",
+              "store_blog_publish_open_debt",
+              "store_blog_publish_needs_review",
+              "store_blog_publish_store_review",
+              "store_blog_publish_refused"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Malformed article id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The store did not answer, or publishing cannot be priced right now. It is safe to retry",
+            "x-error-codes": [
+              "store_blog_publish_unavailable",
+              "store_blog_publish_unpriced"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
         ]
       }
     },
@@ -11209,6 +11407,183 @@
         ]
       }
     },
+    "/api/v1/users/websites/{website_id}/blog/delegation": {
+      "post": {
+        "tags": [
+          "Websites"
+        ],
+        "summary": "Point the site's domain at the platform (owner)",
+        "description": "For a domain bought here whose site waits with `action_code: delegate_nameservers`: sends the domain the nameservers that check asked for. You cannot choose others. DNS records kept at the domain's previous nameservers (e-mail included) stop applying. Afterwards check the domain again: the change can take from minutes to 48 hours.\n\nA domain registered elsewhere is refused (409 `DOMAIN_IS_EXTERNAL`): point it at your registrar.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (the blog's owner).",
+        "operationId": "delegateWebsiteDomain",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "website_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Website ID (the blog's row)",
+              "examples": [
+                "507f1f77bcf86cd799439011"
+              ],
+              "title": "Website Id"
+            },
+            "description": "Website ID (the blog's row)"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where the domain points now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_DomainDelegationView_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "domain": "clinicas.example",
+                    "status": "delegated",
+                    "nameservers": [
+                      "ana.ns.example",
+                      "bob.ns.example"
+                    ],
+                    "previous_nameservers": []
+                  },
+                  "msg": "Domain delegated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed while viewing as another user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not a site the caller owns, or its domain is no longer in the account",
+            "x-error-codes": [
+              "blog_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The site is not waiting for this, or the domain is registered elsewhere",
+            "x-error-codes": [
+              "site_delegation_not_ready",
+              "DOMAIN_IS_EXTERNAL"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The domain could not be changed right now",
+            "x-error-codes": [
+              "DOMAIN_SERVICE_UNAVAILABLE",
+              "DOMAIN_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "No body; send an empty object or nothing."
+              },
+              "example": {}
+            }
+          }
+        },
+        "x-rate-limit": [
+          "5/minute"
+        ]
+      }
+    },
     "/api/v1/users/websites/{website_id}/content-readiness": {
       "get": {
         "tags": [
@@ -13386,6 +13761,211 @@
                 }
               }
             }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/users/websites/{website_id}/directory/structure": {
+      "patch": {
+        "tags": [
+          "Websites"
+        ],
+        "summary": "Set the categories, fields and sources of a directory (owner)",
+        "description": "Only these three lists: it cannot switch the directory on or off, change its address or names, nor touch ads or the store. Each list you send replaces the current one whole, so read it first and send every item you want to keep; the lists you leave out stay as they are. A category, field or source that listings still use cannot be removed (409 `site_directory_in_use`). It shows on the site within two minutes.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (the site's owner).",
+        "operationId": "updateWebsiteDirectoryStructure",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "website_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Website ID (the site's row in your websites).",
+              "examples": [
+                "507f1f77bcf86cd799439011"
+              ],
+              "title": "Website Id"
+            },
+            "description": "Website ID (the site's row in your websites)."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryStructurePatch"
+              },
+              "example": {
+                "categories": [
+                  {
+                    "id": "dentales",
+                    "name": "Clínicas dentales"
+                  }
+                ],
+                "sources": [
+                  {
+                    "id": "denue",
+                    "name": "Directorio oficial de unidades económicas",
+                    "url": "https://ejemplo.gob.mx/"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The directory as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_DirectoryModule_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "enabled": true,
+                    "base": "clinicas",
+                    "singular": "clínica",
+                    "plural": "clínicas",
+                    "schema_type": "MedicalClinic",
+                    "fields": [],
+                    "categories": [
+                      {
+                        "id": "dentales",
+                        "name": "Clínicas dentales"
+                      }
+                    ],
+                    "sources": [
+                      {
+                        "id": "denue",
+                        "name": "Directorio oficial de unidades económicas",
+                        "url": "https://ejemplo.gob.mx/"
+                      }
+                    ]
+                  },
+                  "msg": "Directory structure updated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed while viewing as another user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not a site the caller owns, or it has no directory configured",
+            "x-error-codes": [
+              "blog_not_found",
+              "site_directory_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Listings still use something you are removing",
+            "x-error-codes": [
+              "site_directory_in_use"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "A value the directory cannot use",
+            "x-error-codes": [
+              "site_module_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The platform does not offer the directory right now",
+            "x-error-codes": [
+              "site_feature_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
           }
         },
         "x-rate-limit": [
@@ -17726,7 +18306,7 @@
           "Billing & Consumption"
         ],
         "summary": "Get the Account Statement",
-        "description": "Your own money in one period, **by currency and never added across currencies**: income by channel and destination (withdrawable or usage balance) with gross, commission and net, and every collection one by one; credits taken back; platform costs by service family (net of refunds); processing fees paid on top of top-ups; the reconciliation of the withdrawable balance (opening + lines = closing); the payouts of the period and your previous payout; the recorded movements of the usage balance; where your money is today; the collection commission that applies today; and your own stores, each from its own ledger.\n\n- **Period:** `month=YYYY-MM` (as before), `since=last_payout`, or `from=YYYY-MM-DD&to=YYYY-MM-DD` — one of them; none ⇒ the current month. `period.kind` says which one was applied.\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- Always the token's user. Refused (403) under impersonation.\n- Computed when asked: a past month can change after a late refund, and `generated_at` says when it was computed.\n- Income counts money **credited** to you, which is a different cut from the collections report (collections by payment date).\n- `balances_now`, `rates` and `stores` are of TODAY and never added to the figures of the period nor to one another. A store that cannot be read now comes as `unavailable`, never as zero.\n- `items` lists at most 2000 collections per currency (`items_truncated`); the totals are always complete.\n- It is NOT a tax document. CSV and PDF: `/users/billing/statement/csv` and `/users/billing/statement/pdf`.",
+        "description": "Your own money in one period, **by currency and never added across currencies**: income by channel and destination (withdrawable or usage balance) with gross, commission and net, and every collection one by one; credits taken back; platform costs by service family (net of refunds); processing fees paid on top of top-ups; the reconciliation of the withdrawable balance (opening + lines = closing); the payouts of the period and your previous payout; the recorded movements of the usage balance; where your money is today; the collection commission that applies today; and your own stores, each from its own ledger.\n\n- **Period:** `month=YYYY-MM` (as before), `since=last_payout`, or `from=YYYY-MM-DD&to=YYYY-MM-DD` — one of them; none ⇒ the current month. `period.kind` says which one was applied.\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- Always the token's user. Refused (403) under impersonation.\n- Computed when asked: a past month can change after a late refund, and `generated_at` says when it was computed.\n- Income counts money **credited** to you, which is a different cut from the collections report (collections by payment date).\n- `balances_now`, `pending_charges`, `rates` and `stores` are of TODAY and never added to the figures of the period nor to one another. A store that cannot be read now comes as `unavailable`, never as zero.\n- `items` lists at most 2000 collections per currency (`items_truncated`); the totals are always complete.\n- It is NOT a tax document. CSV and PDF: `/users/billing/statement/csv` and `/users/billing/statement/pdf`.",
         "operationId": "getBillingStatement",
         "security": [
           {
@@ -17982,6 +18562,15 @@
                         "payouts_in_process": "0.00",
                         "payouts_in_process_net": "0.00",
                         "payouts_in_process_count": 0
+                      }
+                    ],
+                    "pending_charges": [
+                      {
+                        "kind": "invoice_certified",
+                        "currency": "USD",
+                        "count": 3,
+                        "total": "0.135",
+                        "oldest_at": "2026-11-20T15:00:00Z"
                       }
                     ],
                     "rates": [
@@ -36088,6 +36677,16 @@
               }
             },
             "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Website not found, or not owned by the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -69798,9 +70397,10 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "The date or a destination's options are not valid (`data.account_id` names it)",
+            "description": "The date or a destination's options are not valid (`data.account_id` names it). `social_media_aspect_ratio`: an Instagram feed post opens with an image outside 4:5 to 1.91:1 (`data.width`, `data.height`)",
             "x-error-codes": [
               "social_validation",
+              "social_media_aspect_ratio",
               "social_publish_at_past",
               "social_publish_at_too_far",
               "social_payer_no_billing",
@@ -70085,9 +70685,10 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "The date or a destination's options are not valid (`data.account_id` names it)",
+            "description": "The date or a destination's options are not valid (`data.account_id` names it). `social_media_aspect_ratio`: an Instagram feed post opens with an image outside 4:5 to 1.91:1 (`data.width`, `data.height`)",
             "x-error-codes": [
               "social_validation",
+              "social_media_aspect_ratio",
               "social_publish_at_past",
               "social_publish_at_too_far",
               "social_payer_no_billing",
@@ -84556,7 +85157,7 @@
           "Data"
         ],
         "summary": "Initialize your starter dashboard",
-        "description": "Explicit, idempotent initialization for a workspace administrator opening Data. Returns the private starter dashboard when created, otherwise null. Listing dashboards never initializes it.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "description": "Explicit, idempotent initialization for a workspace administrator opening Data. Returns the private starter dashboard when created, otherwise null. Listing dashboards never initializes it. The name and the widget titles are written in the language of `Accept-Language` (`es` by default, or `en`).\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
         "operationId": "initializeDataDashboard",
         "security": [
           {
@@ -84715,7 +85316,7 @@
           "Data"
         ],
         "summary": "Dashboard templates",
-        "description": "Templates you can create a dashboard from with `POST /data/dashboards/from-template`. A created dashboard keeps only the widgets of datasets you may read.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "description": "Templates you can create a dashboard from with `POST /data/dashboards/from-template`. A created dashboard keeps only the widgets of datasets you may read. Names follow `Accept-Language` (`es` by default, or `en`).\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
         "operationId": "listDataTemplates",
         "security": [
           {
@@ -84826,7 +85427,7 @@
           "Data"
         ],
         "summary": "Create a dashboard from a template",
-        "description": "Creates a private dashboard from a template, through the same limits as any dashboard (20 dashboards, 24 widgets). Widgets of datasets you may not read are left out.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "description": "Creates a private dashboard from a template, through the same limits as any dashboard (20 dashboards, 24 widgets). Widgets of datasets you may not read are left out. The name and the widget titles are written in the language of `Accept-Language` (`es` by default, or `en`).\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
         "operationId": "createDataDashboardFromTemplate",
         "security": [
           {
@@ -105061,6 +105662,164 @@
         ]
       }
     },
+    "/api/v1/integrations/service-keys/renew": {
+      "post": {
+        "tags": [
+          "Service key integrations"
+        ],
+        "summary": "Exchange a service key for its successor — the secret is shown once",
+        "description": "Mints the successor of the key in `Authorization` and returns it **once**. No body.\n\nThe successor has the same holder, capabilities and scope, and lives as long as the key did. The key presented is **not** revoked: it keeps working until it expires.\n\nOnly for keys the platform marked for automatic renewal, and only in their last days. If the answer is lost, ask again: a successor nobody used is revoked and another one is minted. Once the successor has been used the answer is 409 `service_key_already_renewed`.\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` (any capability, any scope).",
+        "operationId": "renewServiceKey",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`",
+              "title": "Authorization"
+            },
+            "description": "Service credential: `Bearer SERVICE_API_KEY_EXAMPLE`"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Renewed — the secret is in this response and nowhere else",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_ServiceKeyRenewedView_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "secret": "SERVICE_API_KEY_EXAMPLE",
+                    "key_prefix": "Ef56Gh78",
+                    "expires_at": "2027-02-11T05:00:00Z",
+                    "capabilities": [
+                      "coupons.store"
+                    ],
+                    "replaces": "Ab12Cd34"
+                  },
+                  "msg": "Service key renewed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, unknown, revoked or expired service key",
+            "x-error-codes": [
+              "service_key_invalid"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "msg": "Invalid service credentials",
+                  "code": "service_key_invalid"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key is not marked for automatic renewal",
+            "x-error-codes": [
+              "service_key_renewal_not_allowed"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "msg": "This service key may not renew itself",
+                  "code": "service_key_renewal_not_allowed"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Too early (`service_key_not_due`, with `data.expires_at`), or its successor is already in use (`service_key_already_renewed`)",
+            "x-error-codes": [
+              "service_key_not_due",
+              "service_key_already_renewed"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "data": {
+                    "expires_at": "2027-01-22T05:00:00+00:00"
+                  },
+                  "msg": "This service key is not due for renewal yet",
+                  "code": "service_key_not_due"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Nothing was minted; try again later",
+            "x-error-codes": [
+              "service_key_renewal_unavailable"
+            ],
+            "x-error-code-location": "root",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": false,
+                  "msg": "The service key was not renewed; try again later",
+                  "code": "service_key_renewal_unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "10/hour"
+        ]
+      }
+    },
     "/api/v1/integrations/invoicing/stores/{slug}/issuer": {
       "get": {
         "tags": [
@@ -106093,7 +106852,7 @@
           "Identity verification"
         ],
         "summary": "Start an identity verification",
-        "description": "Opens a hosted verification session for one person (`subject_ref`) and returns where to send them. If the person already has a session still open, the same verification is returned (same `id`) with its language and return URL updated. Whether to reuse an open one is the integrator's decision.\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` (capability `identity.verify`, tenant scope). Everything created or read stays inside the key's workspace.",
+        "description": "Opens a hosted verification session for one person (`subject_ref`) and returns where to send them. If the person already has a session still open, the same verification is returned (same `id`) with its language and return URL updated. Whether to reuse an open one is the integrator's decision.\n\n`redirect_url` is checked before it is returned: it is always an `https` page of the verification service the platform accepts (otherwise `503 identity_verification_unavailable`), so the integrator does not need its own list of hosts.\n\n**Auth:** `Authorization: Bearer SERVICE_API_KEY_EXAMPLE` (capability `identity.verify`, tenant scope). Everything created or read stays inside the key's workspace.",
         "operationId": "createIdentityVerification",
         "parameters": [
           {
@@ -121068,6 +121827,7 @@
               "site_blog_post_in_use",
               "blog_domain_taken",
               "blog_creation_in_progress",
+              "site_delegation_not_ready",
               "blog_post_slug_taken",
               "site_referral_name_taken",
               "site_referral_limit",
@@ -121505,6 +122265,7 @@
               "site_blog_post_in_use",
               "blog_domain_taken",
               "blog_creation_in_progress",
+              "site_delegation_not_ready",
               "blog_post_slug_taken",
               "site_referral_name_taken",
               "site_referral_limit",
@@ -122515,6 +123276,7 @@
               "site_blog_post_in_use",
               "blog_domain_taken",
               "blog_creation_in_progress",
+              "site_delegation_not_ready",
               "blog_post_slug_taken",
               "site_referral_name_taken",
               "site_referral_limit",
@@ -122750,6 +123512,7 @@
               "site_blog_post_in_use",
               "blog_domain_taken",
               "blog_creation_in_progress",
+              "site_delegation_not_ready",
               "blog_post_slug_taken",
               "site_referral_name_taken",
               "site_referral_limit",
@@ -122938,6 +123701,7 @@
               "site_blog_post_in_use",
               "blog_domain_taken",
               "blog_creation_in_progress",
+              "site_delegation_not_ready",
               "blog_post_slug_taken",
               "site_referral_name_taken",
               "site_referral_limit",
@@ -123170,6 +123934,7 @@
               "site_blog_post_in_use",
               "blog_domain_taken",
               "blog_creation_in_progress",
+              "site_delegation_not_ready",
               "blog_post_slug_taken",
               "site_referral_name_taken",
               "site_referral_limit",
@@ -153505,7 +154270,7 @@
           "Platform Admin"
         ],
         "summary": "Read the client news configuration (staff)",
-        "description": "The platform `client_news` values: whether the weekly client mail is on, its signature, the extra names an edition may never mention, the product terms removed from that list and the workspaces whose people do not receive it.\n\nThe workspace never sees nor writes this namespace.\n\n**Full console access only.**\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
+        "description": "The platform `client_news` values: whether the weekly client mail is on, its signature, the extra names an edition may never mention, the product terms removed from that list and the workspaces whose people do not receive it.\n\n`name_sources` says whether the names of the stores and content sites, which the server loads by itself, are up to date. Without them the client mail is held.\n\nThe workspace never sees nor writes this namespace.\n\n**Full console access only.**\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`",
         "operationId": "getPlatformClientNewsConfig",
         "security": [
           {
@@ -192552,7 +193317,8 @@
                         "expires_at": "2026-11-14T00:00:00Z",
                         "created_at": "2026-10-31T00:00:00Z",
                         "note": "staging",
-                        "issued_via": "console"
+                        "issued_via": "console",
+                        "auto_renew": false
                       }
                     ],
                     "total": 1,
@@ -192688,6 +193454,7 @@
                     "created_at": "2026-10-31T00:00:00Z",
                     "note": "staging",
                     "issued_via": "console",
+                    "auto_renew": false,
                     "secret": "SERVICE_API_KEY_EXAMPLE"
                   },
                   "msg": "Service key issued"
@@ -192876,7 +193643,8 @@
                     "expires_at": "2026-11-14T00:00:00Z",
                     "created_at": "2026-10-31T00:00:00Z",
                     "note": "staging",
-                    "issued_via": "console"
+                    "issued_via": "console",
+                    "auto_renew": false
                   },
                   "msg": "Service key revoked"
                 }
@@ -210805,9 +211573,10 @@
             }
           },
           "403": {
-            "description": "task_manager skill (or tasks.write capability) required; a service key cannot assign nor set a required skill",
+            "description": "task_manager skill (or tasks.write capability) required; a service key cannot assign nor set a required skill; or the tasks module is disabled for the space",
             "x-error-codes": [
               "task_skill_requires_manager",
+              "tasks_feature_disabled",
               "module_disabled"
             ],
             "content": {
@@ -212365,7 +213134,11 @@
             }
           },
           "403": {
-            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "description": "task_manager skill (or tasks.write capability) required, or the tasks module is disabled for the space",
+            "x-error-codes": [
+              "tasks_feature_disabled",
+              "module_disabled"
+            ],
             "content": {
               "application/json": {
                 "schema": {
@@ -212373,10 +213146,7 @@
                 }
               }
             },
-            "x-error-codes": [
-              "module_disabled"
-            ],
-            "x-error-code-location": "data"
+            "x-error-code-location": "root_or_data"
           },
           "404": {
             "description": "Task or skill not found",
@@ -220230,7 +221000,7 @@
             "type": "string",
             "format": "decimal",
             "title": "Consumed Usd",
-            "description": "Spend already reserved or settled this cycle",
+            "description": "Spend of the agent's runs reserved or settled this cycle. Paid actions a run takes (for example a prospect diagnosis) are charged to the balance on their own: they are neither counted here nor limited by the ceiling.",
             "examples": [
               "3.40"
             ],
@@ -230097,6 +230867,21 @@
             ],
             "title": "Changed",
             "description": "Keys this write changed (only on PATCH)."
+          },
+          "name_sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClientNewsNameSource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Sources",
+            "description": "State of the names loaded from the stores and content sites (only on GET)."
           }
         },
         "additionalProperties": false,
@@ -230305,6 +231090,76 @@
         ],
         "title": "ClientNewsIssueRequest",
         "description": "One weekly client edition (D-5). The agent posts the same bytes on every retry."
+      },
+      "ClientNewsNameSource": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "stores",
+              "sites"
+            ],
+            "title": "Source",
+            "description": "Where the names come from.",
+            "examples": [
+              "stores"
+            ]
+          },
+          "usable": {
+            "type": "boolean",
+            "title": "Usable",
+            "description": "False when there is no reading of the last 7 days: the client mail is held.",
+            "examples": [
+              true
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At",
+            "description": "Last good reading.",
+            "examples": [
+              "2026-12-23T10:00:00Z"
+            ]
+          },
+          "names": {
+            "type": "integer",
+            "title": "Names",
+            "description": "Names an edition may not mention, from this source.",
+            "examples": [
+              12
+            ]
+          },
+          "ignored": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ignored",
+            "description": "Names left out for being too short or everyday words. Add one to `denylist` to refuse it anyway.",
+            "examples": [
+              [
+                "blog"
+              ]
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "usable",
+          "names",
+          "ignored"
+        ],
+        "title": "ClientNewsNameSource"
       },
       "ClientNewsPeriod": {
         "properties": {
@@ -232093,7 +232948,7 @@
           "cost_usd": {
             "type": "string",
             "title": "Cost Usd",
-            "description": "Cost in USD (decimal string)",
+            "description": "Amount debited, in the currency of the balance that paid it (decimal string). Despite the name, it is in USD only when that balance is.",
             "examples": [
               "0.05"
             ]
@@ -232389,7 +233244,7 @@
           "total_cost": {
             "type": "string",
             "title": "Total Cost",
-            "description": "Total cost in USD (decimal string)",
+            "description": "Total cost, in the currency of the balance (decimal string)",
             "examples": [
               "0.75"
             ]
@@ -232426,7 +233281,7 @@
           "total_spent": {
             "type": "string",
             "title": "Total Spent",
-            "description": "Total spent in USD (decimal string)",
+            "description": "Total spent, in the currency of the balance (decimal string)",
             "examples": [
               "3.50"
             ]
@@ -238757,6 +239612,89 @@
         ],
         "title": "DirectorySource"
       },
+      "DirectoryStructurePatch": {
+        "properties": {
+          "categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DirectoryCategory"
+                },
+                "type": "array",
+                "maxItems": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categories",
+            "description": "The complete list of categories, replacing the current one. Absent or null = unchanged.",
+            "examples": [
+              [
+                {
+                  "id": "dentales",
+                  "name": "Clínicas dentales"
+                }
+              ]
+            ]
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DirectoryField"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields",
+            "description": "The complete list of custom fields, replacing the current one. Absent or null = unchanged.",
+            "examples": [
+              [
+                {
+                  "key": "seguros",
+                  "label": "Seguros aceptados",
+                  "required": false,
+                  "type": "list"
+                }
+              ]
+            ]
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DirectorySource"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources",
+            "description": "The complete list of data sources, replacing the current one. Absent or null = unchanged.",
+            "examples": [
+              [
+                {
+                  "id": "denue",
+                  "name": "Directorio oficial",
+                  "url": "https://ejemplo.gob.mx/"
+                }
+              ]
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DirectoryStructurePatch",
+        "description": "Absent and ``null`` mean the same, unchanged: a client that fills in defaults empties nothing."
+      },
       "DiscardRequest": {
         "properties": {
           "reason": {
@@ -239306,6 +240244,62 @@
         ],
         "title": "DomainContactUpdateRequest",
         "description": "Payload for creating or updating domain contact information."
+      },
+      "DomainDelegationView": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain",
+            "description": "The site's domain.",
+            "examples": [
+              "clinicas.example"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "delegated",
+              "already_delegated"
+            ],
+            "title": "Status",
+            "description": "`delegated`: the nameservers were sent now. `already_delegated`: nothing had to change.",
+            "examples": [
+              "delegated"
+            ]
+          },
+          "nameservers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Nameservers",
+            "description": "Where the domain points.",
+            "examples": [
+              [
+                "ana.ns.example",
+                "bob.ns.example"
+              ]
+            ]
+          },
+          "previous_nameservers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Previous Nameservers",
+            "description": "The custom nameservers it had before; empty when it used the default ones.",
+            "examples": [
+              []
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain",
+          "status",
+          "nameservers"
+        ],
+        "title": "DomainDelegationView"
       },
       "DomainLockRequest": {
         "properties": {
@@ -271368,6 +272362,11 @@
             "title": "Issued Via",
             "description": "`console` or `script`: the door that minted it. The console revokes only its own."
           },
+          "auto_renew": {
+            "type": "boolean",
+            "title": "Auto Renew",
+            "description": "True when the holder may exchange it for a successor before it expires. Set only by the operator script."
+          },
           "secret": {
             "type": "string",
             "title": "Secret",
@@ -271386,6 +272385,7 @@
           "expires_at",
           "created_at",
           "issued_via",
+          "auto_renew",
           "secret"
         ],
         "title": "ServiceKeyIssuedView"
@@ -271433,6 +272433,48 @@
           "console_issuable"
         ],
         "title": "ServiceKeyListView"
+      },
+      "ServiceKeyRenewedView": {
+        "properties": {
+          "secret": {
+            "type": "string",
+            "title": "Secret",
+            "description": "The new key (`SERVICE_API_KEY_EXAMPLE`). Shown ONCE: only its digest is stored."
+          },
+          "key_prefix": {
+            "type": "string",
+            "title": "Key Prefix",
+            "description": "First characters of the new secret, enough to recognise it in a log."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At",
+            "description": "When the new key stops working (UTC)."
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Capabilities",
+            "description": "What the new key may do: exactly what the previous one could."
+          },
+          "replaces": {
+            "type": "string",
+            "title": "Replaces",
+            "description": "Prefix of the key presented. It keeps working until it expires."
+          }
+        },
+        "type": "object",
+        "required": [
+          "secret",
+          "key_prefix",
+          "expires_at",
+          "capabilities",
+          "replaces"
+        ],
+        "title": "ServiceKeyRenewedView"
       },
       "ServiceKeyView": {
         "properties": {
@@ -271527,6 +272569,11 @@
             "type": "string",
             "title": "Issued Via",
             "description": "`console` or `script`: the door that minted it. The console revokes only its own."
+          },
+          "auto_renew": {
+            "type": "boolean",
+            "title": "Auto Renew",
+            "description": "True when the holder may exchange it for a successor before it expires. Set only by the operator script."
           }
         },
         "type": "object",
@@ -271540,7 +272587,8 @@
           "expired",
           "expires_at",
           "created_at",
-          "issued_via"
+          "issued_via",
+          "auto_renew"
         ],
         "title": "ServiceKeyView"
       },
@@ -279493,6 +280541,63 @@
         "title": "StatementPayout",
         "description": "A payout of the period, or the previous one (ECP-02, D-3)."
       },
+      "StatementPendingCharge": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "invoice_certified",
+            "title": "Kind",
+            "description": "What was charged: certified invoices",
+            "default": "invoice_certified",
+            "examples": [
+              "invoice_certified"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "ISO 4217 code of the balance that will pay",
+            "examples": [
+              "USD"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Count",
+            "description": "How many charges are pending",
+            "examples": [
+              3
+            ]
+          },
+          "total": {
+            "type": "string",
+            "title": "Total",
+            "description": "What they add up to, decimal string",
+            "examples": [
+              "0.135"
+            ]
+          },
+          "oldest_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Oldest At",
+            "description": "Since when the oldest one is pending",
+            "examples": [
+              "2026-11-20T15:00:00Z"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "count",
+          "total",
+          "oldest_at"
+        ],
+        "title": "StatementPendingCharge",
+        "description": "Charges the platform could not take yet because the balance fell short (api#1440)."
+      },
       "StatementPeriod": {
         "properties": {
           "month": {
@@ -279683,6 +280788,14 @@
             "type": "array",
             "title": "Balances Now",
             "description": "Where your money is today, by currency (does not depend on the period)"
+          },
+          "pending_charges": {
+            "items": {
+              "$ref": "#/components/schemas/StatementPendingCharge"
+            },
+            "type": "array",
+            "title": "Pending Charges",
+            "description": "Charges waiting for balance TODAY, by currency (does not depend on the period); they are taken on their own once there is balance and are in no other figure until then. Empty when nothing is owed"
           },
           "rates": {
             "items": {
@@ -280083,6 +281196,61 @@
               21
             ]
           },
+          "held_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Reason",
+            "description": "Why a draft is waiting for money: insufficient_balance, budget_exhausted, open_debt or unpriced. Only these drafts can be published with the publish operation; null for any other article.",
+            "examples": [
+              "budget_exhausted"
+            ]
+          },
+          "publish_ready": {
+            "type": "boolean",
+            "title": "Publish Ready",
+            "description": "True when the owner was already told that a waiting draft can be published and the money still covers it. False again if the money is gone.",
+            "default": false,
+            "examples": [
+              false
+            ]
+          },
+          "publish_amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publish Amount Cents",
+            "description": "What publishing a waiting draft costs today, in minor units of `publish_currency`; 0 when it is free, null when it is not waiting for money or has no price. If another of your balances pays, it is this same price in the currency of that balance.",
+            "examples": [
+              1560
+            ]
+          },
+          "publish_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publish Currency",
+            "description": "Currency of `publish_amount_cents`: the one of your main balance.",
+            "examples": [
+              "GTQ"
+            ]
+          },
           "has_data": {
             "type": "boolean",
             "title": "Has Data",
@@ -280103,6 +281271,64 @@
         ],
         "title": "StoreBlogArticleItem",
         "description": "One article written by an agent, with its charge and search visibility."
+      },
+      "StoreBlogArticlePublishResult": {
+        "properties": {
+          "post_id": {
+            "type": "string",
+            "title": "Post Id",
+            "description": "Identifier of the post.",
+            "examples": [
+              "6650f1c2a9b8c0d1e2f3a4b5"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Article state after the call.",
+            "examples": [
+              "published"
+            ]
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Public address of the article.",
+            "examples": [
+              "https://tienda.example.com/blog/como-elegir-cafe"
+            ]
+          },
+          "charge_state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "bower_pending",
+              "none_bower_refused",
+              "charged",
+              "debt"
+            ],
+            "title": "Charge State",
+            "description": "Charge state of the publication fee. `none` means it will be charged within minutes.",
+            "examples": [
+              "charged"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "post_id",
+          "status",
+          "charge_state"
+        ],
+        "title": "StoreBlogArticlePublishResult",
+        "description": "A waiting draft its owner just published."
       },
       "StoreBlogArticlesResponse": {
         "properties": {
@@ -285272,6 +286498,38 @@
         ],
         "title": "SuccessResponse[DeliveryResponse]"
       },
+      "SuccessResponse_DirectoryModule_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/DirectoryModule",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[DirectoryModule]"
+      },
       "SuccessResponse_DiscussionCommentOut_": {
         "properties": {
           "success": {
@@ -285399,6 +286657,38 @@
           "msg"
         ],
         "title": "SuccessResponse[DiscussionMentionable]"
+      },
+      "SuccessResponse_DomainDelegationView_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/DomainDelegationView",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[DomainDelegationView]"
       },
       "SuccessResponse_DomainResponse_": {
         "properties": {
@@ -290264,6 +291554,38 @@
         ],
         "title": "SuccessResponse[ServiceKeyListView]"
       },
+      "SuccessResponse_ServiceKeyRenewedView_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/ServiceKeyRenewedView",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[ServiceKeyRenewedView]"
+      },
       "SuccessResponse_ServiceKeyView_": {
         "properties": {
           "success": {
@@ -291223,6 +292545,38 @@
           "msg"
         ],
         "title": "SuccessResponse[StatementResponse]"
+      },
+      "SuccessResponse_StoreBlogArticlePublishResult_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/StoreBlogArticlePublishResult",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[StoreBlogArticlePublishResult]"
       },
       "SuccessResponse_StoreBlogArticlesResponse_": {
         "properties": {
@@ -315354,6 +316708,10 @@
     {
       "name": "Invoice integrations",
       "description": "The storefront's machine door into electronic invoicing, with a platform service key: issue, read, void and close by hand the invoice of a store order, with the business of the store's owner and at most once per order reference. Only stores the platform registered. Not for browsers nor panels."
+    },
+    {
+      "name": "Service key integrations",
+      "description": "What a service key may do about itself: exchange itself for its successor shortly before it expires. Only keys the platform marked for it. Server to server. Not for browsers nor panels."
     },
     {
       "name": "Identity verification",

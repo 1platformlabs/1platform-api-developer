@@ -22613,7 +22613,7 @@
           "me"
         ],
         "summary": "Issue a download URL for the tenant app",
-        "description": "Returns a short-lived presigned URL (Android) or the store link (iOS, D-6) for the tenant's stable app release (ARP-10). Auth required — anonymous callers get 401, so an unauthenticated visitor can read the listing (GET /public/app) but never download. The tenant is resolved server-side; the binary key is rebuilt from it, so a member never reaches another tenant's release.",
+        "description": "Returns a short-lived presigned URL (Android) or the store link (iOS, D-6) for the tenant's stable app release (ARP-10). Auth required — anonymous callers get 401, so an unauthenticated visitor can read the listing (GET /public/app) but never download. The tenant is resolved server-side; the binary key is rebuilt from it, so a member never reaches another tenant's release. On a site with no free plan only members with an active plan (and site operators) get the binary; the iOS store link is not restricted.",
         "operationId": "me.app_download",
         "parameters": [
           {
@@ -22720,12 +22720,12 @@
             }
           },
           "403": {
-            "description": "``TENANT_MISMATCH`` — the ``X-Tenant-Slug``/host tenant is not the caller's own and no operator grant covers it.",
+            "description": "The site has no free plan and the member holds no active plan. ``TENANT_MISMATCH`` — the ``X-Tenant-Slug``/host tenant is not the caller's own and no operator grant covers it.",
             "content": {
               "application/json": {
                 "example": {
                   "detail": {
-                    "code": "TENANT_MISMATCH"
+                    "code": "APP_DOWNLOAD_VIP_REQUIRED"
                   }
                 }
               }
@@ -32955,7 +32955,7 @@
           "platform-autopublish"
         ],
         "summary": "What is left of the shared catalog for one tenant",
-        "description": "Pending titles (no ficha and no job yet, same kinds and exclusions as the claim), the queue by status, and the tenant's allowance. Never returns the price. with_yield=1 adds the recent publish yield (one scan; ask once per campaign, never per job).",
+        "description": "Pending titles (no ficha and no job yet, same kinds and exclusions as the claim), how many of them are in the site's language, the queue by status, and the tenant's allowance. Never returns the price. with_yield=1 adds the recent publish yield (one scan; ask once per campaign, never per job).",
         "operationId": "platformAutopublishCatalog",
         "parameters": [
           {
@@ -47234,6 +47234,30 @@
             "type": "integer",
             "title": "Pending"
           },
+          "pending_same_language": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Same Language",
+            "description": "Subset of pending whose catalog language is the site's language; null when the site declares none (nothing is filtered then)."
+          },
+          "pending_unknown_language": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Unknown Language",
+            "description": "Subset of pending whose catalog language is missing or not recognised: the publisher decides it from the file. Null when the site declares none. pending minus these two is in another language and will be blocked."
+          },
           "published": {
             "type": "integer",
             "title": "Published"
@@ -47317,6 +47341,8 @@
           "remaining_units",
           "paused_reason",
           "pending",
+          "pending_same_language",
+          "pending_unknown_language",
           "published",
           "queued",
           "leased",

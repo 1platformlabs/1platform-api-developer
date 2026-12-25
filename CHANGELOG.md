@@ -7,6 +7,17 @@ All notable changes to the 1Platform API Developer Docs will be documented in th
 - Atlas API: guías del sitio. Lectura pública `GET /public/pages/{slug}` y `GET /public/pages?placement=home|catalog|sitemap` en «Exploración del catálogo»; administración en `/admin/pages` (alta, edición con `version`, publicar, despublicar, slug fijo tras publicar, Markdown restringido, ajuste del modo de publicación del agente) en «Gestión de contenido».
 - OpenAPI de atlas-api refrescada a PROD (suma las 7 operaciones de #153) más las 10 operaciones de guías de esta épica, que llegan a PROD con su despliegue.
 
+## [Unreleased] — Artículos de tienda en espera de saldo
+
+- Sitios web y contenido: nueva guía «Artículos de tienda en espera de saldo». `GET /users/websites/{website_id}/store-blog/articles` suma `held_reason`, `publish_ready`, `publish_amount_cents` y `publish_currency`, y `POST /users/websites/{website_id}/store-blog/articles/{post_id}/publish` (`publishStoreBlogArticle`) publica el borrador y cobra la publicación una sola vez. Actualiza prompt y skill `sitios-web`.
+- Servidor MCP: la guía «Integrar con IA» y la skill `mcp` suman los toolsets `ads` (tres lecturas) y `data`; prompt y skill `publicidad` nombran las lecturas de `ads`. Publicar un borrador en espera queda fuera del MCP porque gasta saldo.
+- OpenAPI de 1platform-api refrescada a PROD v5.227.0.
+
+## [Unreleased] — Sitios de contenido desde el MCP
+
+- Sitios de contenido: dos operaciones nuevas, `PATCH /users/websites/{website_id}/directory/structure` (`updateWebsiteDirectoryStructure`), que cambia sólo categorías, campos y fuentes, y `POST /users/websites/{website_id}/blog/delegation` (`delegateWebsiteDomain`), que apunta un dominio de la cuenta a la plataforma. Error nuevo `site_delegation_not_ready` (`409`).
+- Servidor MCP: el toolset `sites` gana `createSelfServiceBlog`, `getWebsiteBlogProvisioning`, `checkWebsiteBlogProvisioning`, `delegateWebsiteDomain` y `updateWebsiteDirectoryStructure`; el toolset `agents` gana `installCatalogTemplate`, `setAgentBudget`, `getAgentWebsites`, `setAgentWebsites`, `listContentTargets` y `createContentTarget`. Actualiza prompt y skill `sitios-web`.
+
 ## [Unreleased] — Activación de facturación con prueba
 
 - Facturación electrónica: tras validar el código, One Platform certifica una factura real de Q1.00 a Consumidor Final que se anula sola; el comercio queda activo cuando esa prueba se certifica. `ready_at` es `null` mientras se verifica y `GET /businesses/{businessId}/invoicing/activation` trae `verification` (`state` y `reason`). Las facturas ganan `is_activation_test`. Se retira el plazo fijo tras verificar el código. Actualiza prompt y skill `facturacion-electronica`.

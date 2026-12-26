@@ -6,7 +6,13 @@ All notable changes to the 1Platform API Developer Docs will be documented in th
 
 - Atlas API: guías del sitio. Lectura pública `GET /public/pages/{slug}` y `GET /public/pages?placement=home|catalog|sitemap` en «Exploración del catálogo»; administración en `/admin/pages` (alta, edición con `version`, publicar, despublicar, slug fijo tras publicar, Markdown restringido, ajuste del modo de publicación del agente) en «Gestión de contenido».
 - OpenAPI de atlas-api refrescada a PROD: suma las 7 operaciones de #153 y las 14 de guías.
-- OpenAPI de 1platform-api refrescada a PROD v5.228.1: las directivas de un agente aceptan `effect` (`forbid` o `ask`).
+- Agentes de IA: las directivas de un agente aceptan `effect` (`forbid` o `ask`).
+
+## [Unreleased] — Consumo por moneda y dominios con saldo en otra moneda
+
+- Saldo y consumo: nueva sección «Consumo por moneda» (`currency` en cada registro y `by_currency` en el resumen).
+- Dominios y correo: `balance_price`, `expected_charge`, `expected_charge_currency` y `charged`; el prompt y la skill los nombran.
+- OpenAPI de 1platform-api refrescada a PROD v5.228.1.
 
 ## [Unreleased] — Planes de contenido desde el MCP
 

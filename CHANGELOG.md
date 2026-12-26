@@ -2,6 +2,11 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Planes de contenido desde el MCP
+
+- Servidor MCP: el toolset `agents` gana `listContentPlans` y `getContentPlan` (lectura) y `reviewContentKeyword`, que sólo descarta un tema; aprobarlo se hace en el panel. La tabla de «Integrar con IA» y el prompt y la skill `agentes-de-ia` nombran además las herramientas de `agents` y `sites` que ya existían (instalar un agente, sus sitios, su presupuesto, palabras objetivo, base de conocimiento y sitios de contenido).
+- OpenAPI de 1platform-api refrescada a PROD v5.227.4.
+
 ## [Unreleased] — Artículos de tienda en espera de saldo
 
 - Sitios web y contenido: nueva guía «Artículos de tienda en espera de saldo». `GET /users/websites/{website_id}/store-blog/articles` suma `held_reason`, `publish_ready`, `publish_amount_cents` y `publish_currency`, y `POST /users/websites/{website_id}/store-blog/articles/{post_id}/publish` (`publishStoreBlogArticle`) publica el borrador y cobra la publicación una sola vez. Actualiza prompt y skill `sitios-web`.

@@ -30,13 +30,16 @@ Requiere la skill `1platform-hub`.
 5. Sitios de contenido (blog o directorio) servidos por la plataforma: `createSelfServiceBlog` (`POST /api/v1/users/websites/blogs`) los crea y los publica;
    `getWebsiteBlogProvisioning` lee la conexión del dominio y `checkWebsiteBlogProvisioning` la revisa. Si pide `delegate_nameservers` y el dominio
    está en la cuenta, `delegateWebsiteDomain` lo apunta a la plataforma: mueve todo su DNS, correo incluido, así que pida antes la confirmación del dueño.
-   `getWebsiteModules` (`GET /api/v1/users/websites/{website_id}/modules`) lee anuncios, directorio y tienda destacada, y
-   `patchWebsiteModules` (`PATCH` en la misma ruta) los cambia: un módulo ausente no se toca y `null` lo quita. Los anuncios
+   `getWebsiteModules` (`GET /api/v1/users/websites/{website_id}/modules`) lee anuncios, directorio, autores y tienda destacada.
+   Para modificarlos use el panel o `patchWebsiteModules` por REST. Un módulo ausente se conserva y `null` lo quita. Los anuncios
    guardan sólo el identificador `pub-` y 16 dígitos del dueño; los ingresos son de su cuenta y nada los garantiza.
 6. Referidos, páginas, tema y condiciones para publicar solo: `listWebsiteReferrals`, `getWebsiteReferralStats` (clics
    aproximados), `listWebsitePages`, `getWebsiteTheme` y `getWebsiteContentReadiness` sólo leen. Crear referidos, escribir
    páginas y aplicar un tema (`createWebsiteReferral`, `putWebsitePage`, `putWebsiteTheme`) se implementan por REST, no por MCP.
 7. Directorio: `listWebsiteDirectoryListings`, `getWebsiteListing` y `listWebsiteDirectoryReports` leen fichas y reportes.
+   Las solicitudes de alta (`kind: new`) se revisan en el panel. El MCP omite el correo y la propuesta privada.
+   La solicitud pública `requestSiteDirectoryListing` corresponde al formulario del sitio. Déjela fuera de la automatización.
+   Para importar fotos use las columnas `photo` (dirección HTTPS) y `photo_alt` (descripción).
    `updateWebsiteDirectoryStructure` cambia sólo categorías, campos y fuentes; una lista enviada reemplaza a la anterior completa.
    `importWebsiteDirectoryListings` (`POST /api/v1/users/websites/{website_id}/directory/listings/import`, hasta 200 filas)
    escribe: envíela **siempre primero con `dry_run: true`** (omitirlo también sólo previsualiza; escribir exige `dry_run: false`), muestre al dueño el resumen y los rechazos con su `reason`, y

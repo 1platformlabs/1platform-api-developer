@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.227.4"
+    "version": "PRODv5.228.1"
   },
   "servers": [
     {
@@ -17846,6 +17846,7 @@
                         "operation": "content_generation",
                         "endpoint": "POST /api/v1/posts/content/",
                         "cost_usd": "0.05",
+                        "currency": "USD",
                         "balance_after": "49.95",
                         "status": "charged",
                         "metadata": {},
@@ -17910,7 +17911,7 @@
           "Billing & Consumption"
         ],
         "summary": "Get Consumption Summary",
-        "description": "Retrieve consumption summary grouped by operation type.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 200 req/min\n- Returns total spent, operation count, and per-operation breakdown",
+        "description": "Retrieve consumption summary grouped by operation type.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 200 req/min\n- Returns total spent, operation count, and per-operation breakdown\n- `total_spent` is in `currency`. What was consumed in other currencies is in `by_currency`: amounts are never converted nor added together",
         "operationId": "getConsumptionSummary",
         "security": [
           {
@@ -18001,6 +18002,22 @@
                         "count": 15,
                         "total_cost": "0.75",
                         "avg_cost": "0.05"
+                      }
+                    ],
+                    "currency": "USD",
+                    "by_currency": [
+                      {
+                        "currency": "USD",
+                        "total_spent": "3.50",
+                        "total_operations": 42,
+                        "by_operation": [
+                          {
+                            "operation": "content_generation",
+                            "count": 15,
+                            "total_cost": "0.75",
+                            "avg_cost": "0.05"
+                          }
+                        ]
                       }
                     ]
                   },
@@ -36965,7 +36982,7 @@
           "Domains"
         ],
         "summary": "Check domain availability",
-        "description": "Check availability and pricing for one or more domains (up to 50).\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 120 req/min",
+        "description": "Check availability and pricing for one or more domains (up to 50).\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 120 req/min\n- **Prices** are in USD. When your balance is in another currency, `balance_price` carries the same prices as they will be debited.",
         "operationId": "checkDomainAvailability",
         "security": [
           {
@@ -36987,6 +37004,25 @@
               "title": "Domain"
             },
             "description": "Domains to check"
+          },
+          {
+            "name": "owner_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace admins only: quote `balance_price` for the member who will own the domain.",
+              "title": "Owner User Id"
+            },
+            "description": "Workspace admins only: quote `balance_price` for the member who will own the domain."
           },
           {
             "name": "x-user-token",
@@ -37035,7 +37071,17 @@
                           "2": 84.98
                         },
                         "currency": "USD",
-                        "premium": false
+                        "premium": false,
+                        "balance_price": {
+                          "currency": "GTQ",
+                          "exchange_rate": 7.8,
+                          "price_register": 311.92,
+                          "price_renew": 350.92,
+                          "register_totals": {
+                            "1": 311.92,
+                            "2": 662.84
+                          }
+                        }
                       }
                     ],
                     "registration_simulated": false
@@ -37066,7 +37112,7 @@
             }
           },
           "403": {
-            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "description": "`owner_user_id` was sent by someone who is not a workspace admin",
             "x-error-codes": [
               "module_disabled"
             ],
@@ -37078,6 +37124,16 @@
               }
             },
             "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "`owner_user_id` is not a member of this workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
             "description": "Unsupported domain ending (`DOMAIN_SUFFIX_UNSUPPORTED`)",
@@ -37130,7 +37186,7 @@
           "Domains"
         ],
         "summary": "Suggest domains",
-        "description": "Check a domain and the same name under other endings, with the price of the first year, the yearly renewal and the total for each number of years (`register_totals`). One registrar lookup for all of them.\n\nThe list of endings is set by the platform. A name with more than one label before its ending (`blog.example.com`) gets no suggestions.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 120 req/min",
+        "description": "Check a domain and the same name under other endings, with the price of the first year, the yearly renewal and the total for each number of years (`register_totals`). One registrar lookup for all of them.\n\nThe list of endings is set by the platform. A name with more than one label before its ending (`blog.example.com`) gets no suggestions.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 120 req/min\n- **Prices** are in USD. When your balance is in another currency, `balance_price` carries the same prices as they will be debited.",
         "operationId": "suggestDomains",
         "security": [
           {
@@ -37150,6 +37206,25 @@
               "title": "Domain"
             },
             "description": "Domain to look up, e.g. example.co"
+          },
+          {
+            "name": "owner_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Workspace admins only: quote `balance_price` for the member who will own the domain.",
+              "title": "Owner User Id"
+            },
+            "description": "Workspace admins only: quote `balance_price` for the member who will own the domain."
           },
           {
             "name": "x-user-token",
@@ -37234,7 +37309,7 @@
             }
           },
           "403": {
-            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "description": "`owner_user_id` was sent by someone who is not a workspace admin",
             "x-error-codes": [
               "module_disabled"
             ],
@@ -37246,6 +37321,16 @@
               }
             },
             "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "`owner_user_id` is not a member of this workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
             "description": "Invalid domain format, or unsupported domain ending (`DOMAIN_SUFFIX_UNSUPPORTED`)",
@@ -37299,7 +37384,7 @@
           "Domains"
         ],
         "summary": "Get TLD pricing",
-        "description": "Get registration, renewal, and transfer prices for TLDs.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 120 req/min",
+        "description": "Get registration, renewal, and transfer prices for TLDs.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 120 req/min\n- **Prices** are in USD. When your balance is in another currency, `balance_price` carries the same prices as they will be debited.",
         "operationId": "getDomainTldPricing",
         "security": [
           {
@@ -37365,7 +37450,14 @@
                         "transfer_price": 11.99,
                         "currency": "USD",
                         "min_years": 1,
-                        "max_years": 10
+                        "max_years": 10,
+                        "balance_price": {
+                          "currency": "GTQ",
+                          "exchange_rate": 7.8,
+                          "register_price": 101.32,
+                          "renew_price": 116.92,
+                          "transfer_price": 93.52
+                        }
                       },
                       {
                         "tld": "io",
@@ -37455,7 +37547,7 @@
           "Domains"
         ],
         "summary": "Register a new domain",
-        "description": "Register a domain using your One Platform balance.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min\n- **`Idempotency-Key` (optional, recommended):** repeating a key with the same body returns the registration it already made without charging again; while that registration is still running it answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and the same key with a different body answers 409 `DOMAIN_IDEMPOTENCY_KEY_REUSED`. A key whose registration failed and was refunded can be retried.",
+        "description": "Register a domain using your One Platform balance.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min\n- **`Idempotency-Key` (optional, recommended):** repeating a key with the same body returns the registration it already made without charging again; while that registration is still running it answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and the same key with a different body answers 409 `DOMAIN_IDEMPOTENCY_KEY_REUSED`. A key whose registration failed and was refunded can be retried.\n- **Currency:** the price is in USD and is debited in the currency of the balance at the platform's rate; `charged` says what was taken. Send `expected_charge` (from `balance_price`) to be answered 409 `DOMAIN_PRICE_CHANGED`, with nothing charged, if the price or the rate went up meanwhile.",
         "operationId": "registerDomain",
         "security": [
           {
@@ -37513,7 +37605,9 @@
                 "years": 2,
                 "whois_privacy": true,
                 "auto_renew": false,
-                "expected_total": 27.76
+                "expected_total": 27.76,
+                "expected_charge": 216.53,
+                "expected_charge_currency": "GTQ"
               }
             }
           }
@@ -37545,6 +37639,11 @@
                     "contact_id": "507f1f77bcf86cd799439022",
                     "years": 1,
                     "price_paid_usd": 12.99,
+                    "charged": {
+                      "amount": 101.32,
+                      "currency": "GTQ",
+                      "exchange_rate": 7.8
+                    },
                     "created_at": "2026-04-30T10:30:00Z",
                     "updated_at": "2026-04-30T10:30:00Z"
                   },
@@ -37608,7 +37707,7 @@
             }
           },
           "409": {
-            "description": "Domain not available or already registered, a registration with the same Idempotency-Key still running or sent with another body, or the price went up since `expected_total` (`DOMAIN_PRICE_CHANGED`, with `total`, `register_totals`, `price_renew` and `currency` in `data`; nothing is charged)",
+            "description": "Domain not available or already registered, a registration with the same Idempotency-Key still running or sent with another body, or the price went up since `expected_total` or `expected_charge` (`DOMAIN_PRICE_CHANGED`, with `total`, `register_totals`, `price_renew`, `currency`, `charge` and `balance_price` in `data`; nothing is charged)",
             "x-error-codes": [
               "DOMAIN_PRICE_CHANGED",
               "DOMAIN_OPERATION_IN_PROGRESS",
@@ -37624,7 +37723,7 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "Fixed registration term (`DOMAIN_MANUAL_YEARS_FIXED`, `DOMAIN_PREMIUM_YEARS_FIXED`) or unsupported ending (`DOMAIN_SUFFIX_UNSUPPORTED`)",
+            "description": "Fixed registration term (`DOMAIN_MANUAL_YEARS_FIXED`, `DOMAIN_PREMIUM_YEARS_FIXED`) or unsupported ending (`DOMAIN_SUFFIX_UNSUPPORTED`). A balance in a currency without a rate answers `currency_conversion_not_supported`; nothing is charged.",
             "x-error-codes": [
               "DOMAIN_MANUAL_YEARS_FIXED",
               "DOMAIN_PREMIUM_YEARS_FIXED",
@@ -38344,7 +38443,7 @@
           "Domains"
         ],
         "summary": "Initiate domain transfer",
-        "description": "Initiate the transfer of an existing domain to One Platform using an EPP/auth code.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min",
+        "description": "Initiate the transfer of an existing domain to One Platform using an EPP/auth code.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min\n- **Currency:** the price is in USD and is debited in the currency of the balance at the platform's rate; `charged` says what was taken. Send `expected_charge` (from `balance_price`) to be answered 409 `DOMAIN_PRICE_CHANGED`, with nothing charged, if the price or the rate went up meanwhile.",
         "operationId": "transferDomain",
         "security": [
           {
@@ -38403,6 +38502,11 @@
                     "transfer_id": "TX-507f1f77bcf86cd799439055",
                     "price_paid": 11.99,
                     "currency": "USD",
+                    "charged": {
+                      "amount": 93.52,
+                      "currency": "GTQ",
+                      "exchange_rate": 7.8
+                    },
                     "operation_id": "507f1f77bcf86cd799439066"
                   },
                   "msg": "Domain transfer initiated"
@@ -38465,21 +38569,25 @@
             }
           },
           "409": {
-            "description": "Domain not eligible",
+            "description": "Domain not eligible, or the charge is above `expected_charge` (`DOMAIN_PRICE_CHANGED`; nothing is charged)",
+            "x-error-codes": [
+              "DOMAIN_PRICE_CHANGED"
+            ],
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "Validation Error",
+            "description": "Invalid body, or a balance in a currency without a rate (`currency_conversion_not_supported`); nothing is charged",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -39512,7 +39620,7 @@
           "Domains"
         ],
         "summary": "Renew a domain",
-        "description": "Renew an existing domain for 1-10 years using your One Platform balance.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min\n- **One renewal at a time per domain:** a renewal sent while another one of the same domain is still running answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and nothing is charged for it.\n- **`Idempotency-Key` (optional):** repeating a key returns the renewal it already made (same `operation_id`) without charging again; while that renewal is still running it answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and a key already used for another domain answers 409 `DOMAIN_IDEMPOTENCY_KEY_REUSED`.",
+        "description": "Renew an existing domain for 1-10 years using your One Platform balance.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min\n- **One renewal at a time per domain:** a renewal sent while another one of the same domain is still running answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and nothing is charged for it.\n- **`Idempotency-Key` (optional):** repeating a key returns the renewal it already made (same `operation_id`) without charging again; while that renewal is still running it answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and a key already used for another domain answers 409 `DOMAIN_IDEMPOTENCY_KEY_REUSED`.\n- **Currency:** the price is in USD and is debited in the currency of the balance at the platform's rate; `charged` says what was taken. Send `expected_charge` (from `balance_price`) to be answered 409 `DOMAIN_PRICE_CHANGED`, with nothing charged, if the price or the rate went up meanwhile.",
         "operationId": "renewDomain",
         "security": [
           {
@@ -39596,6 +39704,11 @@
                     "new_expires_at": "2028-04-30T10:30:00Z",
                     "price_paid": 14.99,
                     "currency": "USD",
+                    "charged": {
+                      "amount": 116.92,
+                      "currency": "GTQ",
+                      "exchange_rate": 7.8
+                    },
                     "operation_id": "507f1f77bcf86cd799439077"
                   },
                   "msg": "Domain renewed successfully"
@@ -39648,11 +39761,12 @@
             }
           },
           "409": {
-            "description": "Domain in invalid state, a renewal already in progress, or a reused Idempotency-Key",
+            "description": "Domain in invalid state, a renewal already in progress, a reused Idempotency-Key, or a charge above `expected_charge` (nothing is charged)",
             "x-error-codes": [
               "DOMAIN_IS_EXTERNAL",
               "DOMAIN_OPERATION_IN_PROGRESS",
               "DOMAIN_IDEMPOTENCY_KEY_REUSED",
+              "DOMAIN_PRICE_CHANGED",
               "DOMAIN_OPERATION_UNSUPPORTED"
             ],
             "content": {
@@ -39665,7 +39779,7 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "A premium domain is renewed 1 year at a time (`DOMAIN_PREMIUM_YEARS_FIXED`)",
+            "description": "A premium domain is renewed 1 year at a time (`DOMAIN_PREMIUM_YEARS_FIXED`). A balance in a currency without a rate answers `currency_conversion_not_supported`; nothing is charged.",
             "x-error-codes": [
               "DOMAIN_PREMIUM_YEARS_FIXED"
             ],
@@ -49123,7 +49237,7 @@
             }
           },
           "503": {
-            "description": "Feature disabled, or no courier service configured",
+            "description": "Feature disabled, no courier service configured, or the courier did not confirm (`delivery_dispatch_failed`). With `data.reason: delivery_dispatch_refused` every courier answered no and nothing was sent; without it the outcome is unknown: read the delivery (`dispatch_in_doubt`) before dispatching again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -161293,7 +161407,12 @@
                   "data": {
                     "id": "66b0f1a2c3d4e5f607182930",
                     "status": "rejected",
-                    "refunded_usd": 45
+                    "refunded_usd": 45,
+                    "returned": {
+                      "amount": 351,
+                      "currency": "GTQ",
+                      "exchange_rate": 7.8
+                    }
                   }
                 }
               }
@@ -221441,6 +221560,19 @@
             "examples": [
               "Las variantes del nombre del sitio ya están tratadas en el FAQ del home."
             ]
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "forbid",
+              "ask"
+            ],
+            "title": "Effect",
+            "description": "`forbid` for a prohibition the agent must not break; `ask` for a request, which never blocks a call",
+            "default": "forbid",
+            "examples": [
+              "forbid"
+            ]
           }
         },
         "additionalProperties": false,
@@ -221624,6 +221756,25 @@
             "default": false,
             "examples": [
               false
+            ]
+          },
+          "directive_effect": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "forbid",
+                  "ask"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Directive Effect",
+            "description": "For an owner instruction: whether it forbids something or asks for it (null means forbid)",
+            "examples": [
+              "ask"
             ]
           },
           "created_at": {
@@ -226453,6 +226604,48 @@
         "type": "object",
         "title": "AutopublishUsageResponse",
         "description": "`GET /users/websites/{id}/autopublish/usage` — period consumption for the owner.\n\nEvery field is `null` until the grant loop's first tick for this site (up to\n~15 minutes after enrolling) — never an error, just nothing metered yet."
+      },
+      "BalanceCharge": {
+        "properties": {
+          "amount": {
+            "type": "number",
+            "title": "Amount",
+            "description": "Amount debited from the balance",
+            "examples": [
+              93.6
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Currency of the balance (ISO 4217)",
+            "examples": [
+              "GTQ"
+            ]
+          },
+          "exchange_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange Rate",
+            "description": "Rate applied from USD",
+            "examples": [
+              7.8
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "BalanceCharge",
+        "description": "What a purchase took from the balance, in the balance's currency."
       },
       "BalanceDirection": {
         "type": "string",
@@ -232915,6 +233108,57 @@
         "title": "ConsumptionCurrencyAmount",
         "description": "An amount together with the currency that actually denominates it."
       },
+      "ConsumptionCurrencySummary": {
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "ISO 4217 code; null groups movements from before the currency was recorded",
+            "examples": [
+              "GTQ"
+            ]
+          },
+          "total_spent": {
+            "type": "string",
+            "title": "Total Spent",
+            "description": "Total spent in `currency` (decimal string)",
+            "examples": [
+              "27.30"
+            ]
+          },
+          "total_operations": {
+            "type": "integer",
+            "title": "Total Operations",
+            "description": "Number of operations",
+            "examples": [
+              42
+            ]
+          },
+          "by_operation": {
+            "items": {
+              "$ref": "#/components/schemas/ConsumptionSummaryItem"
+            },
+            "type": "array",
+            "title": "By Operation",
+            "description": "Breakdown by operation type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "total_spent",
+          "total_operations"
+        ],
+        "title": "ConsumptionCurrencySummary",
+        "description": "What was consumed in one currency. Never added to another one."
+      },
       "ConsumptionDetailResponse": {
         "properties": {
           "id": {
@@ -233147,6 +233391,21 @@
             "description": "Amount debited, in the currency of the balance that paid it (decimal string). Despite the name, it is in USD only when that balance is.",
             "examples": [
               "0.05"
+            ]
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "ISO 4217 code of the balance this movement debited: the currency of `cost_usd` and `balance_after`. Null on movements from before it was recorded.",
+            "examples": [
+              "GTQ"
             ]
           },
           "balance_after": {
@@ -233477,7 +233736,7 @@
           "total_spent": {
             "type": "string",
             "title": "Total Spent",
-            "description": "Total spent, in the currency of the balance (decimal string)",
+            "description": "Total spent in `currency` (decimal string). Movements in another currency are only in `by_currency`.",
             "examples": [
               "3.50"
             ]
@@ -233485,7 +233744,7 @@
           "total_operations": {
             "type": "integer",
             "title": "Total Operations",
-            "description": "Total number of operations",
+            "description": "Total number of operations, in every currency",
             "examples": [
               42
             ]
@@ -233496,7 +233755,30 @@
             },
             "type": "array",
             "title": "By Operation",
-            "description": "Breakdown by operation type"
+            "description": "Breakdown by operation type, in `currency`"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "ISO 4217 code of `total_spent` and `by_operation`; null when no movement of the period recorded it",
+            "examples": [
+              "USD"
+            ]
+          },
+          "by_currency": {
+            "items": {
+              "$ref": "#/components/schemas/ConsumptionCurrencySummary"
+            },
+            "type": "array",
+            "title": "By Currency",
+            "description": "The same summary for each currency consumed, never converted nor added together"
           }
         },
         "type": "object",
@@ -240515,6 +240797,44 @@
       },
       "DomainRegisterRequest": {
         "properties": {
+          "expected_charge": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000000,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Charge",
+            "description": "The total you were shown in the currency of the balance (`balance_price`). If the charge is now higher, or in another currency, the purchase is refused with 409 `DOMAIN_PRICE_CHANGED` and nothing is charged; if it is the same or lower, the current amount is charged. Omit to charge the current amount.",
+            "examples": [
+              377.36
+            ]
+          },
+          "expected_charge_currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Charge Currency",
+            "description": "Currency of `expected_charge` (ISO 4217)",
+            "examples": [
+              "GTQ"
+            ]
+          },
           "domain": {
             "type": "string",
             "maxLength": 253,
@@ -240603,6 +240923,44 @@
       },
       "DomainRenewRequest": {
         "properties": {
+          "expected_charge": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000000,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Charge",
+            "description": "The total you were shown in the currency of the balance (`balance_price`). If the charge is now higher, or in another currency, the purchase is refused with 409 `DOMAIN_PRICE_CHANGED` and nothing is charged; if it is the same or lower, the current amount is charged. Omit to charge the current amount.",
+            "examples": [
+              377.36
+            ]
+          },
+          "expected_charge_currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Charge Currency",
+            "description": "Currency of `expected_charge` (ISO 4217)",
+            "examples": [
+              "GTQ"
+            ]
+          },
           "years": {
             "type": "integer",
             "maximum": 10,
@@ -240717,6 +241075,17 @@
             "type": "number",
             "title": "Price Paid Usd",
             "description": "Total price paid in USD"
+          },
+          "charged": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BalanceCharge"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was taken from the balance, in its own currency; null when it was not recorded. Present in the answer to a registration"
           },
           "source": {
             "type": "string",
@@ -240889,6 +241258,44 @@
       },
       "DomainTransferRequest": {
         "properties": {
+          "expected_charge": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000000,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Charge",
+            "description": "The total you were shown in the currency of the balance (`balance_price`). If the charge is now higher, or in another currency, the purchase is refused with 409 `DOMAIN_PRICE_CHANGED` and nothing is charged; if it is the same or lower, the current amount is charged. Omit to charge the current amount.",
+            "examples": [
+              377.36
+            ]
+          },
+          "expected_charge_currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Charge Currency",
+            "description": "Currency of `expected_charge` (ISO 4217)",
+            "examples": [
+              "GTQ"
+            ]
+          },
           "domain": {
             "type": "string",
             "maxLength": 253,

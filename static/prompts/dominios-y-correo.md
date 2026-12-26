@@ -28,6 +28,9 @@ Use la skill `1platform-hub`. Sin los módulos de Dominios y Correo, la respuest
    Al registrar, envíe ese valor como `expected_total` en `POST /api/v1/domains`: si el total vigente es mayor responde
    `409` `DOMAIN_PRICE_CHANGED` sin cobrar (con el nuevo `data.total`; pida otra confirmación); si no, la `201` trae
    `price_paid_usd`. Premium o asistido con `years` > 1: `422` `DOMAIN_PREMIUM_YEARS_FIXED`.
+   Los precios están en USD. Si el saldo está en otra moneda, `balance_price` trae lo que se descontará: muestre ese
+   total y envíelo como `expected_charge` con `expected_charge_currency` al registrar, transferir o renovar. Si el cargo
+   subió o cambió de moneda, responde `409` `DOMAIN_PRICE_CHANGED` sin cobrar. `charged` dice lo descontado.
 2. Registrar (`POST /api/v1/domains`) y renovar (`POST /api/v1/domains/{domain_id}/renew`) se pagan con el saldo:
    sólo con confirmación del desarrollador. Un dominio comprado en otro lado se conecta con
    `POST /api/v1/domains/external` y se comprueba con `POST /api/v1/domains/{domain_id}/verify`.

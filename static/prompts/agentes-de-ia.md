@@ -32,7 +32,9 @@ Use la skill `1platform-hub`. Sin el módulo de agentes, las operaciones respond
 5. Las decisiones humanas: `GET /api/v1/agent-actions` y, con la decisión tomada,
    `PATCH /api/v1/agent-actions/{action_id}/consume`.
 
-Con el servidor MCP (toolset `agents`): leer agentes, catálogo, herramientas, presupuesto, ejecuciones y acciones, y
-detener una ejecución. Instalar, disparar y resolver acciones se hace por la API.
+Con el servidor MCP (toolset `agents`): leer agentes, catálogo, herramientas, presupuesto, ejecuciones, acciones y planes
+de contenido; actualizar un agente, detener una ejecución, instalar un agente del catálogo, asignar sus sitios, fijar su
+presupuesto con el importe exacto que indique la persona, agregar palabras objetivo y descartar un tema de un plan.
+Aprobar un tema se hace en el panel; disparar una ejecución y resolver acciones, por la API.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/agentes-de-ia.md

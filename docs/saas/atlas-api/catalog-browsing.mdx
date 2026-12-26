@@ -70,6 +70,34 @@ curl -s "$ATLAS_BASE/public/search/suggest?q=maq" -H "X-Tenant-Slug: $TENANT_SLU
 Aquí los errores de entrada llegan como `400` con código (`SEARCH_QUERY_EMPTY`, `SEARCH_QUERY_TOO_LONG`) en lugar de `422`.
 Trate los dos formatos igual: son errores de su entrada y no se reintentan.
 
+## Paso 5 — Lea las guías del sitio {#paso-5--lea-las-guías-del-sitio}
+
+Además de los ítems del catálogo, un sitio puede publicar **guías**: páginas editoriales propias con URL estable que
+responden una búsqueda (por ejemplo, cómo descargar y abrir un EPUB). Sólo se sirven las guías publicadas; un borrador o una
+guía despublicada responde `404 PAGE_NOT_FOUND`, igual que un slug que no existe en este tenant.
+
+```bash
+curl -s "$ATLAS_BASE/public/pages/descargar-epub" -H "X-Tenant-Slug: $TENANT_SLUG"
+```
+
+La respuesta trae `title` (para el `<title>`), `meta_description`, `h1`, el cuerpo en Markdown restringido (`body_md`: sin
+HTML, imágenes, tablas ni enlaces externos; los enlaces apuntan siempre a rutas del propio sitio), las preguntas frecuentes
+(`faq`, puede ser `null`) y las fechas `published_at` y `updated_at`. Use `path` tal como llega: el segmento depende del
+idioma del sitio (`/guias/<slug>` en sitios en español, `/guides/<slug>` en el resto) y no conviene derivarlo en su cliente.
+`url` es la dirección absoluta con el dominio canónico del sitio.
+
+Para enlazarlas, `GET /public/pages?placement=…` devuelve las guías publicadas más recientes primero, sin cuerpo:
+`home` y `catalog` sólo las que el operador marcó para la portada o el catálogo (hasta 6), y `sitemap` todas (hasta 200).
+
+```bash
+curl -s "$ATLAS_BASE/public/pages?placement=home&limit=6" -H "X-Tenant-Slug: $TENANT_SLUG"
+```
+
+Atlas guarda estas respuestas en caché alrededor de un minuto: una publicación o una despublicación se ve en la lectura
+siguiente a esa ventana. El límite de uso es de 60 lecturas por minuto por visitante; si las pide desde su servidor en nombre
+de visitantes, reenvíe su `X-Forwarded-For` ([Límites de uso](/docs/saas/atlas-api/rate-limits)).
+Las dos operaciones: [Referencia de API → public-pages](/api-reference/atlas-api#tag/public-pages).
+
 ## Otras lecturas públicas
 
 Para armar la portada y las páginas de un sitio hay más operaciones públicas: destacados (`GET /public/featured`), ítems

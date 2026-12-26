@@ -104,3 +104,37 @@ tiene ninguno descargable, el listado normal de `GET /public/catalog` no lo mues
   `GET /content/items/{item_id}` lee uno. `GET /content/items/by-slug/{slug}` es la excepción de esta página: resuelve el
   tenant por `X-Tenant-Slug`, sin sesión devuelve sólo ítems publicados o programados, y con el JWT de un operador de ese
   tenant devuelve el ítem en cualquier estado.
+
+## Guías del sitio {#guías-del-sitio}
+
+Las guías son páginas editoriales del sitio, aparte de los ítems del catálogo: cada una tiene `title`, `meta_description`,
+`h1`, un cuerpo en Markdown restringido (`body_md`, hasta 30.000 caracteres) y preguntas frecuentes opcionales. Se administran
+con el mismo JWT de operador en `/admin/pages` ([Referencia de API → admin-pages](/api-reference/atlas-api#tag/admin-pages)); listar y
+leer exigen permiso de lectura de contenido, crear y editar el de escritura, y publicar o despublicar el de publicación.
+
+```bash
+curl -s -X POST "$ATLAS_BASE/admin/pages" -H "X-Tenant-Slug: $TENANT_SLUG" \
+  -H "Authorization: Bearer $ATLAS_JWT" -H "Content-Type: application/json" \
+  -d '{ "title": "Cómo descargar un EPUB", "meta_description": "Qué es un EPUB y cómo abrirlo en cualquier dispositivo.",
+        "h1": "Cómo descargar un EPUB", "body_md": "## Qué es un EPUB\n\nBusque el título en el [catálogo](/catalog).",
+        "link_from_home": true, "link_from_catalog": true }'
+```
+
+- **Estados:** una guía nace en `draft` y pasa a `published` con `POST /admin/pages/{page_id}/publish`; con
+  `POST /admin/pages/{page_id}/unpublish` vuelve a `unpublished`. Ninguna guía se borra.
+- **Slug:** si no lo envía, sale del H1. Es único por tenant en cualquier estado (`409 PAGE_SLUG_TAKEN`) y deja de poder
+  cambiarse una vez que la guía se publicó por primera vez (`422 SLUG_LOCKED`), para no romper enlaces ni la indexación.
+- **Concurrencia:** cada escritura envía la `version` que leyó y la sube en uno; con una versión vieja responde
+  `409 OPTIMISTIC_LOCK_FAILED`. Vuelva a leer la guía antes de reintentar.
+- **Cuerpo:** sólo encabezados `##` y `###`, listas, negrita, cursiva, código, citas y enlaces que empiezan con `/`. HTML,
+  imágenes, tablas, `#` de primer nivel, enlaces a otros dominios o una URL escrita en el texto responden
+  `422 PAGE_BODY_INVALID` con la construcción rechazada en el mensaje. El título, el H1, la descripción y las preguntas
+  frecuentes son texto plano.
+- **Enlaces internos:** `link_from_home` y `link_from_catalog` la suman al bloque de guías de la portada y del catálogo.
+- **Tope:** un sitio admite hasta 200 guías (`409 PAGE_LIMIT_REACHED`).
+
+Las guías que escribe el agente SEO de la plataforma quedan marcadas con `source: "agent"`. Si un operador edita o cambia de
+estado una de ellas, la guía pasa a ser suya y el agente ya no la modifica. `GET` y `PUT /admin/pages/settings` definen si las
+guías del agente se publican solas (`agent_publish_mode: "direct"`) o quedan en borrador para revisión (`"draft"`, el valor
+por defecto), y cuántas puede crear por día (`agent_daily_cap`, de 0 a 10).
+

@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.227.0"
+    "version": "PRODv5.227.4"
   },
   "servers": [
     {
@@ -50304,7 +50304,7 @@
           "Ads"
         ],
         "summary": "Disconnect the brand connection",
-        "description": "Best-effort provider revoke, clears the stored credential, and pauses every campaign this user has currently delivering.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min",
+        "description": "Clears the credential stored for this workspace and pauses every campaign this user has currently delivering. The permission granted at the network is not revoked: other workspaces authorised by the same person keep working.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min",
         "operationId": "disconnectAdsConnection",
         "security": [
           {
@@ -50322,11 +50322,11 @@
                 "search"
               ],
               "type": "string",
-              "description": "Which authorisation to disconnect: `social` (default) or `search`. A search authorisation whose credential was copied to the workspace's search account is never revoked at the network, and is refused while that account is linked.",
+              "description": "Which authorisation to disconnect: `social` (default) or `search`. Refused while the workspace account linked with that authorisation stays linked.",
               "default": "social",
               "title": "Network"
             },
-            "description": "Which authorisation to disconnect: `social` (default) or `search`. A search authorisation whose credential was copied to the workspace's search account is never revoked at the network, and is refused while that account is linked."
+            "description": "Which authorisation to disconnect: `social` (default) or `search`. Refused while the workspace account linked with that authorisation stays linked."
           },
           {
             "name": "x-user-token",
@@ -50432,7 +50432,7 @@
           "Ads"
         ],
         "summary": "Start the brand-connection OAuth authorization",
-        "description": "Generate a PKCE OAuth consent URL. Open the returned URL in a browser popup targeting `postMessage` at the dashboard origin.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min",
+        "description": "Start an authorization. Open the returned URL in a browser popup: it is an address of this API that works once, for 60 seconds, in the same browser and network that made this call, and redirects to the consent page. The result is sent with `postMessage` to the dashboard origin.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min",
         "operationId": "startAdsConnectionAuthorize",
         "security": [
           {
@@ -50468,7 +50468,7 @@
                 "example": {
                   "success": true,
                   "data": {
-                    "authorize_url": "https://ads.example.com/oauth/authorize?client_id=...&state=..."
+                    "authorize_url": "https://api.1platform.pro/api/v1/ads/oauth/start?ticket=..."
                   },
                   "msg": "Open this URL to authorize ads integration"
                 }
@@ -50540,7 +50540,7 @@
           "Ads"
         ],
         "summary": "Start the OAuth authorization of a network (social or search)",
-        "description": "Generate a PKCE OAuth consent URL for `network` (`social` when omitted — same as `GET /ads/connection/authorize`). The `search` dialog is for an administrator of the workspace (not \"viewing as\") with the search engine enabled; it asks for offline access.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min",
+        "description": "Start an authorization for `network` (`social` when omitted — same one-use address as `GET /ads/connection/authorize`). The `search` dialog is for an administrator of the workspace (not \"viewing as\") with the search engine enabled; it asks for offline access.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min",
         "operationId": "startAdsNetworkAuthorize",
         "security": [
           {
@@ -50589,7 +50589,7 @@
                 "example": {
                   "success": true,
                   "data": {
-                    "authorize_url": "https://accounts.example.com/o/oauth2/auth?client_id=...&state=..."
+                    "authorize_url": "https://api.1platform.pro/api/v1/ads/oauth/start?ticket=..."
                   },
                   "msg": "Open this URL to authorize ads integration"
                 }
@@ -53168,9 +53168,10 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "Validation error, or a WhatsApp campaign out of its rules (number of ads, repeated codes, a link or a creative, 24 hours or less, an image not uploaded to the campaign; `data.details.code` names the ad), or for search: an invalid spec (with `data.field`), a blocked term in the ad text, or a destination outside the workspace's sites",
+            "description": "Validation error, or a WhatsApp campaign out of its rules (number of ads, repeated codes, a link or a creative, 24 hours or less, an image not uploaded to the campaign; `data.details.code` names the ad; a daily budget under the minimum, with `data.details.minimum_amount`), or for search: an invalid spec (with `data.field`), a blocked term in the ad text, or a destination outside the workspace's sites",
             "x-error-codes": [
               "ads_payload_invalid",
+              "ads_daily_budget_below_minimum",
               "ads_search_invalid_spec",
               "ads_search_blocked_term",
               "ads_search_destination_not_allowed"
@@ -53528,14 +53529,19 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "Validation error",
+            "description": "Validation error, or a daily budget under the minimum of the campaign's currency (`data.details.minimum_amount`)",
+            "x-error-codes": [
+              "ads_payload_invalid",
+              "ads_daily_budget_below_minimum"
+            ],
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "x-error-code-location": "root_or_data"
           }
         },
         "x-rate-limit": [
@@ -53853,14 +53859,19 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "Amount outside this workspace's range",
+            "description": "Amount outside this workspace's range; for WhatsApp campaigns, an ad without an image or a daily budget under the minimum (`data.details.minimum_amount`)",
+            "x-error-codes": [
+              "ads_payload_invalid",
+              "ads_daily_budget_below_minimum"
+            ],
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "x-error-code-location": "root_or_data"
           },
           "503": {
             "description": "Advertising disabled, or the network refused (the debit was returned)",
@@ -54038,7 +54049,7 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "A WhatsApp campaign has an ad without an image (`data.details.code` names it), or its daily budget is under the account minimum (`data.details.minimum_amount`)",
+            "description": "A WhatsApp campaign has an ad without an image (`data.details.code` names it), or its daily budget is under the account minimum (`data.details.minimum_amount`). When the network refuses for a reason that can be corrected and there is no ad set yet, the campaign goes back to `funded`",
             "x-error-codes": [
               "ads_payload_invalid",
               "ads_daily_budget_below_minimum"
@@ -55188,7 +55199,8 @@
                     "max_campaigns_per_user": 25,
                     "budget_alert_threshold": 0.8,
                     "settlement_delay_hours": 72,
-                    "currency": "USD",
+                    "currency": "GTQ",
+                    "min_daily_budget": "10.00",
                     "messages_enabled": false,
                     "max_ads_per_campaign": 6,
                     "max_image_bytes": 8388608,
@@ -66952,7 +66964,7 @@
           "Social"
         ],
         "summary": "Start connecting a network (popup URL)",
-        "description": "Returns the URL to open in a popup so a workspace administrator authorizes the platform on a network. The popup ends on a neutral page that posts `{type: \"1p_social_oauth_complete\", service: \"social\", success, error}` to the panel origin taken from the `Origin`/`Referer` header (only if it is one of the workspace's allowed origins). Workspace administrators only; the vertical and the network must be enabled. Failed callbacks put a bounded `social_oauth_*` code in `error`; the popup itself shows translated text. remote descriptions are never returned. A network error page that never calls the callback cannot be classified by the platform. Refused under impersonation. Rate limit: 80/minute.",
+        "description": "Returns the URL to open in a popup so a workspace administrator authorizes the platform on a network. It is an address of this API that works once, for 60 seconds, in the same browser and network that made this call, and redirects to the network. The popup ends on a neutral page that posts `{type: \"1p_social_oauth_complete\", service: \"social\", success, error}` to the panel origin taken from the `Origin`/`Referer` header (only if it is one of the workspace's allowed origins). Workspace administrators only; the vertical and the network must be enabled. Failed callbacks put a bounded `social_oauth_*` code in `error`; the popup itself shows translated text. remote descriptions are never returned. A network error page that never calls the callback cannot be classified by the platform. Refused under impersonation. Rate limit: 80/minute.",
         "operationId": "startSocialConnectionAuthorize",
         "security": [
           {
@@ -67037,7 +67049,7 @@
                 "example": {
                   "success": true,
                   "data": {
-                    "authorize_url": "https://network.example.com/oauth/authorize?state=..."
+                    "authorize_url": "https://api.1platform.pro/api/v1/social/oauth/start?ticket=..."
                   },
                   "msg": "Open this URL to authorize"
                 }
@@ -67752,7 +67764,7 @@
           "Social"
         ],
         "summary": "Upload an image or a video for a post",
-        "description": "`multipart/form-data` with one `file` part. The type is decided from the file's BYTES, never from its name or declared type: JPEG, PNG, WEBP and GIF images; MP4 and QuickTime video. Anything else answers 422 `social_media_type`. When the workspace can publish on Instagram, which only takes JPEG, a WEBP or PNG image is stored as JPEG (longest side 2048 px, transparency over white): the answer's `content_type` and `bytes` are the stored file's. Size caps by family (413 `social_media_too_large`), and a storage quota per workspace reserved before storing (429 `social_media_quota`). The file is kept private; media no post uses is deleted after 7 days.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 80/minute.",
+        "description": "`multipart/form-data` with one `file` part. The type is decided from the file's BYTES, never from its name or declared type: JPEG, PNG, WEBP and GIF images; MP4 and QuickTime video. Anything else answers 422 `social_media_type`. When the workspace can publish on Instagram, which only takes JPEG, a WEBP or PNG image is stored as JPEG (longest side 2048 px, transparency over white) and a multi-picture JPEG (what many phones save) as its first picture alone, untouched: the answer's `content_type` and `bytes` are the stored file's. Size caps by family (413 `social_media_too_large`), and a storage quota per workspace reserved before storing (429 `social_media_quota`). The file is kept private; media no post uses is deleted after 7 days.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 80/minute.",
         "operationId": "uploadSocialMedia",
         "security": [
           {
@@ -87052,9 +87064,10 @@
             "x-error-code-location": "root_or_data"
           },
           "404": {
-            "description": "No such download for you",
+            "description": "No such download for you, or one of its stores is no longer yours",
             "x-error-codes": [
-              "data_download_not_found"
+              "data_download_not_found",
+              "data_store_not_available"
             ],
             "content": {
               "application/json": {
@@ -87084,6 +87097,23 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Data is temporarily unavailable",
+            "x-error-codes": [
+              "data_engine_unavailable",
+              "data_busy",
+              "data_query_timeout",
+              "data_store_source_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
           }
         },
         "x-rate-limit": [
@@ -215669,6 +215699,89 @@
         ]
       }
     },
+    "/api/v1/ads/oauth/start": {
+      "get": {
+        "tags": [
+          "Ads"
+        ],
+        "summary": "Start of the ads authorization (popup)",
+        "description": "The `authorize_url` of the authorize calls: open it in the popup. It works once, for 60 seconds, in the browser and network that asked for it; it sets the cookie the callback requires and redirects to the consent page. Otherwise it answers the closing page, which `postMessage`s the failure to the opener window. Rate limit: 120/minute per client address.",
+        "operationId": "startAdsOAuth",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One-use ticket issued by the authorize call",
+              "title": "Ticket"
+            },
+            "description": "One-use ticket issued by the authorize call"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket is used, expired or from another browser: popup page (HTML)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "<!DOCTYPE html>…"
+              }
+            }
+          },
+          "303": {
+            "description": "To the network's authorization page, with the cookie that binds this browser",
+            "headers": {
+              "Location": {
+                "description": "Authorization page of the network",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly cookie of this attempt (10 minutes at most)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "120/minute"
+        ]
+      }
+    },
     "/api/v1/ads/oauth/callback": {
       "get": {
         "tags": [
@@ -215857,13 +215970,96 @@
         ]
       }
     },
+    "/api/v1/social/oauth/start": {
+      "get": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Start of the network authorization (popup)",
+        "description": "The `authorize_url` of `POST /social/connection/{network}/authorize`: open it in the popup. It works once, for 60 seconds, in the browser and network that asked for it; it sets the cookie the callback requires and redirects to the network. Otherwise it answers the closing page, which posts the failure to the panel. No app token: the one-use ticket is the authority. Rate limit: 120/minute per client address.",
+        "operationId": "startSocialOAuth",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One-use ticket issued by the authorize call",
+              "title": "Ticket"
+            },
+            "description": "One-use ticket issued by the authorize call"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket is used, expired or from another browser: popup page (HTML)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "<!DOCTYPE html>…"
+              }
+            }
+          },
+          "303": {
+            "description": "To the network's authorization page, with the cookie that binds this browser",
+            "headers": {
+              "Location": {
+                "description": "Authorization page of the network",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly cookie of this attempt (10 minutes at most)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "120/minute"
+        ]
+      }
+    },
     "/api/v1/social/oauth/callback": {
       "get": {
         "tags": [
           "Social"
         ],
         "summary": "End of the network authorization (popup page)",
-        "description": "Where the network returns the user after authorizing. Completes the connection and answers an HTML page that posts `{type: \"1p_social_oauth_complete\", service: \"social\", success, error}` to the panel that opened the popup, then closes itself. No app token: the encrypted single-use `state` is the authority. Rate limit: 120/minute per client address.",
+        "description": "Where the network returns the user after authorizing. Completes the connection and answers an HTML page that posts `{type: \"1p_social_oauth_complete\", service: \"social\", success, error}` to the panel that opened the popup, then closes itself. No app token: the encrypted single-use `state` and the cookie set by `GET /social/oauth/start` are the authority. Rate limit: 120/minute per client address.",
         "operationId": "handleSocialOAuthCallback",
         "parameters": [
           {

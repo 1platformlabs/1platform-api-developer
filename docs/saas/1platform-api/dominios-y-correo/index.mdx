@@ -61,10 +61,37 @@ curl -X POST "https://api.1platform.pro/api/v1/domains" \
 - Si el total vigente es **igual o menor**, se cobra el total vigente y la respuesta `201` trae `price_paid_usd`: muestre ese valor al confirmar.
 - Si el total vigente es **mayor**, responde `409` `DOMAIN_PRICE_CHANGED` y **no se cobra nada**.
 
-En el `409`, `data` trae `code` (`DOMAIN_PRICE_CHANGED`), `total` (el total vigente), `register_totals`, `price_renew` y `currency`. Muestre el nuevo total y pida otra confirmación antes de reintentar con el valor actualizado.
+En el `409`, `data` trae `code` (`DOMAIN_PRICE_CHANGED`), `total` (el total vigente), `register_totals`, `price_renew` y `currency`, y además `charge` y `balance_price` con el cargo vigente en la moneda del saldo. Muestre el nuevo total y pida otra confirmación antes de reintentar con el valor actualizado.
 
 - Un dominio premium con `years` mayor que 1 responde `422` `DOMAIN_PREMIUM_YEARS_FIXED`, sin cobro: los premium se registran por 1 año.
 - El cuerpo de `POST /domains` no admite campos desconocidos: una versión anterior de la API que no conozca `expected_total` responde `422` con `extra_forbidden` en `body.expected_total`.
+
+#### Pagar con un saldo en otra moneda: `balance_price` y `expected_charge` {#saldo-en-otra-moneda}
+
+Los precios de un dominio están en dólares (`currency: "USD"`). Si el saldo principal de la cuenta está en otra moneda, se descuenta el equivalente a la tasa de la plataforma, y `balance_price` trae esos mismos precios como se van a cobrar:
+
+```json
+{
+  "domain": "mitienda.co",
+  "price_register": 24.19,
+  "register_totals": { "1": 24.19, "2": 48.38 },
+  "currency": "USD",
+  "balance_price": {
+    "currency": "GTQ",
+    "exchange_rate": 7.8,
+    "price_register": 188.68,
+    "register_totals": { "1": 188.68, "2": 377.36 }
+  }
+}
+```
+
+- `balance_price` viene en `GET /domains/check`, `GET /domains/suggestions` y `GET /domains/pricing`. En este último los campos son `register_price`, `renew_price` y `transfer_price`. Es `null` si el saldo está en dólares o si su moneda no se puede convertir.
+- Muestre `balance_price.register_totals[String(años)]` y envíelo como `expected_charge`, con su moneda en `expected_charge_currency`. Los aceptan `POST /domains`, `POST /domains/transfer` y `POST /domains/{domain_id}/renew`.
+- Si el cargo vigente es mayor, o está en otra moneda, responde `409` `DOMAIN_PRICE_CHANGED` y **no se cobra nada**. Si es igual o menor, se cobra el vigente.
+- La respuesta de la compra trae `charged`, con `amount`, `currency` y `exchange_rate`: lo que se descontó del saldo.
+- Si la moneda del saldo no tiene tasa, la compra responde `422` `currency_conversion_not_supported` y no se cobra nada.
+
+`expected_total` sigue disponible y compara en dólares: no detecta un cambio de tasa. Con un saldo en otra moneda, envíe `expected_charge`.
 
 #### Reintentar sin cobrar dos veces: `Idempotency-Key`
 
@@ -122,7 +149,7 @@ La configuración asistida del DNS (`…/mail/dns-assist`) está **apagada por d
 | `GET /domains/check` | Disponibilidad y precio de hasta 50 nombres |
 | `GET /domains/suggestions` | Disponibilidad y precios del nombre en otras extensiones, con el total por años |
 | `PUT /domains/contact` | Crear o actualizar el contacto WHOIS |
-| `POST /domains` | Registrar un dominio con el saldo (con `expected_total` e `Idempotency-Key` opcionales) |
+| `POST /domains` | Registrar un dominio con el saldo (con `expected_total`, `expected_charge` e `Idempotency-Key` opcionales) |
 | `POST /domains/external` | Conectar un dominio comprado en otro lado |
 | `POST /domains/{domain_id}/verify` | Comprobar que el dominio conectado apunta aquí |
 | `GET /domains` | Listar los dominios del usuario |

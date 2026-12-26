@@ -1,0 +1,151 @@
+---
+title: Autoridad
+description: Siga una marca en el buscador, encuentre las páginas que la nombran o enlazan a su sitio y apruebe las acciones que ayudan a que se reconozca.
+sidebar_position: 1
+---
+
+import PromptParaAgente from '@site/src/components/PromptParaAgente';
+
+# Autoridad
+
+<p className="lead">Autoridad sigue una marca en el buscador: en qué puesto aparece su sitio, quién se anuncia con ese nombre y qué páginas la nombran o la enlazan. Con eso propone acciones concretas, que una persona aprueba antes de que salgan.</p>
+
+<PromptParaAgente slug="autoridad" />
+
+## Disponibilidad
+
+Autoridad se habilita por espacio de trabajo y por cuenta. Si la cuenta no tiene el módulo, las operaciones responden `403` con `module_disabled`; si el espacio lo tiene apagado, `403` con `authority_disabled`.
+
+Cada persona ve sus marcas; quien administra el espacio ve todas. Una marca ajena responde `404`.
+
+Autoridad mide y propone. No garantiza un puesto en el buscador: eso lo decide el buscador.
+
+## Cómo funciona
+
+1. Lea las opciones con `GET /authority/options`: países, idiomas, redes, precios por revisión, el máximo de marcas y los objetivos de Prospección y espacios de Redes que puede elegir.
+2. Cree la **marca** con `POST /authority/watches`: el nombre a buscar (`keyword`), la dirección de su sitio (`primary_url`) y de uno a tres mercados (`markets`, país e idioma).
+3. **Compruebe su dominio.** La marca trae en `primary_proof.record` un registro TXT. Agréguelo en su DNS y llame a `POST /authority/watches/{watch_id}/domains/verify` con `host`. Sin esa prueba no se escribe a nadie en su nombre.
+4. Pida una **revisión** con `POST /authority/watches/{watch_id}/checks`. Se cobra del saldo y corre en segundo plano: responde `202` con la revisión en `queued`.
+5. Siga la revisión con `GET /authority/watches/{watch_id}/checks` y la evolución con `GET /authority/watches/{watch_id}/history`.
+6. Revise las **páginas** encontradas con `GET /authority/watches/{watch_id}/mentions` y las **acciones** propuestas con `GET /authority/watches/{watch_id}/actions`.
+7. Corrija el texto si hace falta y **apruebe** la acción con `POST /authority/actions/{action_id}/approve`.
+
+## Qué necesita {#qué-necesitas}
+
+- Las credenciales y los dos tokens de [Inicio rápido](/docs/saas/1platform-api/inicio-rapido): `Authorization: Bearer ak-…` y `x-user-token: sk-…`.
+- Autoridad habilitada en su espacio de trabajo y en la cuenta; si no, `403`.
+- Saldo disponible para las revisiones.
+- Acceso al DNS de su dominio, para comprobar que es suyo.
+- Para escribir a otros sitios, un objetivo de [Prospección](/docs/saas/1platform-api/prospeccion) que `GET /authority/options` devuelva con `eligible: true`.
+
+## Revisiones y precio {#revisiones}
+
+`check_price_usd` de la marca es el precio exacto de su próxima revisión, en USD como texto con dos decimales. Depende de cuántos mercados y dominios anteriores tenga.
+
+- Envíe ese importe en `expected_price_usd`. Si cambió, responde `409` `authority_price_changed` con el nuevo precio en `data.price_usd` y no cobra.
+- `Idempotency-Key` es **obligatoria**: de 8 a 64 caracteres. Repetir la solicitud con la misma clave devuelve la misma revisión y no cobra dos veces.
+- Una revisión que no se completa queda en `failed` con `money: "refunded"`: el importe vuelve entero al saldo.
+- `monthly_cap_usd` limita lo que una marca puede gastar en el mes. Al llegar, responde `409` `authority_cap_reached`.
+- `cadence` programa la revisión (`weekly` o `monthly`) o la deja a pedido (`manual`). Las programadas las paga el dueño de la marca, por eso sólo esa persona puede cambiar la frecuencia, subir el tope o hacer algo que las encarezca; cualquier otra recibe `403` `authority_forbidden`.
+
+Cómo leer el resultado:
+
+| Campo | Qué indica |
+|---|---|
+| `own_best["GT-es"]` con valor | El mejor puesto de su sitio en ese mercado |
+| `own_best["GT-es"]` en `null` | Se midió y su sitio no está entre los primeros 30 |
+| La clave no aparece | Ese mercado no se midió |
+| `advertisers` | Quién se anuncia con el nombre de la marca |
+| `links_summary` | Cuántos sitios enlazan al suyo y a cada dominio anterior |
+| `parts` | Qué partes de la revisión terminaron (`ok`), fallaron o siguen pendientes |
+
+## Páginas que nombran la marca {#paginas}
+
+Cada página trae su tipo en `kind`: `own` (suya), `links_us` (ya la enlaza), `links_legacy` (enlaza a un dominio anterior), `mentions` (la nombra sin enlazar), `lookalike` (se parece a su marca y no es suya) o `irrelevant`.
+
+- `state: "done"` con `done_by: "check"` quiere decir que se leyó la página y el enlace está. Si después desaparece, la página trae `lost_at`.
+- `PATCH /authority/mentions/{mention_id}` corrige el tipo o cierra la página. Lo que decide una persona no lo cambia una revisión posterior, y cerrar una página descarta el contacto que tenía pendiente.
+- `POST /authority/watches/{watch_id}/mentions` agrega una página a mano; `POST /authority/mentions/{mention_id}/verify` la lee en el momento.
+
+## Acciones {#acciones}
+
+| Tipo | Qué hace |
+|---|---|
+| `site_identity` | Declara en su sitio los perfiles oficiales de la marca |
+| `profile_link` · `profile_create` | Pone el enlace en un perfil que ya existe, o propone crearlo |
+| `link_update` | Pide a una página que enlaza a un dominio anterior que lo actualice |
+| `mention_link` | Pide a una página que ya nombra la marca que agregue el enlace |
+| `own_post` | Publica en sus redes un texto con el enlace a su sitio, de 280 caracteres como máximo contando el enlace |
+| `own_page` · `review_request` · `legacy_redirect` | Tareas para una persona |
+| `brand_reply` · `lookalike_report` | Se crean desde una página con `POST /authority/mentions/{mention_id}/actions` y siempre las hace una persona |
+
+Reglas que siempre se cumplen:
+
+- Se aprueba **exactamente el texto leído**. Envíe el `draft.hash` que recibió; si el texto cambió, responde `409` `authority_action_changed`.
+- A cada sitio se le escribe **una sola vez**, con la firma y la forma de darse de baja del objetivo de Prospección, y con un límite semanal.
+- Al editar una publicación, muestre el `body` que devuelve la respuesta: el servidor agrega el enlace si falta.
+- Un texto que no cumple las reglas responde `422` `authority_draft_invalid` con el detalle en `data.problems`.
+
+### Estados de una acción {#estados}
+
+| Estado | Significa |
+|---|---|
+| `proposed` · `drafting` | Se propuso, o se está escribiendo el texto |
+| `ready` | Espera la aprobación. Si trae `reason`, algo impidió enviarla: corríjalo y apruebe de nuevo |
+| `approved` · `running` | Aprobada o en curso. Una publicación sigue en `running` hasta que sale en la red |
+| `done` | Hecha |
+| `needs_review` | No se pudo confirmar si salió. No se repite sola: una persona lo mira y la cierra con `POST /authority/actions/{action_id}/complete` |
+| `as_task` | Quedó como tarea en el panel (`task_id`) |
+| `dismissed` | Descartada |
+
+### Acciones sin aprobación previa {#autonomia}
+
+Quien administra el espacio puede permitir que algunos tipos salgan solos con `POST /authority/watches/{watch_id}/autonomy` y la lista completa en `types`: `own_post`, `mention_link`, `link_update`, `site_identity` y `profile_link`. Una lista vacía lo apaga. Los demás tipos siempre necesitan a una persona.
+
+## Operaciones
+
+| Operación | Para qué |
+|---|---|
+| `GET /authority/options` | Opciones, precios y límites |
+| `GET /authority/watches` · `POST /authority/watches` | Listar y crear marcas |
+| `GET /authority/watches/{watch_id}` · `PATCH /authority/watches/{watch_id}` | Consultar, cambiar, pausar o archivar una marca |
+| `POST /authority/watches/{watch_id}/domains/verify` | Comprobar el registro TXT de un dominio |
+| `POST /authority/watches/{watch_id}/autonomy` | Elegir qué sale sin aprobación previa |
+| `POST /authority/watches/{watch_id}/checks` · `GET /authority/watches/{watch_id}/checks` | Pedir una revisión (exige `Idempotency-Key`) y listarlas |
+| `GET /authority/watches/{watch_id}/history` | Evolución del puesto |
+| `GET /authority/watches/{watch_id}/mentions` · `POST /authority/watches/{watch_id}/mentions` | Listar páginas y agregar una |
+| `PATCH /authority/mentions/{mention_id}` | Corregir el tipo o cerrar una página |
+| `POST /authority/mentions/{mention_id}/verify` | Leer una página ahora |
+| `POST /authority/mentions/{mention_id}/actions` | Preparar una respuesta o un reporte |
+| `GET /authority/watches/{watch_id}/actions` | Listar acciones, en orden de prioridad |
+| `PATCH /authority/actions/{action_id}` | Editar el texto |
+| `POST /authority/actions/{action_id}/approve` | Aprobar |
+| `POST /authority/actions/{action_id}/dismiss` | Descartar |
+| `POST /authority/actions/{action_id}/complete` | Cerrar una acción dudosa |
+
+Todas las operaciones: [Referencia de API → Authority](/api-reference/1platform-api#tag/authority).
+
+## Errores
+
+Los errores llegan como `{"success": false, "data": {"code": "..."}, "msg": "..."}`. Los códigos de abajo no son exhaustivos: la referencia lista los de cada operación.
+
+| Código | Estado | Significa |
+|---|---|---|
+| `module_disabled` · `authority_disabled` | 403 | La cuenta no tiene el módulo, o está apagado en su espacio de trabajo |
+| `authority_forbidden` | 403 | Sólo el dueño de la marca puede hacer ese cambio |
+| `authority_admin_required` | 403 | Sólo quien administra el espacio decide qué sale sin aprobación |
+| `authority_not_found` | 404 | La marca, la página o la acción no existe entre las suyas |
+| `authority_insufficient_balance` | 402 | El saldo no cubre la revisión; lo que falta viene en `data.shortfall` |
+| `authority_price_changed` | 409 | El precio cambió; confirme el nuevo de `data.price_usd` |
+| `authority_cap_reached` | 409 | La marca llegó a su tope del mes |
+| `authority_check_running` | 409 | Ya hay una revisión en curso |
+| `authority_key_conflict` | 409 | La `Idempotency-Key` ya se usó con otra solicitud |
+| `authority_watch_exists` · `authority_watch_limit` | 409 | La marca ya se sigue, o llegó al máximo |
+| `authority_domain_unverified` | 409 | El registro TXT todavía no aparece |
+| `authority_action_changed` · `authority_action_is_task` | 409 | El texto cambió desde que lo leyó, o la acción ya es una tarea |
+| `authority_invalid_target` · `authority_draft_invalid` | 422 | La dirección no sirve, o el texto no cumple las reglas |
+| `authority_provider_unavailable` · `authority_unavailable` · `authority_dns_unavailable` | 409 · 503 | No se pudo consultar ahora; no se cobró nada |
+
+## Con el servidor MCP
+
+Autoridad no tiene toolset en el MCP: las revisiones cobran saldo y las acciones escriben a terceros con la aprobación de una persona. Lea el contrato con `api_get_operation` e implemente el flujo por REST.

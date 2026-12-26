@@ -16,7 +16,7 @@ const required = ['plataforma/index.mdx', 'plataforma/webhooks.mdx', 'reference/
   'agentes-de-ia/integrar-en-su-aplicacion.mdx', 'ventas/index.mdx',
   'sitios-web-y-contenido/sitios-de-contenido.mdx', 'sitios-web-y-contenido/temas-y-palabras-derivadas.mdx',
   'sitios-web-y-contenido/directorio.mdx'];
-for (const product of ['suscripciones', 'publicidad', 'terminal-de-tarjetas', 'prospeccion', 'cupones', 'base-de-conocimiento', 'crecimiento', 'redes-sociales']) {
+for (const product of ['suscripciones', 'publicidad', 'terminal-de-tarjetas', 'prospeccion', 'cupones', 'base-de-conocimiento', 'crecimiento', 'autoridad', 'redes-sociales']) {
   required.push(`${product}/index.mdx`, `${product}/_category_.json`);
 }
 

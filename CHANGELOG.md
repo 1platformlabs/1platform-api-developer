@@ -2,6 +2,11 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Autoridad
+
+- Nueva sección «Autoridad»: marcas, comprobación del dominio, revisiones con `Idempotency-Key` obligatoria y precio confirmado, páginas que nombran o enlazan la marca, acciones que se aprueban sobre el texto leído y sus códigos `authority_*`.
+- Sin toolset en el servidor MCP (las revisiones cobran saldo y las acciones escriben a terceros). Las rutas de máquina no se documentan.
+
 ## [Unreleased] — Planes de contenido desde el MCP
 
 - Servidor MCP: el toolset `agents` gana `listContentPlans` y `getContentPlan` (lectura) y `reviewContentKeyword`, que sólo descarta un tema; aprobarlo se hace en el panel. La tabla de «Integrar con IA» y el prompt y la skill `agentes-de-ia` nombran además las herramientas de `agents` y `sites` que ya existían (instalar un agente, sus sitios, su presupuesto, palabras objetivo, base de conocimiento y sitios de contenido).

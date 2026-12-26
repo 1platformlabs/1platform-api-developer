@@ -2,6 +2,11 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Autoridad
+
+- Nueva sección «Autoridad»: marcas, comprobación del dominio, revisiones con `Idempotency-Key` obligatoria y precio confirmado, páginas que nombran o enlazan la marca, acciones que se aprueban sobre el texto leído y sus códigos `authority_*`.
+- Sin toolset en el servidor MCP (las revisiones cobran saldo y las acciones escriben a terceros). Las rutas de máquina no se documentan.
+
 ## [Unreleased] — Guías editoriales en sitios de Atlas
 
 - Atlas API: guías del sitio. Lectura pública `GET /public/pages/{slug}` y `GET /public/pages?placement=home|catalog|sitemap` en «Exploración del catálogo»; administración en `/admin/pages` (alta, edición con `version`, publicar, despublicar, slug fijo tras publicar, Markdown restringido, ajuste del modo de publicación del agente) en «Gestión de contenido».

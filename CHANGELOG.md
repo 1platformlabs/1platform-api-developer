@@ -7,6 +7,18 @@ All notable changes to the 1Platform API Developer Docs will be documented in th
 - Nueva sección «Autoridad»: marcas, comprobación del dominio, revisiones con `Idempotency-Key` obligatoria y precio confirmado, páginas que nombran o enlazan la marca, acciones que se aprueban sobre el texto leído y sus códigos `authority_*`.
 - Sin toolset en el servidor MCP (las revisiones cobran saldo y las acciones escriben a terceros). Las rutas de máquina no se documentan.
 
+## [Unreleased] — Guías editoriales en sitios de Atlas
+
+- Atlas API: guías del sitio. Lectura pública `GET /public/pages/{slug}` y `GET /public/pages?placement=home|catalog|sitemap` en «Exploración del catálogo»; administración en `/admin/pages` (alta, edición con `version`, publicar, despublicar, slug fijo tras publicar, Markdown restringido, ajuste del modo de publicación del agente) en «Gestión de contenido».
+- OpenAPI de atlas-api refrescada a PROD: suma las 7 operaciones de #153 y las 14 de guías.
+- Agentes de IA: las directivas de un agente aceptan `effect` (`forbid` o `ask`).
+
+## [Unreleased] — Consumo por moneda y dominios con saldo en otra moneda
+
+- Saldo y consumo: nueva sección «Consumo por moneda» (`currency` en cada registro y `by_currency` en el resumen).
+- Dominios y correo: `balance_price`, `expected_charge`, `expected_charge_currency` y `charged`; el prompt y la skill los nombran.
+- OpenAPI de 1platform-api refrescada a PROD v5.228.1.
+
 ## [Unreleased] — Planes de contenido desde el MCP
 
 - Servidor MCP: el toolset `agents` gana `listContentPlans` y `getContentPlan` (lectura) y `reviewContentKeyword`, que sólo descarta un tema; aprobarlo se hace en el panel. La tabla de «Integrar con IA» y el prompt y la skill `agentes-de-ia` nombran además las herramientas de `agents` y `sites` que ya existían (instalar un agente, sus sitios, su presupuesto, palabras objetivo, base de conocimiento y sitios de contenido).

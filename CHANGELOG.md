@@ -5,7 +5,7 @@ All notable changes to the 1Platform API Developer Docs will be documented in th
 ## [Unreleased] — Contra entrega con saldo
 
 - Envíos explica el cobro del envío al saldo retirable, el abono de lo cobrado contra entrega, `getDeliveryOptions`, `getDeliverySettlement` y los códigos `delivery_balance_insufficient`, `delivery_settlement_unavailable` y `delivery_settlement_store_conflict`; `cod_amount` sin ese cobro no mueve dinero. Prompt, skill, Retiros y Estado de cuenta al día.
-- Pendiente: refrescar `static/openapi` cuando el API esté desplegado.
+- OpenAPI del Core refrescada a PRODv5.236.0: suma las dos operaciones y los errores nuevos del despacho.
 
 ## [Unreleased] — Autoridad
 

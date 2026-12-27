@@ -29,6 +29,10 @@ plataforma; apagada, `403` con `data.code` `prospecting_disabled`.
    tercero real, sólo con confirmación del desarrollador y con el objetivo en modo real.
 6. Un `409` trae `data.code`; los topes diarios son `prospecting_daily_cap`, no `429`.
 
+Objetivos con tipo (fichas en columnas propias): `POST /api/v1/prospecting/goal-types` y `.../tracked-goals`. Con la
+plantilla `search_opportunities`, `POST .../goals/{goalId}/records/measurements` guarda cifras de búsquedas sin cambiar
+la columna ni las notas de una ficha; envíe sólo lo que midió, porque `null` borra.
+
 Con el servidor MCP (toolset `prospecting`): objetivos, preparación, embudo, métricas y prospectos sin datos de
 contacto; alta e importación de prospectos. El MCP no aprueba, envía, marca enviado, cambia el modo, traspasa,
 excluye empresas ni lee datos de contacto.

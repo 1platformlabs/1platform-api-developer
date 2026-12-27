@@ -22,9 +22,9 @@ Autoridad mide y propone. No garantiza un puesto en el buscador: eso lo decide e
 
 ## Cómo funciona
 
-1. Lea las opciones con `GET /authority/options`: países, idiomas, redes, precios por revisión, el máximo de marcas y los objetivos de Prospección y espacios de Redes que puede elegir.
+1. Lea las opciones con `GET /authority/options`: países, idiomas, redes, precios por revisión, el máximo de marcas, los objetivos de Prospección y espacios de Redes que puede elegir, y quién puede recibir las tareas.
 2. Cree la **marca** con `POST /authority/watches`: el nombre a buscar (`keyword`), la dirección de su sitio (`primary_url`) y de uno a tres mercados (`markets`, país e idioma).
-3. **Compruebe su dominio.** La marca trae en `primary_proof.record` un registro TXT. Agréguelo en su DNS y llame a `POST /authority/watches/{watch_id}/domains/verify` con `host`. Sin esa prueba no se escribe a nadie en su nombre.
+3. **Compruebe su dominio.** La marca trae en `primary_proof.record` un registro TXT. Agréguelo en su DNS y llame a `POST /authority/watches/{watch_id}/domains/verify` con `host`. Si el dominio se administra en esta misma cuenta, el registro se crea y se comprueba solo. Sin esa prueba no se escribe a nadie en su nombre.
 4. Pida una **revisión** con `POST /authority/watches/{watch_id}/checks`. Se cobra del saldo y corre en segundo plano: responde `202` con la revisión en `queued`.
 5. Siga la revisión con `GET /authority/watches/{watch_id}/checks` y la evolución con `GET /authority/watches/{watch_id}/history`.
 6. Revise las **páginas** encontradas con `GET /authority/watches/{watch_id}/mentions` y las **acciones** propuestas con `GET /authority/watches/{watch_id}/actions`.
@@ -35,7 +35,7 @@ Autoridad mide y propone. No garantiza un puesto en el buscador: eso lo decide e
 - Las credenciales y los dos tokens de [Inicio rápido](/docs/saas/1platform-api/inicio-rapido): `Authorization: Bearer ak-…` y `x-user-token: sk-…`.
 - Autoridad habilitada en su espacio de trabajo y en la cuenta; si no, `403`.
 - Saldo disponible para las revisiones.
-- Acceso al DNS de su dominio, para comprobar que es suyo.
+- Acceso al DNS de su dominio, para comprobar que es suyo. No hace falta si el dominio se administra en esta cuenta.
 - Para escribir a otros sitios, un objetivo de [Prospección](/docs/saas/1platform-api/prospeccion) que `GET /authority/options` devuelva con `eligible: true`.
 
 ## Revisiones y precio {#revisiones}
@@ -78,6 +78,10 @@ Cada página trae su tipo en `kind`: `own` (suya), `links_us` (ya la enlaza), `l
 | `own_post` | Publica en sus redes un texto con el enlace a su sitio, de 280 caracteres como máximo contando el enlace |
 | `own_page` · `review_request` · `legacy_redirect` | Tareas para una persona |
 | `brand_reply` · `lookalike_report` | Se crean desde una página con `POST /authority/mentions/{mention_id}/actions` y siempre las hace una persona |
+
+Lo que hace una persona llega como tarea a quien agregó la marca. Para que lo reciba otra, envíe `task_assignee_id` al crear o editar la marca, con un `id` de `task_assignees` (en `GET /authority/options`). Una persona que no está en esa lista responde `422` `authority_invalid_target`; con `null` vuelve a quien agregó la marca.
+
+`own_post` publica sólo en la cuenta conectada que coincide con un perfil de `profiles`. Si en una red no coincide ninguna, o coinciden dos, ahí no se publica. Declare los perfiles de la marca antes de aprobar publicaciones.
 
 Reglas que siempre se cumplen:
 

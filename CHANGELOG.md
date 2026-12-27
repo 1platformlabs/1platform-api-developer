@@ -2,6 +2,10 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Secciones de un directorio
+
+- Directorio de negocios explica `sections` (`open_now`, `quick_answers`, `distance`), lo que agregan a la lectura pública (`timezone`, `distance_m`) y `fact_sources` en la importación. Prompt y skill al día.
+
 ## [Unreleased] — Contra entrega con saldo
 
 - Envíos explica el cobro del envío al saldo retirable, el abono de lo cobrado contra entrega, `getDeliveryOptions`, `getDeliverySettlement` y los códigos `delivery_balance_insufficient`, `delivery_settlement_unavailable` y `delivery_settlement_store_conflict`; `cod_amount` sin ese cobro no mueve dinero. Prompt, skill, Retiros y Estado de cuenta al día.

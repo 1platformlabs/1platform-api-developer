@@ -41,12 +41,13 @@ curl -X PATCH "$BASE_URL/users/websites/$WEBSITE_ID/modules" \
 | `categories` | Hasta 40, con `id` estable (forma parte de la dirección) y `name` |
 | `fields` | Hasta 20 campos propios; `key` estable, `type` `text`, `boolean` o `list`, y `required` |
 | `sources` | Hasta 10 fuentes; las fichas apuntan a su `id` |
+| `sections` | Secciones opcionales de las páginas; todas apagadas si no las envía. Consulte [Secciones opcionales](#secciones-opcionales) |
 
 Reglas: `base` no puede coincidir con una dirección que el sitio ya usa (`422` `site_module_invalid`); cambiarlo después de haber publicado una ficha responde `409` `site_directory_base_locked`; quitar una categoría, un campo o una fuente que alguna ficha todavía usa, **cambiar el tipo de un campo** que las fichas ya llenaron, o enviar `"directory": null` con fichas publicadas, responde `409` `site_directory_in_use` (apague el directorio con `enabled: false` en su lugar).
 
-### Cambiar sólo categorías, campos y fuentes
+### Cambiar sólo categorías, campos, fuentes y secciones
 
-`PATCH /users/websites/{website_id}/directory/structure` cambia esas tres listas y nada más: el encendido, la dirección, los anuncios y la tienda destacada quedan como estaban. Una lista que no envía (o que vale `null`) no se toca; una lista que envía reemplaza a la anterior completa, y `[]` la vacía.
+`PATCH /users/websites/{website_id}/directory/structure` cambia esas cuatro listas y nada más: el encendido, la dirección, los anuncios y la tienda destacada quedan como estaban. Una lista que no envía (o que vale `null`) no se toca; una lista que envía reemplaza a la anterior completa, y `[]` la vacía.
 
 ```bash
 curl -X PATCH "$BASE_URL/users/websites/$WEBSITE_ID/directory/structure" \
@@ -57,6 +58,28 @@ curl -X PATCH "$BASE_URL/users/websites/$WEBSITE_ID/directory/structure" \
 ```
 
 Responde `200` con el directorio como quedó. Valen las mismas reglas: quitar algo que una ficha usa responde `409` `site_directory_in_use`.
+
+### Secciones opcionales
+
+Cada sitio enciende las que quiere en `sections`. Sólo usan datos que las fichas ya tienen:
+
+| Valor | Qué agrega |
+|---|---|
+| `open_now` | «Abierto ahora» o «Cerrado ahora» en cada ficha, y un botón que deja a la vista sólo lo abierto de esa página. Se calcula con el horario publicado y la zona horaria del lugar. Un día sin horario, o un lugar cuya zona no se conoce, no muestra nada |
+| `quick_answers` | Preguntas frecuentes sobre horario, dirección, contacto y campos propios, respondidas con los datos de la ficha, su fuente y su fecha. Las preguntas que escribió el dueño van primero |
+| `distance` | Las opciones cercanas se ordenan por distancia en línea recta, hasta 15 km y dentro de sus categorías. Necesita `lat` y `lng` en las fichas |
+
+```bash
+curl -X PATCH "$BASE_URL/users/websites/$WEBSITE_ID/directory/structure" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"sections": ["open_now", "quick_answers", "distance"]}'
+```
+
+`"sections": []` las apaga todas. En `PATCH /users/websites/{website_id}/modules`, omitir `sections` las deja como estaban.
+
+En la lectura pública, el directorio devuelve `sections`. Con `open_now`, cada ficha trae `timezone` (por ejemplo `America/Tijuana`, o `null` si no se conoce); con `distance`, cada opción de `nearby` ordenada por distancia trae `distance_m`, en metros.
 
 ## Paso 2 — Importar fichas con prueba previa
 
@@ -79,7 +102,7 @@ curl -X POST "$BASE_URL/users/websites/$WEBSITE_ID/directory/listings/import" \
 
 Cada fila de `data.rows` trae `index`, `result` (`created`, `updated`, `unchanged` o `rejected`), `listing_id`, `name`, `quality`, `reason` y `detail`; `data.summary` cuenta cada resultado y `data.dry_run` repite el modo. En este ejemplo, la primera fila se crearía con nivel `partial` y la segunda se rechaza con `reason: "missing_name"` y `detail: "name: required"`.
 
-Una fila tiene `name`, `state`, `city`, `source` (el `id` de una de las fuentes) y `checked_at` (`AAAA-MM-DD`) obligatorios. Opcionales: `external_id`, `category` (ids separados por `|`), `address`, `lat`, `lng`, `phone`, `phone2`, `whatsapp`, `website` (sólo `https`), `hours` (`mon-fri 09:00-18:00; sat 09:00-13:00; sun 24h`), `description`, `status` (`draft` o `published`; `published` si falta) y `attributes` con los valores de los campos propios, por `key`.
+Una fila tiene `name`, `state`, `city`, `source` (el `id` de una de las fuentes) y `checked_at` (`AAAA-MM-DD`) obligatorios. Opcionales: `external_id`, `category` (ids separados por `|`), `address`, `lat`, `lng`, `phone`, `phone2`, `whatsapp`, `website` (sólo `https`), `hours` (`mon-fri 09:00-18:00; sat 09:00-13:00; sun 24h`), `description`, `status` (`draft` o `published`; `published` si falta) `attributes` con los valores de los campos propios, por `key`, y `fact_sources` cuando algún dato viene de otra fuente: `{"location": "denue"}` dice que las coordenadas salieron de `denue` y el resto de `source`.
 
 Para importar una fotografía use la columna `photo` con la dirección HTTPS de la imagen (hasta 500 caracteres). Puede describir lo que se ve en `photo_alt` (hasta 160 caracteres). Si envía la descripción, incluya también la dirección de la foto. Use imágenes que tenga permiso de publicar.
 
@@ -88,7 +111,7 @@ Para importar una fotografía use la columna `photo` con la dirección HTTPS de 
 - **No pisa lo que editó a mano.** Los campos que el dueño cambió (`locked_fields`) se conservan al reimportar.
 - **Cada dato guarda su fuente y fecha.** `facts` apunta, por campo, a la fuente y al día de comprobación.
 
-Motivos de rechazo (`reason`): `missing_name`, `missing_state`, `missing_city`, `missing_source`, `unknown_source`, `invalid_checked_at`, `invalid_status`, `forbidden_state`, `missing_identity`, `unknown_category`, `unknown_field`, `invalid_field_value`, `invalid_hours`, `invalid_<campo>`, `invalid_attributes`, `unknown_column` (una columna que la importación no tiene), `row_too_large` (una fila de más de 8,000 caracteres), `listing_limit` (el directorio admite 20,000 fichas), `conflict` (la ficha cambió durante la importación; repita la fila) y `slug_unavailable`. Un problema de una fila, incluidas las columnas de más o de menos y los valores demasiado largos o del tipo equivocado (`invalid_<campo>`, por ejemplo `invalid_name`, `invalid_phones` o `invalid_lat`), rechaza esa fila y nunca el lote. Una petición de más de 2 MB responde `422` `site_listing_invalid`; con un cuerpo que no cumple el esquema (por ejemplo, más de 200 filas) responde el `422` de validación de la API.
+Motivos de rechazo (`reason`): `missing_name`, `missing_state`, `missing_city`, `missing_source`, `unknown_source`, `invalid_checked_at`, `invalid_status`, `forbidden_state`, `missing_identity`, `unknown_category`, `unknown_field`, `invalid_field_value`, `invalid_hours`, `invalid_<campo>`, `invalid_attributes`, `invalid_fact_sources` (nombra un dato que la fila no trae), `unknown_column` (una columna que la importación no tiene), `row_too_large` (una fila de más de 8,000 caracteres), `listing_limit` (el directorio admite 20,000 fichas), `conflict` (la ficha cambió durante la importación; repita la fila) y `slug_unavailable`. Un problema de una fila, incluidas las columnas de más o de menos y los valores demasiado largos o del tipo equivocado (`invalid_<campo>`, por ejemplo `invalid_name`, `invalid_phones` o `invalid_lat`), rechaza esa fila y nunca el lote. Una petición de más de 2 MB responde `422` `site_listing_invalid`; con un cuerpo que no cumple el esquema (por ejemplo, más de 200 filas) responde el `422` de validación de la API.
 
 ## Paso 3 — Revisar la calidad
 

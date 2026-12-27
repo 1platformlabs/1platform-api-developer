@@ -28,17 +28,51 @@ import PromptParaAgente from '@site/src/components/PromptParaAgente';
    Un envío con mensajería que puede estar saliendo en ese momento (`cancel_blocked_reason: courier_cancellation_unavailable`) responde `503`: reintente cuando ya figure como despachado. Un envío `delivered`, `failed` o `cancelled` responde `409`.
 5. Para el destinatario existe un **rastreo público**: `GET /deliveries/tracking/{handle}` no lleva credenciales. El `handle` viene en el envío (`tracking_handle`) y es una derivación firmada, no el número de guía. La respuesta muestra sólo lo que el destinatario puede ver: estado, línea de tiempo, nombre del comercio y nombre de pila del destinatario, sin dirección, teléfono, coordenadas ni precio. Un `handle` inválido y un envío inexistente responden el mismo `404`. Cuando el envío termina, la respuesta trae `expires_at` (por defecto, 7 días después de terminar); el enlace sigue funcionando hasta ese momento y después responde `410` `tracking_expired`.
 
-Estados: `draft`, `quoted`, `dispatched`, `picked_up`, `delivered`, `failed`, `cancelled`. El campo `fee` es una referencia informativa y no genera ningún cobro. En Envíos, el código de error viaja dentro de `data` (`data.code`), no en la raíz de la respuesta.
+Estados: `draft`, `quoted`, `dispatched`, `picked_up`, `delivered`, `failed`, `cancelled`. El campo `fee` es una referencia informativa y no genera ningún cobro; el costo de la mensajería se cobra aparte, sólo en los espacios de trabajo que se describen en [Cobro del envío y abono de lo cobrado](#cobro-del-envio). En Envíos, el código de error viaja dentro de `data` (`data.code`), no en la raíz de la respuesta.
 
 ## Pago contra entrega
 
-Un envío con mensajería puede llevar un monto que el mensajero cobra al destinatario al entregar (`cod_amount`, en la moneda del espacio de trabajo). Sólo se acepta si su espacio de trabajo tiene el pago contra entrega habilitado; si no, responde `409` `delivery_cod_not_allowed`.
+Un envío con mensajería puede llevar un monto que el mensajero cobra al destinatario al entregar (`cod_amount`, en la moneda del espacio de trabajo). Se indica al crear el envío. Sólo se acepta si su espacio de trabajo tiene el pago contra entrega habilitado; si no, responde `409` `delivery_cod_not_allowed`.
+
+⚠️ Que el monto se acepte no significa que la plataforma le abone lo cobrado. Si su espacio de trabajo no cobra los envíos (`shipping_charged: false`), `cod_amount` llega a la mensajería y **no mueve dinero en su cuenta**: la liquidación de ese efectivo queda fuera de esta API.
 
 - **El límite lo pone cada mensajero.** No hay un tope fijo de la plataforma: cada mensajero de la ruta cobra montos dentro de su propio rango. Al cotizar, sólo quedan los mensajeros que cobran ese monto, y el precio de la cotización ya incluye el costo de cobrarlo. Si ninguno lo cobra, la cotización responde `409` `delivery_cod_not_allowed`. El monto debe ser mayor que `0`; un monto fuera de lo razonable se rechaza con `422`.
 - **Pregunte antes de ofrecerlo.** `POST /businesses/{businessId}/deliveries/cod-availability` responde si al menos un mensajero de la ruta cobra el monto, sin crear ni guardar nada. Envíe la sucursal (`branch_id`), el destino (`dropoff` con los códigos del catálogo), el peso (`weight_grams`) y el monto (`cod_amount`). La respuesta dice si alguno lo cobra (`available`), cuántos (`courier_count`) y qué rangos aceptan (`accepted_ranges`); la forma exacta está en la [Referencia de API → Deliveries](/api-reference/1platform-api#tag/deliveries).
 
   `accepted_ranges` es la unión exacta de los rangos que cobran los mensajeros de la ruta, sea cual sea el monto consultado: si el total cambia después (un descuento, un cupón), puede compararlo contra esos rangos sin volver a preguntar. La respuesta trae sólo montos, sin nombres ni comisiones de mensajeros. Si ningún mensajero cobra en efectivo en esa ruta, responde `200` con `available: false` y `accepted_ranges: []`.
 - **Cualquier respuesta que no sea 2xx significa «no lo ofrezca».** Una mensajería caída, inalcanzable o que rechaza la credencial del espacio de trabajo responde `503`, nunca `available: false`: no la interprete como un sí ni como un no definitivo.
+
+## Cobro del envío y abono de lo cobrado {#cobro-del-envio}
+
+Un espacio de trabajo puede tener encendido el cobro de sus envíos por mensajería. Pregúntelo con `GET /businesses/{businessId}/deliveries/options` (`getDeliveryOptions`). Responde dos indicadores y la moneda del saldo (`currency`):
+
+- `shipping_charged`: **todo** despacho con mensajería, lleve o no un monto a cobrar, toma el costo del envío de su [saldo retirable](/docs/saas/1platform-api/retiros), en quetzales. La flota propia nunca se cobra.
+- `cod_available`: el envío puede llevar `cod_amount` y lo cobrado se abona a ese mismo saldo. Si es `false`, no lo ofrezca.
+
+Antes de despachar, muestre las cifras con `GET /businesses/{businessId}/deliveries/{deliveryId}/settlement` (`getDeliverySettlement`).
+
+Los montos son texto decimal. `cod_amount` es lo que cobra la mensajería; `charge_amount` es el precio de la cotización, con el costo de cobrar en efectivo incluido; hasta que cotice, `charge_amount`, `net_amount` y `sufficient` valen `null`. `net_amount` es lo cobrado menos el envío. `sufficient` dice si su saldo alcanza: el saldo en sí no viaja. `applies: false` significa que ese envío no se cobra. `blocked_reason` trae el código por el que no se puede despachar. No calcule estas cifras por su cuenta. Un monto a cobrar menor que el envío se acepta: compare ambos antes de despachar.
+
+### Cuándo se cobra, cuándo se devuelve y cuándo se abona {#cuando-se-mueve-el-dinero}
+
+| Momento | Qué pasa en el saldo |
+|---|---|
+| Al despachar con mensajería | Sale el envío (`delivery_charge`), antes de llamar a la mensajería. Si la mensajería rechaza el envío, se devuelve |
+| El envío se cancela | Se devuelve (`delivery_charge_reversal`) |
+| La entrega falla | No se devuelve: usted asume el envío |
+| El envío se entrega | Se abona lo cobrado (`delivery_cod_credit`), pasada la espera que tenga su espacio de trabajo. `credit_expected_at` dice cuándo |
+
+`charge_state` sigue el cobro del envío: `open`, `kept`, `reversed` o `review`. `cod_state` sigue lo cobrado: `none`, `pending`, `credited`, `void` o `review`. `review` significa que el equipo de la plataforma revisa el caso. Cada movimiento aparece en `GET /users/cash-out/movements` con su `delivery_id`.
+
+El dinero sale de su saldo retirable, no del saldo de uso: necesita haber cobrado antes, por ejemplo con un [link de pago](/docs/saas/1platform-api/links-de-pago). Quien puede despachar en el comercio gasta el saldo del dueño.
+
+### Errores del despacho {#errores-del-cobro}
+
+| Código en `data.code` | Qué significa |
+|---|---|
+| `422` `delivery_balance_insufficient` | El saldo retirable no cubre el envío. No se llamó a la mensajería ni se cobró nada |
+| `409` `delivery_settlement_unavailable` | El espacio cobra los envíos y este comercio todavía no puede usarlos |
+| `409` `delivery_settlement_store_conflict` | La cuenta tiene una tienda en línea, que liquida sus envíos aparte. Despáchelos desde la tienda |
 
 ## Qué necesita {#qué-necesitas}
 
@@ -57,6 +91,8 @@ Un envío con mensajería puede llevar un monto que el mensajero cobra al destin
 | `GET /businesses/{businessId}/deliveries/{deliveryId}` | Un envío con su línea de tiempo |
 | `PATCH /businesses/{businessId}/deliveries/{deliveryId}` | Editar un envío en `draft` |
 | `POST /businesses/{businessId}/deliveries/cod-availability` | Saber si algún mensajero cobra un monto contra entrega, sin crear nada |
+| `GET /businesses/{businessId}/deliveries/options` | Saber si puede cobrar contra entrega y si los envíos se cobran |
+| `GET /businesses/{businessId}/deliveries/{deliveryId}/settlement` | Lo que un envío cobra, lo que deja y en qué estado está |
 | `POST /businesses/{businessId}/deliveries/{deliveryId}/quote` | Cotizar con la mensajería |
 | `POST /businesses/{businessId}/deliveries/{deliveryId}/return-to-draft` | Retirar la cotización y volver a `draft` |
 | `POST /businesses/{businessId}/deliveries/{deliveryId}/dispatch` | Despachar con flota propia o con la mensajería |

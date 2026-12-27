@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.239.0"
+    "version": "PRODv5.241.0"
   },
   "servers": [
     {
@@ -13777,8 +13777,8 @@
         "tags": [
           "Websites"
         ],
-        "summary": "Set the categories, fields and sources of a directory (owner)",
-        "description": "Only these three lists: it cannot switch the directory on or off, change its address or names, nor touch ads or the store. Each list you send replaces the current one whole, so read it first and send every item you want to keep; the lists you leave out stay as they are. A category, field or source that listings still use cannot be removed (409 `site_directory_in_use`). It shows on the site within two minutes.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (the site's owner).",
+        "summary": "Set the categories, fields, sources and optional parts of a directory (owner)",
+        "description": "Only these lists: it cannot switch the directory on or off, change its address or names, nor touch ads or the store. Each list you send replaces the current one whole, so read it first and send every item you want to keep; the lists you leave out stay as they are. A category, field or source that listings still use cannot be removed (409 `site_directory_in_use`). `sections` switches on the optional parts of the pages. It shows on the site within two minutes.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (the site's owner).",
         "operationId": "updateWebsiteDirectoryStructure",
         "security": [
           {
@@ -13839,6 +13839,9 @@
                     "name": "Directorio oficial de unidades económicas",
                     "url": "https://ejemplo.gob.mx/"
                   }
+                ],
+                "sections": [
+                  "open_now"
                 ]
               }
             }
@@ -13873,6 +13876,9 @@
                         "name": "Directorio oficial de unidades económicas",
                         "url": "https://ejemplo.gob.mx/"
                       }
+                    ],
+                    "sections": [
+                      "open_now"
                     ]
                   },
                   "msg": "Directory structure updated"
@@ -132331,7 +132337,7 @@
           "Sites"
         ],
         "summary": "Read how a site's directory is organised (public)",
-        "description": "Its address, the names it gives things, the custom fields, the sources, and the states, cities and categories that have listings, with how many (`complete` counts the ones that are indexed). Only published listings count.\n\n- **Auth:** none.\n- 404 when the site is not published or has no directory on.",
+        "description": "Its address, the names it gives things, the custom fields, the sources, and the states, cities and categories that have listings, with how many (`complete` counts the ones that are indexed). `sections` names the optional parts its owner switched on. Only published listings count.\n\n- **Auth:** none.\n- 404 when the site is not published or has no directory on.",
         "operationId": "getSiteDirectory",
         "parameters": [
           {
@@ -132386,6 +132392,9 @@
                         "name": "Directorio oficial",
                         "url": "https://ejemplo.gob.mx/"
                       }
+                    ],
+                    "sections": [
+                      "open_now"
                     ],
                     "states": [
                       {
@@ -132459,7 +132468,7 @@
           "Sites"
         ],
         "summary": "List the listings of a state, a city or a category, or search them (public)",
-        "description": "24 per page, ordered by state, city and name. `q` finds the start of words of the name, city and categories, ignoring accents (3 letters at least per word; a query with none finds nothing). `complete_total` is how many of `total` are complete. Inside a state or city, `categories` counts what is there.\n\n- **Auth:** none.\n- 404 `site_listing_not_found` when the state, city or category has no published listings.",
+        "description": "24 per page, ordered by state, city and name. `q` finds the start of words of the name, city and categories, ignoring accents (3 letters at least per word; a query with none finds nothing). `complete_total` is how many of `total` are complete. Inside a state or city, `categories` counts what is there. With the `open_now` part on, every listing carries its `timezone`.\n\n- **Auth:** none.\n- 404 `site_listing_not_found` when the state, city or category has no published listings.",
         "operationId": "listSiteDirectoryListings",
         "parameters": [
           {
@@ -132818,7 +132827,7 @@
           "Sites"
         ],
         "summary": "Read one listing with its nearby alternatives (public)",
-        "description": "Looked up by its slug alone: if the state or city of the address you came by is no longer the listing's, redirect to the one the answer carries. `nearby` has up to 5 published listings: same category and city first, then the city, then the state.\n\n- **Auth:** none.\n- 404 when it does not exist or is not published.",
+        "description": "Looked up by its slug alone: if the state or city of the address you came by is no longer the listing's, redirect to the one the answer carries. `nearby` has up to 5 published listings: same category and city first, then the city, then the state. With the `distance` part on, the nearest of its categories come first, each with `distance_m`. With `open_now`, every listing carries `timezone`, or null when it is not known.\n\n- **Auth:** none.\n- 404 when it does not exist or is not published.",
         "operationId": "getSiteDirectoryListing",
         "parameters": [
           {
@@ -190952,7 +190961,7 @@
           "Platform Admin"
         ],
         "summary": "Approve or reject a publisher's site (staff)",
-        "description": "Approves or rejects a site. A rejection needs a `reason`, which the requester sees. Repeating the same decision answers 200; the opposite one is a 409.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "description": "Approves or rejects a site. A site that is already approved can also be rejected: its links stop sending visits to campaigns and the visits it already sent stop earning. A rejection needs a `reason`, which the requester sees. Repeating the same decision answers 200; the opposite one is a 409.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
         "operationId": "decideTraffiqSite",
         "security": [
           {
@@ -191430,6 +191439,167 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/accounts/{account_id}/sites": {
+      "get": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "List a publisher's sites (staff)",
+        "description": "Every site the publisher submitted, newest first, whatever its status. An approved one can be taken out with a `reject` decision.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "listTraffiqSites",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Account id",
+              "examples": [
+                "acc_01"
+              ],
+              "title": "Account Id"
+            },
+            "description": "Account id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sites",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqSiteList_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "id": "site_01",
+                        "host": "blog.example.com",
+                        "publisher": {
+                          "id": "acc_01",
+                          "name": "Blog de Ana"
+                        },
+                        "status": "pending",
+                        "created_at": "2026-12-28T15:04:05Z"
+                      }
+                    ]
+                  },
+                  "msg": "Sites retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The request failed validation, or the ad network service rejected it: `platform_traffiq_validation_failed`",
+            "x-error-codes": [
+              "platform_traffiq_validation_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
           },
           "429": {
             "description": "Too many requests",
@@ -191969,6 +192139,1609 @@
             "description": "Conflicts with the current state: `platform_traffiq_funds_spent`",
             "x-error-codes": [
               "platform_traffiq_funds_spent"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The request failed validation, or the ad network service rejected it: `platform_traffiq_validation_failed`",
+            "x-error-codes": [
+              "platform_traffiq_validation_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/payouts": {
+      "get": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "List an ad network's withdrawals (staff)",
+        "description": "Up to 100 withdrawals of publishers: the ones waiting for somebody first, then the latest. The amount left the publisher's balance when it was requested.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "listTraffiqPayouts",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The withdrawals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqPayoutList_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "id": "pay_01",
+                        "amount_cents": 5000,
+                        "status": "requested",
+                        "publisher": {
+                          "id": "acc_01",
+                          "name": "Blog de Ana"
+                        },
+                        "balance_cents": 3400,
+                        "method": {
+                          "id": "pmt_01",
+                          "kind": "bank",
+                          "holder": "Ana Pérez",
+                          "detail": "Banco Uno ····1234",
+                          "verified_at": "2026-12-28T15:04:05Z",
+                          "created_at": "2026-12-28T15:04:05Z"
+                        },
+                        "created_at": "2026-12-28T15:04:05Z",
+                        "updated_at": "2026-12-28T15:04:05Z"
+                      }
+                    ]
+                  },
+                  "msg": "Withdrawals retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/payout-methods/{method_id}/verify": {
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Verify where a publisher is paid (staff)",
+        "description": "Records that staff checked the account with the publisher. Nothing is approved without it, and a method the publisher changes has to be verified again. Repeating it changes nothing.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "verifyTraffiqPayoutMethod",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "method_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Payment method id",
+              "examples": [
+                "pmt_01"
+              ],
+              "title": "Method Id"
+            },
+            "description": "Payment method id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The verified method",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqPayoutMethod_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "pmt_01",
+                    "kind": "bank",
+                    "holder": "Ana Pérez",
+                    "detail": "Banco Uno ····1234",
+                    "verified_at": "2026-12-28T15:04:05Z",
+                    "created_at": "2026-12-28T15:04:05Z"
+                  },
+                  "msg": "Payment method verified"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Conflicts with the current state: `platform_traffiq_payout_moved`",
+            "x-error-codes": [
+              "platform_traffiq_payout_moved"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/payouts/{payout_id}/approve": {
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Approve a withdrawal (staff)",
+        "description": "Approves a requested withdrawal, so it can be paid. It moves no money: the payment is made outside and recorded afterwards. Needs an active network, a verified method and a balance that is not below zero.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "approveTraffiqPayout",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "payout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Withdrawal id",
+              "examples": [
+                "pay_01"
+              ],
+              "title": "Payout Id"
+            },
+            "description": "Withdrawal id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The approved withdrawal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqPayout_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "pay_01",
+                    "amount_cents": 5000,
+                    "status": "approved",
+                    "publisher": {
+                      "id": "acc_01",
+                      "name": "Blog de Ana"
+                    },
+                    "balance_cents": 3400,
+                    "method": {
+                      "id": "pmt_01",
+                      "kind": "bank",
+                      "holder": "Ana Pérez",
+                      "detail": "Banco Uno ····1234",
+                      "verified_at": "2026-12-28T15:04:05Z",
+                      "created_at": "2026-12-28T15:04:05Z"
+                    },
+                    "created_at": "2026-12-28T15:04:05Z",
+                    "updated_at": "2026-12-28T15:04:05Z"
+                  },
+                  "msg": "Withdrawal approved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Conflicts with the current state: `platform_traffiq_payout_moved`, `platform_traffiq_method_not_verified`, `platform_traffiq_low_balance`, `platform_traffiq_not_ready`",
+            "x-error-codes": [
+              "platform_traffiq_payout_moved",
+              "platform_traffiq_method_not_verified",
+              "platform_traffiq_low_balance",
+              "platform_traffiq_not_ready"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/payouts/{payout_id}/reject": {
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Reject a withdrawal (staff)",
+        "description": "Rejects a withdrawal that was not approved yet. The amount goes back to the publisher's balance. Repeating it changes nothing.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "rejectTraffiqPayout",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "payout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Withdrawal id",
+              "examples": [
+                "pay_01"
+              ],
+              "title": "Payout Id"
+            },
+            "description": "Withdrawal id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraffiqReasonRequest"
+              },
+              "example": {
+                "reason": "El nombre no coincide con la cuenta."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rejected withdrawal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqPayout_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "pay_01",
+                    "amount_cents": 5000,
+                    "status": "rejected",
+                    "publisher": {
+                      "id": "acc_01",
+                      "name": "Blog de Ana"
+                    },
+                    "balance_cents": 3400,
+                    "method": {
+                      "id": "pmt_01",
+                      "kind": "bank",
+                      "holder": "Ana Pérez",
+                      "detail": "Banco Uno ····1234",
+                      "verified_at": "2026-12-28T15:04:05Z",
+                      "created_at": "2026-12-28T15:04:05Z"
+                    },
+                    "created_at": "2026-12-28T15:04:05Z",
+                    "updated_at": "2026-12-28T15:04:05Z",
+                    "note": "El nombre no coincide con la cuenta."
+                  },
+                  "msg": "Withdrawal rejected"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Conflicts with the current state: `platform_traffiq_payout_moved`",
+            "x-error-codes": [
+              "platform_traffiq_payout_moved"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The request failed validation, or the ad network service rejected it: `platform_traffiq_validation_failed`",
+            "x-error-codes": [
+              "platform_traffiq_validation_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/payouts/{payout_id}/paid": {
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Record that a withdrawal was paid (staff)",
+        "description": "Records a payment already sent outside Trafilink; it sends no money. The same `reference` again answers 200 and changes nothing; one that belongs to another withdrawal is a 409.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "recordTraffiqPayoutPaid",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "payout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Withdrawal id",
+              "examples": [
+                "pay_01"
+              ],
+              "title": "Payout Id"
+            },
+            "description": "Withdrawal id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraffiqPayoutPaidRequest"
+              },
+              "example": {
+                "reference": "TRF-000456"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The paid withdrawal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqPayout_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "pay_01",
+                    "amount_cents": 5000,
+                    "status": "paid",
+                    "publisher": {
+                      "id": "acc_01",
+                      "name": "Blog de Ana"
+                    },
+                    "balance_cents": 3400,
+                    "method": {
+                      "id": "pmt_01",
+                      "kind": "bank",
+                      "holder": "Ana Pérez",
+                      "detail": "Banco Uno ····1234",
+                      "verified_at": "2026-12-28T15:04:05Z",
+                      "created_at": "2026-12-28T15:04:05Z"
+                    },
+                    "created_at": "2026-12-28T15:04:05Z",
+                    "updated_at": "2026-12-28T15:04:05Z",
+                    "reference": "TRF-000456"
+                  },
+                  "msg": "Payment recorded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Conflicts with the current state: `platform_traffiq_payout_moved`, `platform_traffiq_reference_used`",
+            "x-error-codes": [
+              "platform_traffiq_payout_moved",
+              "platform_traffiq_reference_used"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The request failed validation, or the ad network service rejected it: `platform_traffiq_validation_failed`",
+            "x-error-codes": [
+              "platform_traffiq_validation_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/payouts/{payout_id}/failed": {
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Record that the payment of a withdrawal failed (staff)",
+        "description": "Closes an approved withdrawal whose payment did not go through. The amount goes back to the publisher's balance. Repeating it changes nothing.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "recordTraffiqPayoutFailed",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "payout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Withdrawal id",
+              "examples": [
+                "pay_01"
+              ],
+              "title": "Payout Id"
+            },
+            "description": "Withdrawal id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraffiqReasonRequest"
+              },
+              "example": {
+                "reason": "El nombre no coincide con la cuenta."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The failed withdrawal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqPayout_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "pay_01",
+                    "amount_cents": 5000,
+                    "status": "failed",
+                    "publisher": {
+                      "id": "acc_01",
+                      "name": "Blog de Ana"
+                    },
+                    "balance_cents": 3400,
+                    "method": {
+                      "id": "pmt_01",
+                      "kind": "bank",
+                      "holder": "Ana Pérez",
+                      "detail": "Banco Uno ····1234",
+                      "verified_at": "2026-12-28T15:04:05Z",
+                      "created_at": "2026-12-28T15:04:05Z"
+                    },
+                    "created_at": "2026-12-28T15:04:05Z",
+                    "updated_at": "2026-12-28T15:04:05Z",
+                    "note": "El banco devolvió el pago."
+                  },
+                  "msg": "Failure recorded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Conflicts with the current state: `platform_traffiq_payout_moved`",
+            "x-error-codes": [
+              "platform_traffiq_payout_moved"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The request failed validation, or the ad network service rejected it: `platform_traffiq_validation_failed`",
+            "x-error-codes": [
+              "platform_traffiq_validation_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/disputes": {
+      "get": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "List an ad network's disputes (staff)",
+        "description": "Up to 100 disputes of advertisers: the open ones first, then the latest.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "listTraffiqDisputes",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The disputes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqDisputeList_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "id": "dsp_01",
+                        "sale_id": "S-1042",
+                        "campaign_name": "Membresía VIP",
+                        "cost_cents": 500,
+                        "advertiser": {
+                          "id": "acc_01",
+                          "name": "Blog de Ana"
+                        },
+                        "publisher": {
+                          "id": "acc_01",
+                          "name": "Blog de Ana"
+                        },
+                        "reason": "Es una compra de mi equipo.",
+                        "status": "open",
+                        "created_at": "2026-12-28T15:04:05Z"
+                      }
+                    ]
+                  },
+                  "msg": "Disputes retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/disputes/{dispute_id}/decision": {
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Decide a dispute (staff)",
+        "description": "`uphold` gives the sale back; `reject` leaves it charged. Repeating the same decision answers 200; the opposite one is a 409. Giving a sale back returns the full price to the advertiser, the network's fee included, and takes the earnings from the publisher, whose balance can go below zero.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "decideTraffiqDispute",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "dispute_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Dispute id",
+              "examples": [
+                "dsp_01"
+              ],
+              "title": "Dispute Id"
+            },
+            "description": "Dispute id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraffiqDisputeDecisionRequest"
+              },
+              "example": {
+                "reason": "El nombre no coincide con la cuenta.",
+                "decision": "uphold"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The decided dispute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqDispute_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "dsp_01",
+                    "sale_id": "S-1042",
+                    "campaign_name": "Membresía VIP",
+                    "cost_cents": 500,
+                    "advertiser": {
+                      "id": "acc_01",
+                      "name": "Blog de Ana"
+                    },
+                    "publisher": {
+                      "id": "acc_01",
+                      "name": "Blog de Ana"
+                    },
+                    "reason": "Es una compra de mi equipo.",
+                    "status": "upheld",
+                    "created_at": "2026-12-28T15:04:05Z",
+                    "note": "Es una compra del propio anunciante.",
+                    "decided_at": "2026-12-29T09:00:00Z"
+                  },
+                  "msg": "Dispute decided"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Conflicts with the current state: `platform_traffiq_already_decided`",
+            "x-error-codes": [
+              "platform_traffiq_already_decided"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The request failed validation, or the ad network service rejected it: `platform_traffiq_validation_failed`",
+            "x-error-codes": [
+              "platform_traffiq_validation_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/sales/{sale_id}/reverse": {
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Give a sale back without a dispute (staff)",
+        "description": "For a refund or a chargeback that nobody reported. It cannot be undone; repeating it changes nothing. Giving a sale back returns the full price to the advertiser, the network's fee included, and takes the earnings from the publisher, whose balance can go below zero.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "reverseTraffiqSale",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "sale_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Sale id",
+              "examples": [
+                "S-1042"
+              ],
+              "title": "Sale Id"
+            },
+            "description": "Sale id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraffiqReasonRequest"
+              },
+              "example": {
+                "reason": "El nombre no coincide con la cuenta."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The sale was given back",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqReversedSale_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "sale_id": "S-1042"
+                  },
+                  "msg": "Sale given back"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Conflicts with the current state: `platform_traffiq_nothing_to_reverse`",
+            "x-error-codes": [
+              "platform_traffiq_nothing_to_reverse"
             ],
             "content": {
               "application/json": {
@@ -249318,6 +251091,26 @@
             "examples": [
               []
             ]
+          },
+          "sections": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "open_now",
+                "quick_answers",
+                "distance"
+              ]
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Sections",
+            "description": "Optional parts of the pages, all off by default: `open_now` (open or closed at this moment, and its filter), `quick_answers` (questions answered with the listing's own data) and `distance` (the nearest listings first, with how far they are; needs coordinates).",
+            "examples": [
+              [
+                "open_now",
+                "distance"
+              ]
+            ]
           }
         },
         "type": "object",
@@ -249417,6 +251210,26 @@
             "description": "Where the data comes from.",
             "examples": [
               []
+            ]
+          },
+          "sections": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "open_now",
+                "quick_answers",
+                "distance"
+              ]
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Sections",
+            "description": "Optional parts of the pages, all off by default: `open_now` (open or closed at this moment, and its filter), `quick_answers` (questions answered with the listing's own data) and `distance` (the nearest listings first, with how far they are; needs coordinates).",
+            "examples": [
+              [
+                "open_now",
+                "distance"
+              ]
             ]
           }
         },
@@ -249564,6 +251377,33 @@
                   "name": "Directorio oficial",
                   "url": "https://ejemplo.gob.mx/"
                 }
+              ]
+            ]
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "open_now",
+                    "quick_answers",
+                    "distance"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections",
+            "description": "The optional parts of the pages that are on, replacing the current ones: `open_now`, `quick_answers`, `distance`. Absent or null = unchanged.",
+            "examples": [
+              [
+                "open_now",
+                "distance"
               ]
             ]
           }
@@ -263484,6 +265324,15 @@
             "description": "Required. Day the values were checked, `YYYY-MM-DD`.",
             "examples": [
               "2026-12-18"
+            ]
+          },
+          "fact_sources": {
+            "title": "Fact Sources",
+            "description": "Object: the values that come from ANOTHER source than `source`, by field (`location`, `phones`, `field:<key>`…) and source id.",
+            "examples": [
+              {
+                "location": "denue"
+              }
             ]
           },
           "status": {
@@ -307515,6 +309364,70 @@
         ],
         "title": "SuccessResponse[TraffiqAuditPage]"
       },
+      "SuccessResponse_TraffiqDisputeList_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqDisputeList",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqDisputeList]"
+      },
+      "SuccessResponse_TraffiqDispute_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqDispute",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqDispute]"
+      },
       "SuccessResponse_TraffiqNetworkDetail_": {
         "properties": {
           "success": {
@@ -307578,6 +309491,134 @@
           "msg"
         ],
         "title": "SuccessResponse[TraffiqNetworkList]"
+      },
+      "SuccessResponse_TraffiqPayoutList_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqPayoutList",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqPayoutList]"
+      },
+      "SuccessResponse_TraffiqPayoutMethod_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqPayoutMethod",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqPayoutMethod]"
+      },
+      "SuccessResponse_TraffiqPayout_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqPayout",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqPayout]"
+      },
+      "SuccessResponse_TraffiqReversedSale_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqReversedSale",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqReversedSale]"
       },
       "SuccessResponse_TraffiqReviewCampaign_": {
         "properties": {
@@ -307706,6 +309747,38 @@
           "msg"
         ],
         "title": "SuccessResponse[TraffiqSalePage]"
+      },
+      "SuccessResponse_TraffiqSiteList_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqSiteList",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqSiteList]"
       },
       "SuccessResponse_TraffiqTopupList_": {
         "properties": {
@@ -319033,6 +321106,24 @@
             "examples": [
               1
             ]
+          },
+          "open_payouts": {
+            "type": "integer",
+            "title": "Open Payouts",
+            "description": "Withdrawals waiting to be approved or paid.",
+            "default": 0,
+            "examples": [
+              1
+            ]
+          },
+          "open_disputes": {
+            "type": "integer",
+            "title": "Open Disputes",
+            "description": "Disputes waiting for a decision.",
+            "default": 0,
+            "examples": [
+              0
+            ]
           }
         },
         "type": "object",
@@ -319082,6 +321173,180 @@
           "decision"
         ],
         "title": "TraffiqDecisionRequest"
+      },
+      "TraffiqDispute": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Dispute id.",
+            "examples": [
+              "dsp_01"
+            ]
+          },
+          "sale_id": {
+            "type": "string",
+            "title": "Sale Id",
+            "description": "Disputed sale.",
+            "examples": [
+              "S-1042"
+            ]
+          },
+          "campaign_name": {
+            "type": "string",
+            "title": "Campaign Name",
+            "description": "Campaign.",
+            "examples": [
+              "Membresía VIP"
+            ]
+          },
+          "cost_cents": {
+            "type": "integer",
+            "title": "Cost Cents",
+            "description": "What the advertiser paid, in USD cents.",
+            "examples": [
+              500
+            ]
+          },
+          "advertiser": {
+            "$ref": "#/components/schemas/TraffiqParty",
+            "description": "Who disputes it.",
+            "examples": [
+              {
+                "id": "acc_01",
+                "name": "Blog de Ana"
+              }
+            ]
+          },
+          "publisher": {
+            "$ref": "#/components/schemas/TraffiqParty",
+            "description": "Who earned it.",
+            "examples": [
+              {
+                "id": "acc_01",
+                "name": "Blog de Ana"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "What the advertiser says.",
+            "examples": [
+              "Es una compra de mi equipo."
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "upheld",
+              "rejected"
+            ],
+            "title": "Status",
+            "description": "Where it is.",
+            "examples": [
+              "open"
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Reason of the decision, or null."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was opened.",
+            "examples": [
+              "2026-12-28T15:04:05Z"
+            ]
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At",
+            "description": "When it was decided, or null."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sale_id",
+          "campaign_name",
+          "cost_cents",
+          "advertiser",
+          "publisher",
+          "reason",
+          "status",
+          "created_at"
+        ],
+        "title": "TraffiqDispute"
+      },
+      "TraffiqDisputeDecisionRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason",
+            "description": "Why. The person affected can read it.",
+            "examples": [
+              "El nombre no coincide con la cuenta."
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "uphold",
+              "reject"
+            ],
+            "title": "Decision",
+            "description": "`uphold` gives the sale back in full; `reject` leaves it charged.",
+            "examples": [
+              "uphold"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason",
+          "decision"
+        ],
+        "title": "TraffiqDisputeDecisionRequest"
+      },
+      "TraffiqDisputeList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TraffiqDispute"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Disputes: the open ones first, then the latest."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "TraffiqDisputeList"
       },
       "TraffiqFundsRequest": {
         "properties": {
@@ -319615,6 +321880,240 @@
         ],
         "title": "TraffiqParty"
       },
+      "TraffiqPayout": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Withdrawal id.",
+            "examples": [
+              "pay_01"
+            ]
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents",
+            "description": "Amount, in USD cents.",
+            "examples": [
+              5000
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "approved",
+              "paid",
+              "rejected",
+              "cancelled",
+              "failed"
+            ],
+            "title": "Status",
+            "description": "Where it is.",
+            "examples": [
+              "requested"
+            ]
+          },
+          "publisher": {
+            "$ref": "#/components/schemas/TraffiqParty",
+            "description": "Who asked for it.",
+            "examples": [
+              {
+                "id": "acc_01",
+                "name": "Blog de Ana"
+              }
+            ]
+          },
+          "balance_cents": {
+            "type": "integer",
+            "title": "Balance Cents",
+            "description": "What is left in the publisher's balance, this withdrawal aside, in USD cents.",
+            "examples": [
+              3400
+            ]
+          },
+          "method": {
+            "$ref": "#/components/schemas/TraffiqPayoutMethod",
+            "description": "Where it is paid.",
+            "examples": [
+              {
+                "created_at": "2026-12-28T15:04:05Z",
+                "detail": "Banco Uno ····1234",
+                "holder": "Ana Pérez",
+                "id": "pmt_01",
+                "kind": "bank",
+                "verified_at": "2026-12-28T15:04:05Z"
+              }
+            ]
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Reference of the payment, or null."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Reason given when it was not paid, or null."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was requested.",
+            "examples": [
+              "2026-12-28T15:04:05Z"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last change.",
+            "examples": [
+              "2026-12-28T15:04:05Z"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "amount_cents",
+          "status",
+          "publisher",
+          "balance_cents",
+          "method",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TraffiqPayout"
+      },
+      "TraffiqPayoutList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TraffiqPayout"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Withdrawals: the open ones first, then the latest."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "TraffiqPayoutList"
+      },
+      "TraffiqPayoutMethod": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Payment method id.",
+            "examples": [
+              "pmt_01"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "paypal",
+              "bank"
+            ],
+            "title": "Kind",
+            "description": "Kind of account.",
+            "examples": [
+              "bank"
+            ]
+          },
+          "holder": {
+            "type": "string",
+            "title": "Holder",
+            "description": "Name on the account.",
+            "examples": [
+              "Ana Pérez"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "description": "Its address, or the bank and the last four digits. Never a whole account number.",
+            "examples": [
+              "Banco Uno ····1234"
+            ]
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At",
+            "description": "When staff checked it with the publisher, or null.",
+            "examples": [
+              "2026-12-28T15:04:05Z"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the publisher entered it.",
+            "examples": [
+              "2026-12-28T15:04:05Z"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "holder",
+          "detail",
+          "verified_at",
+          "created_at"
+        ],
+        "title": "TraffiqPayoutMethod"
+      },
+      "TraffiqPayoutPaidRequest": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Reference",
+            "description": "Reference of the payment already sent. One payment settles one withdrawal.",
+            "examples": [
+              "TRF-000456"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reference"
+        ],
+        "title": "TraffiqPayoutPaidRequest"
+      },
       "TraffiqProvisioning": {
         "properties": {
           "step": {
@@ -319674,6 +322173,43 @@
           "updated_at"
         ],
         "title": "TraffiqProvisioning"
+      },
+      "TraffiqReasonRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason",
+            "description": "Why. The person affected can read it.",
+            "examples": [
+              "El nombre no coincide con la cuenta."
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "TraffiqReasonRequest"
+      },
+      "TraffiqReversedSale": {
+        "properties": {
+          "sale_id": {
+            "type": "string",
+            "title": "Sale Id",
+            "description": "Sale given back.",
+            "examples": [
+              "S-1042"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "sale_id"
+        ],
+        "title": "TraffiqReversedSale"
       },
       "TraffiqReview": {
         "properties": {
@@ -319917,10 +322453,11 @@
             "type": "string",
             "enum": [
               "credited",
-              "unfunded"
+              "unfunded",
+              "reversed"
             ],
             "title": "Status",
-            "description": "`unfunded` when the advertiser had no balance for it.",
+            "description": "`unfunded` when the advertiser had no balance for it; `reversed` when it was given back.",
             "examples": [
               "credited"
             ]
@@ -320036,6 +322573,23 @@
           "next_cursor"
         ],
         "title": "TraffiqSalePage"
+      },
+      "TraffiqSiteList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TraffiqReviewSite"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Sites of the publisher, newest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "TraffiqSiteList"
       },
       "TraffiqStatusRequest": {
         "properties": {

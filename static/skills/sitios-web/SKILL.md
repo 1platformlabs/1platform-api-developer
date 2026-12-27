@@ -40,7 +40,8 @@ Requiere la skill `1platform-hub`.
    Las solicitudes de alta (`kind: new`) se revisan en el panel. El MCP omite el correo y la propuesta privada.
    La solicitud pública `requestSiteDirectoryListing` corresponde al formulario del sitio. Déjela fuera de la automatización.
    Para importar fotos use las columnas `photo` (dirección HTTPS) y `photo_alt` (descripción).
-   `updateWebsiteDirectoryStructure` cambia sólo categorías, campos y fuentes; una lista enviada reemplaza a la anterior completa.
+   `updateWebsiteDirectoryStructure` cambia sólo categorías, campos, fuentes y secciones; una lista enviada reemplaza a la anterior completa.
+   Las secciones opcionales (`sections`) son `open_now`, `quick_answers` y `distance`; `distance` necesita coordenadas en las fichas.
    `importWebsiteDirectoryListings` (`POST /api/v1/users/websites/{website_id}/directory/listings/import`, hasta 200 filas)
    escribe: envíela **siempre primero con `dry_run: true`** (omitirlo también sólo previsualiza; escribir exige `dry_run: false`), muestre al dueño el resumen y los rechazos con su `reason`, y
    repita con `dry_run: false` sólo con su confirmación. Repetirla no duplica fichas ni pisa lo que el dueño editó a mano, y una fila con problema se rechaza sola, sin tumbar el lote. Cambiar una ficha (`replaceWebsiteDirectoryListing` con `expected_updated_at`, o `updateWebsiteListingStatus` para sólo el estado) se implementa por REST, no por MCP.

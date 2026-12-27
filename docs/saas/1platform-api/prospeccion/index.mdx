@@ -35,6 +35,27 @@ Prospección está **en preparación**: nace apagada en cada espacio de trabajo 
 - Para enviar por correo: una dirección verificada. Sin ella, el envío responde `409` `prospecting_channel_not_ready`; el canal asistido no lo requiere.
 - Saldo para lo que consume el agente. Ver [Saldo y consumo](/docs/saas/1platform-api/plataforma/saldo-y-consumo).
 
+## Objetivos con tipo {#objetivos-con-tipo}
+
+Además de buscar clientes, un objetivo puede seguir **fichas** en columnas propias. Requiere que el equipo de la plataforma habilite los tipos en su espacio de trabajo; mientras no lo esté, crear uno responde `403` `prospecting_tracking_disabled`.
+
+1. Un administrador crea el tipo desde una plantilla: `POST /prospecting/goal-types` con `template` y `name`. `GET /prospecting/goal-types` lista las plantillas y sus columnas.
+2. Cree el objetivo con `POST /prospecting/tracked-goals` (`name` y `type_id`).
+3. Agregue fichas con `POST /prospecting/goals/{goalId}/records` y muévalas con `POST /prospecting/records/{recordId}/move`.
+
+| Plantilla | Para qué | Qué identifica a una ficha |
+|---|---|---|
+| `applications` | Postulaciones y procesos con etapas | El enlace; sin enlace, organización y título |
+| `search_opportunities` | Búsquedas que sus sitios podrían captar | El texto de la búsqueda y el país |
+
+### Guardar mediciones de búsquedas
+
+`POST /prospecting/goals/{goalId}/records/measurements` recibe un lote de búsquedas con sus cifras. Una búsqueda nueva crea su ficha; una conocida recibe **sólo las cifras enviadas**: una cifra omitida conserva su valor y `null` la borra. La columna, las notas, el título y el historial no cambian, y el sitio se completa sólo si la ficha no tiene uno.
+
+Envíe `measured_on` (el día de la medición) y `rows`, con una fila por búsqueda: `search` y `country` la identifican; `volume`, `clicks` y `position` son las cifras. El cuerpo completo está en la [referencia de API](/api-reference/1platform-api#tag/prospecting).
+
+La respuesta informa `created`, `updated` y `rejected`, con el número de fila y el motivo: `limit` (el objetivo está lleno), `search_invalid` (el texto es demasiado largo) o `changed` (alguien renombró la ficha mientras tanto). En esta plantilla, las listas y el tablero van de la búsqueda con más volumen a la de menos; `sort=recent` las ordena por último movimiento. `volume` es un mínimo.
+
 ## Operaciones
 
 | Operación | Para qué |
@@ -59,6 +80,12 @@ Prospección está **en preparación**: nace apagada en cada espacio de trabajo 
 | `POST /prospecting/messages/{messageId}/mark-sent` | Registrar un envío hecho por la persona |
 | `PUT /prospecting/goals/{goalId}/agent` | Vincular el agente Sofia al objetivo (administrador) |
 | `GET /prospecting/goals/{goalId}/metrics` | Embudo y resultados por variante |
+| `GET /prospecting/goal-types` · `POST /prospecting/goal-types` | Listar y crear tipos de objetivo (crear: administrador) |
+| `POST /prospecting/tracked-goals` | Crear un objetivo con tipo |
+| `GET /prospecting/goals/{goalId}/tracking-board` | Las fichas de un objetivo con tipo, columna por columna |
+| `GET /prospecting/goals/{goalId}/records` · `POST` | Listar y agregar fichas |
+| `POST /prospecting/goals/{goalId}/records/measurements` | Guardar mediciones de búsquedas |
+| `PATCH /prospecting/records/{recordId}` · `POST /prospecting/records/{recordId}/move` | Editar y mover una ficha |
 | `GET /prospecting/suppressions` · `DELETE /prospecting/suppressions/{suppressionId}` | Empresas excluidas del espacio; borrar es de administrador |
 
 Todas las operaciones: [Referencia de API → Prospecting](/api-reference/1platform-api#tag/prospecting).
@@ -71,6 +98,8 @@ Los errores llegan como `{"success": false, "data": {"code": "..."}, "msg": "...
 |---|---|---|
 | `prospecting_disabled` | 403 | Prospección está apagada en el espacio de trabajo |
 | `prospecting_forbidden` | 403 | La operación exige administrador |
+| `prospecting_tracking_disabled` | 403 | Los tipos de objetivo no están habilitados en su espacio de trabajo |
+| `prospecting_goal_type_mismatch` | 409 | La operación no corresponde a la clase de objetivo o a su plantilla |
 | `prospecting_not_found` | 404 | No existe en su espacio de trabajo |
 | `prospecting_goal_limit` · `prospecting_prospect_limit` | 409 | Se alcanzó el tope de objetivos o de prospectos |
 | `prospecting_stage_not_allowed` | 409 | La etapa no admite ese cambio |

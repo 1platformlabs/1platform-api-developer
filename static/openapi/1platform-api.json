@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.236.0"
+    "version": "PRODv5.239.0"
   },
   "servers": [
     {
@@ -102897,7 +102897,7 @@
           "Prospecting"
         ],
         "summary": "List the cards of a goal",
-        "description": "Cards of a goal that follows a goal type, most recently moved first, optionally of one column. Lists never carry the history. **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. The workspace is always the caller's own. Writing is for the goal's owner or a workspace administrator.",
+        "description": "Cards of a goal that follows a goal type, optionally of one column. Without `sort`, search opportunities go from most to least searched and any other goal by most recently moved. Lists never carry the history. **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. The workspace is always the caller's own. Writing is for the goal's owner or a workspace administrator.",
         "operationId": "listProspectingRecords",
         "security": [
           {
@@ -102934,6 +102934,28 @@
               "title": "Stage"
             },
             "description": "Only cards in this column (its key)"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "recent",
+                    "volume"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`volume`: most searched first; `recent`: most recently moved first",
+              "title": "Sort"
+            },
+            "description": "`volume`: most searched first; `recent`: most recently moved first"
           },
           {
             "name": "limit",
@@ -103555,6 +103577,202 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (neutral code)",
+            "x-error-codes": [
+              "prospecting_error"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
+    },
+    "/api/v1/prospecting/goals/{goal_id}/records/measurements": {
+      "post": {
+        "tags": [
+          "Prospecting"
+        ],
+        "summary": "Save measurements of searches",
+        "description": "For goals created from the search opportunities template. Each row is a search: a new one creates its card in the first column that does not close, a known one gets only the numbers you send. An omitted number keeps its value and `null` clears it. A card's column, notes, title and history are never touched, and its site only while it has none. Search text and country identify the card. **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. The workspace is always the caller's own. Writing is for the goal's owner or a workspace administrator.",
+        "operationId": "saveProspectingRecordMeasurements",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Goal id",
+              "title": "Goal Id"
+            },
+            "description": "Goal id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordMeasurementsRequest"
+              },
+              "example": {
+                "measured_on": "2026-12-27",
+                "rows": [
+                  {
+                    "search": "biblioteca digital",
+                    "country": "es",
+                    "site": "ejemplo.org",
+                    "volume": 1000,
+                    "volume_on": "2026-12-21",
+                    "volume_countries": [
+                      "es",
+                      "mx"
+                    ],
+                    "clicks": 12,
+                    "impressions": 900,
+                    "position": 14.2,
+                    "window_days": 90,
+                    "potential_clicks": 60,
+                    "situation": "generic"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_RecordMeasurementsResponse_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "created": 1,
+                    "updated": 0,
+                    "rejected": []
+                  },
+                  "msg": "Measurements saved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prospecting is off for this workspace, the account has no workspace, or only the goal's owner or an administrator can write it",
+            "x-error-codes": [
+              "module_disabled",
+              "prospecting_disabled",
+              "prospecting_forbidden"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "404": {
+            "description": "Not found in your workspace",
+            "x-error-codes": [
+              "prospecting_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Too many rows, the goal is paused or archived, or it was not created from the search opportunities template",
+            "x-error-codes": [
+              "prospecting_prospect_limit",
+              "prospecting_goal_not_active",
+              "prospecting_goal_type_mismatch"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The day is not a real one",
+            "x-error-codes": [
+              "prospecting_record_date_invalid"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
           },
           "429": {
             "description": "Rate limit exceeded",
@@ -191244,6 +191462,568 @@
         ]
       }
     },
+    "/api/v1/platform/traffiq/networks/{slug}/accounts/{account_id}/funds": {
+      "get": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "List an advertiser's top-ups (staff)",
+        "description": "The top-ups recorded on an advertiser's balance, newest first, undone ones included.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "listTraffiqFunds",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Account id",
+              "examples": [
+                "acc_01"
+              ],
+              "title": "Account Id"
+            },
+            "description": "Account id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The top-ups",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqTopupList_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "id": "top_01",
+                        "reference": "TRF-000123",
+                        "received_cents": 10000,
+                        "processing_cents": 500,
+                        "credited_cents": 9500,
+                        "created_at": "2026-12-28T15:04:05Z"
+                      }
+                    ]
+                  },
+                  "msg": "Top-ups retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The request failed validation, or the ad network service rejected it: `platform_traffiq_validation_failed`",
+            "x-error-codes": [
+              "platform_traffiq_validation_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Record a top-up on an advertiser's balance (staff)",
+        "description": "Records a payment that was already collected outside Trafilink; it charges nobody and moves no money. The balance grows by `received_cents` minus `processing_cents`. The `reference` makes it safe to repeat: the same amounts answer 200 with the same top-up and add nothing, other amounts are a 409. A reference whose top-up was undone can be used again.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "addTraffiqFunds",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Account id",
+              "examples": [
+                "acc_01"
+              ],
+              "title": "Account Id"
+            },
+            "description": "Account id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraffiqFundsRequest"
+              },
+              "example": {
+                "reference": "TRF-000123",
+                "received_cents": 10000,
+                "processing_cents": 500
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Already recorded with these amounts",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "top_01",
+                    "reference": "TRF-000123",
+                    "received_cents": 10000,
+                    "processing_cents": 500,
+                    "credited_cents": 9500,
+                    "created_at": "2026-12-28T15:04:05Z"
+                  },
+                  "msg": "Top-up recorded"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqTopup_"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Top-up recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqTopup_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "top_01",
+                    "reference": "TRF-000123",
+                    "received_cents": 10000,
+                    "processing_cents": 500,
+                    "credited_cents": 9500,
+                    "created_at": "2026-12-28T15:04:05Z"
+                  },
+                  "msg": "Top-up recorded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Conflicts with the current state: `platform_traffiq_reference_used`",
+            "x-error-codes": [
+              "platform_traffiq_reference_used"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The request failed validation, or the ad network service rejected it: `platform_traffiq_validation_failed`",
+            "x-error-codes": [
+              "platform_traffiq_validation_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/accounts/{account_id}/funds/{topup_id}/undo": {
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Undo a top-up (staff)",
+        "description": "Takes a recorded top-up back out of the balance. Repeating it changes nothing. 409 when the balance no longer covers it.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "undoTraffiqFunds",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Account id",
+              "examples": [
+                "acc_01"
+              ],
+              "title": "Account Id"
+            },
+            "description": "Account id"
+          },
+          {
+            "name": "topup_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Top-up id",
+              "examples": [
+                "top_01"
+              ],
+              "title": "Topup Id"
+            },
+            "description": "Top-up id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraffiqFundsUndoRequest"
+              },
+              "example": {
+                "reason": "El pago fue devuelto."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The undone top-up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqTopup_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "top_01",
+                    "reference": "TRF-000123",
+                    "received_cents": 10000,
+                    "processing_cents": 500,
+                    "credited_cents": 9500,
+                    "created_at": "2026-12-28T15:04:05Z",
+                    "undone_at": "2026-12-29T09:00:00Z",
+                    "undo_reason": "El pago fue devuelto."
+                  },
+                  "msg": "Top-up undone"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "Conflicts with the current state: `platform_traffiq_funds_spent`",
+            "x-error-codes": [
+              "platform_traffiq_funds_spent"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The request failed validation, or the ad network service rejected it: `platform_traffiq_validation_failed`",
+            "x-error-codes": [
+              "platform_traffiq_validation_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
     "/api/v1/platform/traffiq/networks/{slug}/sales": {
       "get": {
         "tags": [
@@ -253469,7 +254249,10 @@
         "properties": {
           "template": {
             "type": "string",
-            "const": "applications",
+            "enum": [
+              "applications",
+              "search_opportunities"
+            ],
             "title": "Template",
             "description": "Template to copy the columns from"
           },
@@ -256780,7 +257563,8 @@
           "platform-commerce",
           "service-lead",
           "photographic-service",
-          "editorial-blog"
+          "editorial-blog",
+          "apps-catalog"
         ],
         "title": "HomeTemplate",
         "description": "Closed catalogue of home-page compositions the renderer implements.\n\nA template is product structure, not a theme token and not tenant code.\nKeeping it closed prevents a manifest from naming an arbitrary component or\nshipping markup through the API."
@@ -277386,6 +278170,22 @@
             "title": "Notes",
             "description": "Notes"
           },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country",
+            "description": "Search opportunities only: country of the search (two lower-case letters). Omitted = `es` for a new card, unchanged for an existing one. Other templates ignore it",
+            "examples": [
+              "es"
+            ]
+          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -277513,10 +278313,21 @@
             "title": "Stage Changed At",
             "description": "When it reached its column"
           },
+          "measures": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchMeasuresView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Numbers of the search; `null` outside search opportunities"
+          },
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "`manual` or `import`"
+            "description": "`manual`, `import` or `agent`"
           },
           "rev": {
             "type": "integer",
@@ -277854,6 +278665,22 @@
             "title": "Notes",
             "description": "Notes"
           },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country",
+            "description": "Search opportunities only: country of the search (two lower-case letters). Omitted = `es` for a new card, unchanged for an existing one. Other templates ignore it",
+            "examples": [
+              "es"
+            ]
+          },
           "title": {
             "anyOf": [
               {
@@ -277884,6 +278711,286 @@
         "additionalProperties": false,
         "type": "object",
         "title": "RecordImportRow"
+      },
+      "RecordMeasurementRejected": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row",
+            "description": "Row number, from 1"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "limit",
+              "search_invalid",
+              "changed"
+            ],
+            "title": "Reason",
+            "description": "`limit`: the goal is full; `search_invalid`: the search is too long; `changed`: someone renamed the card meanwhile"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "reason"
+        ],
+        "title": "RecordMeasurementRejected"
+      },
+      "RecordMeasurementRow": {
+        "properties": {
+          "search": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Search",
+            "description": "Text people search for",
+            "examples": [
+              "epubera"
+            ]
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[a-z]{2}$",
+            "title": "Country",
+            "description": "Country of the search, two lower-case letters",
+            "default": "es"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Site",
+            "description": "Your site for this search; saved only while the card has none",
+            "default": ""
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume",
+            "description": "Searches a month, as a minimum"
+          },
+          "volume_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume On",
+            "description": "Day the volume was read"
+          },
+          "volume_countries": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume Countries",
+            "description": "Countries the volume adds up"
+          },
+          "clicks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks",
+            "description": "Clicks your sites received in the window"
+          },
+          "impressions": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impressions",
+            "description": "Times your sites were shown in the window"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position",
+            "description": "Best average position of your sites"
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 500,
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days",
+            "description": "Days the clicks and impressions cover"
+          },
+          "potential_clicks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Potential Clicks",
+            "description": "Clicks a month you could win"
+          },
+          "situation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "live",
+                  "parked",
+                  "absent",
+                  "generic"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation",
+            "description": "`live`: the brand's site is in the results; `parked`: its domain is for sale; `absent`: its site is not in the results; `generic`: not a brand"
+          },
+          "results": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SearchResultItem"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Results",
+            "description": "What people find today"
+          },
+          "results_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Results On",
+            "description": "Day the results were read"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "search"
+        ],
+        "title": "RecordMeasurementRow",
+        "description": "A measure that is not sent keeps its stored value; ``null`` clears it."
+      },
+      "RecordMeasurementsRequest": {
+        "properties": {
+          "measured_on": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Measured On",
+            "description": "Day of the measurement (`YYYY-MM-DD`)",
+            "examples": [
+              "2026-12-27"
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RecordMeasurementRow"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Rows",
+            "description": "Searches (the import row limit applies)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "measured_on",
+          "rows"
+        ],
+        "title": "RecordMeasurementsRequest"
+      },
+      "RecordMeasurementsResponse": {
+        "properties": {
+          "created": {
+            "type": "integer",
+            "title": "Created",
+            "description": "Cards created"
+          },
+          "updated": {
+            "type": "integer",
+            "title": "Updated",
+            "description": "Cards whose numbers were refreshed"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RecordMeasurementRejected"
+            },
+            "type": "array",
+            "title": "Rejected",
+            "description": "Rows refused, with their reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "created",
+          "updated",
+          "rejected"
+        ],
+        "title": "RecordMeasurementsResponse"
       },
       "RecordMoveRequest": {
         "properties": {
@@ -277926,7 +279033,7 @@
             },
             "type": "array",
             "title": "Items",
-            "description": "Cards of the page, most recently moved first"
+            "description": "Cards of the page, in the order asked for"
           },
           "total": {
             "type": "integer",
@@ -278047,10 +279154,21 @@
             "title": "Stage Changed At",
             "description": "When it reached its column"
           },
+          "measures": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchMeasuresView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Numbers of the search; `null` outside search opportunities"
+          },
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "`manual` or `import`"
+            "description": "`manual`, `import` or `agent`"
           },
           "rev": {
             "type": "integer",
@@ -278256,6 +279374,22 @@
             ],
             "title": "Notes",
             "description": "Notes"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country",
+            "description": "Search opportunities only: country of the search (two lower-case letters). Omitted = `es` for a new card, unchanged for an existing one. Other templates ignore it",
+            "examples": [
+              "es"
+            ]
           },
           "rev": {
             "type": "integer",
@@ -282739,6 +283873,262 @@
         "type": "object",
         "title": "SearchConsoleSync",
         "description": "State of the periodic metric sync for this site (SCS-01).\n\nAdditive and fully defaulted: an existing `Website` without the sub-document\nreads with every field at its default, and the candidate query treats that as\n\"never attempted\" rather than as \"not due\".\n\nWritten ONLY through `WebsiteRepository.set_search_console_sync`, which\n`$set`s the dotted paths — never through `save()`. See the note below."
+      },
+      "SearchMeasuresView": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "description": "Country of the search"
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume",
+            "description": "Searches a month, as a minimum"
+          },
+          "volume_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume On",
+            "description": "Day the volume was read"
+          },
+          "volume_countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Volume Countries",
+            "description": "Countries the volume adds up"
+          },
+          "clicks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks",
+            "description": "Clicks your sites received in the window"
+          },
+          "impressions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impressions",
+            "description": "Times your sites were shown in the window"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position",
+            "description": "Best average position of your sites"
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days",
+            "description": "Days the clicks and impressions cover"
+          },
+          "potential_clicks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Potential Clicks",
+            "description": "Clicks a month you could win"
+          },
+          "situation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation",
+            "description": "`live`, `parked`, `absent` or `generic`"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SearchResultItem"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "What people find; empty in lists and in the board"
+          },
+          "results_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Results On",
+            "description": "Day the results were read"
+          },
+          "measured_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured On",
+            "description": "Day of the last measurement"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/SearchTrendView"
+            },
+            "type": "array",
+            "title": "Trend",
+            "description": "Last 24 measured days; empty in lists and in the board"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "volume_countries",
+          "results",
+          "trend"
+        ],
+        "title": "SearchMeasuresView"
+      },
+      "SearchResultItem": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Position",
+            "description": "Position in the results"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "description": "Title shown",
+            "default": ""
+          },
+          "domain": {
+            "type": "string",
+            "maxLength": 253,
+            "title": "Domain",
+            "description": "Site of the result",
+            "default": ""
+          },
+          "link": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(https?://.*)?$",
+            "title": "Link",
+            "description": "http(s) link of the result",
+            "default": ""
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own",
+            "description": "Whether it is one of your own sites",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "position"
+        ],
+        "title": "SearchResultItem"
+      },
+      "SearchTrendView": {
+        "properties": {
+          "on": {
+            "type": "string",
+            "title": "On",
+            "description": "Day measured"
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume",
+            "description": "Searches a month"
+          },
+          "clicks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks",
+            "description": "Clicks in the window"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position",
+            "description": "Best average position"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "title": "SearchTrendView"
       },
       "SelfServiceBlogCreateRequest": {
         "properties": {
@@ -287380,7 +288770,8 @@
               "platform-commerce",
               "service-lead",
               "photographic-service",
-              "editorial-blog"
+              "editorial-blog",
+              "apps-catalog"
             ],
             "title": "Home Template",
             "description": "Home composition from the closed catalogue."
@@ -287571,7 +288962,8 @@
                   "platform-commerce",
                   "service-lead",
                   "photographic-service",
-                  "editorial-blog"
+                  "editorial-blog",
+                  "apps-catalog"
                 ]
               },
               {
@@ -302123,6 +303515,38 @@
         ],
         "title": "SuccessResponse[RecordImportResponse]"
       },
+      "SuccessResponse_RecordMeasurementsResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/RecordMeasurementsResponse",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[RecordMeasurementsResponse]"
+      },
       "SuccessResponse_RecordPageResponse_": {
         "properties": {
           "success": {
@@ -306282,6 +307706,70 @@
           "msg"
         ],
         "title": "SuccessResponse[TraffiqSalePage]"
+      },
+      "SuccessResponse_TraffiqTopupList_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqTopupList",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqTopupList]"
+      },
+      "SuccessResponse_TraffiqTopup_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqTopup",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqTopup]"
       },
       "SuccessResponse_TransactionDetailResponse_": {
         "properties": {
@@ -316931,7 +318419,7 @@
             },
             "type": "array",
             "title": "Items",
-            "description": "Most recently moved cards (up to `per_stage`)"
+            "description": "First cards of the column (up to `per_stage`): most searched in search opportunities, most recently moved otherwise"
           }
         },
         "type": "object",
@@ -317594,6 +319082,67 @@
           "decision"
         ],
         "title": "TraffiqDecisionRequest"
+      },
+      "TraffiqFundsRequest": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Reference",
+            "description": "Reference of the payment already collected. Sending it again with the same amounts adds nothing.",
+            "examples": [
+              "TRF-000123"
+            ]
+          },
+          "received_cents": {
+            "type": "integer",
+            "maximum": 10000000,
+            "minimum": 100,
+            "title": "Received Cents",
+            "description": "Amount collected, in USD cents.",
+            "examples": [
+              10000
+            ]
+          },
+          "processing_cents": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Processing Cents",
+            "description": "Cost of collecting it, in USD cents. Lower than `received_cents`; the rest is credited.",
+            "examples": [
+              500
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reference",
+          "received_cents",
+          "processing_cents"
+        ],
+        "title": "TraffiqFundsRequest"
+      },
+      "TraffiqFundsUndoRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason",
+            "description": "Why the top-up is undone.",
+            "examples": [
+              "El pago fue devuelto."
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "TraffiqFundsUndoRequest"
       },
       "TraffiqNetworkCreateRequest": {
         "properties": {
@@ -318544,6 +320093,111 @@
           "credential"
         ],
         "title": "TraffiqSteps"
+      },
+      "TraffiqTopup": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Top-up id.",
+            "examples": [
+              "top_01"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference",
+            "description": "Payment reference.",
+            "examples": [
+              "TRF-000123"
+            ]
+          },
+          "received_cents": {
+            "type": "integer",
+            "title": "Received Cents",
+            "description": "Amount collected, in USD cents.",
+            "examples": [
+              10000
+            ]
+          },
+          "processing_cents": {
+            "type": "integer",
+            "title": "Processing Cents",
+            "description": "Cost of collecting it, in USD cents.",
+            "examples": [
+              500
+            ]
+          },
+          "credited_cents": {
+            "type": "integer",
+            "title": "Credited Cents",
+            "description": "Added to the balance, in USD cents.",
+            "examples": [
+              9500
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was recorded.",
+            "examples": [
+              "2026-12-28T15:04:05Z"
+            ]
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At",
+            "description": "When it was undone, or null."
+          },
+          "undo_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undo Reason",
+            "description": "Reason given when it was undone, or null."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "received_cents",
+          "processing_cents",
+          "credited_cents",
+          "created_at"
+        ],
+        "title": "TraffiqTopup"
+      },
+      "TraffiqTopupList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TraffiqTopup"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Top-ups of the account, newest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "TraffiqTopupList"
       },
       "TraffiqTotals": {
         "properties": {

@@ -29,9 +29,17 @@ Requiere la skill `1platform-hub`. El código de error de Envíos viaja en `data
    desarrollador.
 4. Estado: `GET /api/v1/businesses/{businessId}/deliveries/{deliveryId}` (`getDelivery`) o
    `GET /api/v1/businesses/{businessId}/deliveries` (`listDeliveries`).
-5. Rastreo público para el destinatario: `GET /api/v1/deliveries/tracking/{handle}`, sin credenciales, con el
+5. Cobro del envío: `GET /api/v1/businesses/{businessId}/deliveries/options` (`getDeliveryOptions`) dice si el espacio
+   cobra los envíos (`shipping_charged`) y si puede ofrecer contra entrega (`cod_available`). Antes de despachar,
+   muestre lo que responde `GET /api/v1/businesses/{businessId}/deliveries/{deliveryId}/settlement`
+   (`getDeliverySettlement`); no calcule los montos. El envío sale del saldo retirable al despachar, se devuelve si
+   se cancela, no se devuelve si la entrega falla, y lo cobrado (`cod_amount`, sólo al crear) se abona tras la
+   entrega. Maneje `delivery_balance_insufficient` (422), `delivery_settlement_unavailable` y
+   `delivery_settlement_store_conflict` (409). Si `shipping_charged` es `false`, `cod_amount` no mueve dinero en la
+   cuenta.
+6. Rastreo público para el destinatario: `GET /api/v1/deliveries/tracking/{handle}`, sin credenciales, con el
    `tracking_handle` del envío.
-6. Cancelar: lea `can_cancel` y `cancel_mode` antes de ofrecerlo y llame a
+7. Cancelar: lea `can_cancel` y `cancel_mode` antes de ofrecerlo y llame a
    `POST /api/v1/businesses/{businessId}/deliveries/{deliveryId}/cancel`.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/envios.md

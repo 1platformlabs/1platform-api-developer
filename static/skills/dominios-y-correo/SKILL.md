@@ -40,6 +40,6 @@ Requiere la skill `1platform-hub`. Sin los módulos de Dominios y Correo, la res
    `Idempotency-Key`: sólo con confirmación del desarrollador.
 
 Con el servidor MCP (toolsets `domains` y `email`): dominios, disponibilidad, sugerencias, precios, transferencias, registros de
-correo y conversaciones, sólo lectura. Registrar, renovar, cambiar DNS y enviar correo se hace por la API.
+correo y conversaciones, sólo lectura, y comprar un dominio (`registerDomain`, con el precio confirmado). Transferir, renovar, cambiar DNS y enviar correo se hace por la API.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/dominios-y-correo.md

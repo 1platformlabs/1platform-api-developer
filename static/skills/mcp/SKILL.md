@@ -23,11 +23,15 @@ El servidor MCP expone la documentación y un conjunto acotado de operaciones de
   (toolsets): `account`, `payments`, `payouts`, `subscriptions`, `terminal`, `invoicing`, `shipping`, `sites`,
     `analytics`, `email`, `domains`, `telemetry`, `sales`, `agents`, `scheduling`, `social`, `tasks`, `studio`, `prospecting`, `coupons`,
     `ads` y `data`. `ads` y `data` son de sólo lectura.
-  Las escrituras no cobran saldo en el acto, no emiten documentos fiscales ni mueven dinero: links de pago, planes,
+  Salvo la compra de un dominio, las escrituras no cobran saldo en el acto, no emiten documentos fiscales ni mueven dinero: links de pago, planes,
   clientes y suscripciones, solicitudes de terminal, visitas de la agenda, borradores y publicaciones programadas de
   redes, tareas y subtareas, editar un agente o detener una de sus ejecuciones y el estado de un error de telemetría.
   Agendar, mover o cancelar una visita avisa a la persona y al asesor; una publicación programada se cobra cuando sale
   en la red.
+- Comprar un dominio (`registerDomain`) sí cobra en el acto, del saldo de la persona. Pida confirmación con el precio de
+  `checkDomainAvailability`, envíelo en `expected_total` (si cambió, responde `409` y no cobra) y repita el mismo
+  `request_id` en cada reintento. `startTenantProvisioning` da de alta un sitio de catálogo sobre un dominio propio;
+  su avance se lee con `getTenantProvisioning`.
 - Encargar una pieza del estudio (`createStudioOrder`) tampoco cobra al pedirla: el precio confirmado
   (`expected_amount`) queda sellado y se cobra al entregar. Envíe un `request_id` nuevo por cada pieza que la persona
   confirme y repítalo, con el mismo contenido, en cada reintento tras un tiempo de espera o un error: así no se

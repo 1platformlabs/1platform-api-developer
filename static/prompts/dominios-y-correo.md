@@ -34,6 +34,10 @@ Use la skill `1platform-hub`. Sin los módulos de Dominios y Correo, la respuest
 2. Registrar (`POST /api/v1/domains`) y renovar (`POST /api/v1/domains/{domain_id}/renew`) se pagan con el saldo:
    sólo con confirmación del desarrollador. Un dominio comprado en otro lado se conecta con
    `POST /api/v1/domains/external` y se comprueba con `POST /api/v1/domains/{domain_id}/verify`.
+   Para que un dominio de la cuenta pase a un sitio que ya existe: `PUT /api/v1/users/websites/{website_id}/custom-domain`
+   (`connectWebsiteCustomDomain`), sólo si el sitio trae `domain_change_available: true` o es una tienda en la dirección
+   de la plataforma. En un sitio de contenido, `previous_hosts` (`redirect` o `notice`) es obligatorio; en una tienda no
+   se envía. Delegar mueve todo el DNS, correo incluido: pida confirmación al desarrollador.
 3. `PUT /api/v1/domains/{domain_id}/dns` **reemplaza todos** los registros: envíe siempre la lista completa.
 4. Correo: `POST /api/v1/domains/{domain_id}/mail/addresses` crea la dirección; un dominio admite varias, hasta su
    tope (`409` `mail_address_limit`, con el tope en `data.limit`). `GET /api/v1/mail/threads` y

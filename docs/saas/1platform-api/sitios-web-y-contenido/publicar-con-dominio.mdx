@@ -37,4 +37,32 @@ Una tienda (`store`) puede crearse sin dominio, en una dirección de la platafor
 
 Al terminar la conexión, las páginas de la tienda en la dirección de la plataforma redirigen al dominio propio conservando la ruta y los parámetros; `/sitemap.xml`, `/signout` y `/api/*` siguen respondiendo en la dirección anterior.
 
+## Cambiar el dominio de un sitio de contenido {#cambiar-dominio}
+
+Un sitio de contenido (`content`) que ya está publicado puede pasar a otro dominio del mismo dueño. El sitio sigue respondiendo en su dirección actual hasta que la nueva esté comprobada. La capacidad se habilita por decisión de la plataforma: envíe la llamada sólo si el sitio trae `domain_change_available: true`.
+
+1. **Preparar el dominio.** Tiene que estar en la cuenta del dueño del sitio y en su mismo espacio de trabajo: registrado y activo, o externo y verificado. Sólo dominios raíz, no subdominios.
+2. **Iniciar.** `PUT /users/websites/{website_id}/custom-domain` con `domain` y `previous_hosts`, obligatorio en un sitio de contenido:
+
+   | `previous_hosts` | Qué pasa con las direcciones anteriores |
+   |---|---|
+   | `redirect` | Redirigen al dominio nuevo. |
+   | `notice` | Muestran un aviso de mudanza y dejan de aparecer en buscadores. |
+
+   ```bash
+   curl -X PUT "https://api.1platform.pro/api/v1/users/websites/<website_id>/custom-domain" \
+     -H "Authorization: Bearer <app_jwt>" \
+     -H "x-user-token: <user_jwt>" \
+     -H "Content-Type: application/json" \
+     -d '{"domain": "nuevositio.com", "previous_hosts": "redirect"}'
+   ```
+
+3. **Delegar.** Configure en el registro del dominio los `nameservers` de `domain_connection`. Mueve todo su DNS, correo incluido: recree antes los registros que use.
+4. **Seguir el estado.** `GET /users/websites/{website_id}` trae `domain_connection` con `kind`, `state`, `previous_host`, `legacy_mode`, `paused` y `last_error_code`. Con `done`, `domain` del sitio ya es el nuevo. `GET /domains/{domain_id}` dice en `site_connection` qué sitio usa ese dominio.
+5. **Cancelar.** `DELETE` en la misma ruta, sólo mientras está `pending`. Una vez en `done` no se deshace desde la API.
+
+Errores propios: `409` `WEBSITE_DOMAIN_CHANGE_UNAVAILABLE` si la capacidad no está habilitada o el sitio no admite el cambio; `422` con ese mismo código si la dirección actual no es la principal del sitio, y `422` de validación si falta `previous_hosts` o si se envía para una tienda. Los demás son los de una tienda: `WEBSITE_DOMAIN_TAKEN`, `WEBSITE_DOMAIN_PENDING`, `WEBSITE_DOMAIN_NOT_OWNED` y `WEBSITE_DOMAIN_PROMOTING`.
+
+Una tienda que ya tiene dominio propio y un sitio WordPress no admiten este cambio.
+
 [Referencia de API → Sitios](/api-reference/1platform-api#tag/websites) · [Aprovisionamiento](/api-reference/1platform-api#tag/provisioning) · [Dominios](/api-reference/1platform-api#tag/domains).

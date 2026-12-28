@@ -2,6 +2,10 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Cambiar el dominio de un sitio
+
+- Publicar un sitio con su dominio explica cómo un sitio de contenido pasa a otro dominio: `domain_change_available`, `previous_hosts`, el estado en `domain_connection`, `site_connection` en el dominio y `WEBSITE_DOMAIN_CHANGE_UNAVAILABLE`. Dominios y correo, prompt y skill al día.
+
 ## [Unreleased] — Secciones de un directorio
 
 - Directorio de negocios explica `sections` (`open_now`, `quick_answers`, `distance`), lo que agregan a la lectura pública (`timezone`, `distance_m`) y `fact_sources` en la importación. Prompt y skill al día.

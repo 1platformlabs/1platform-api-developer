@@ -39,10 +39,15 @@ Requiere la skill `1platform-hub`. Redes sociales se habilita por espacio de tra
 8. `submit` y `approve` devuelven `warnings` (`social_balance_short` sólo para quien paga); `POST /api/v1/social/balance-outlook`
    lo anticipa sin efectos. `POST /api/v1/social/comments/{comment_id}/lead` (si `comment_leads_enabled`) crea un cliente
    potencial de Ventas que sólo referencia el comentario: no lo ejecute sin confirmación del desarrollador.
+9. Perfil público de una página (cuentas con `page_profile_editable`, sólo administradores):
+   `GET /api/v1/social/accounts/{account_id}/page-profile` lo lee y `PATCH` en la misma ruta cambia `about`, `website`,
+   `picture_media_id` y `cover_media_id`. Un `200` no significa que todo cambió: revise `results` por campo. El cambio
+   es público al instante y no se guarda el valor anterior: no lo ejecute sin confirmación del desarrollador.
 
-Con el servidor MCP (toolset `social`): leer configuración, cuentas, publicaciones, calendario, comentarios y analítica;
+Con el servidor MCP (toolset `social`): leer configuración, cuentas, publicaciones, calendario, comentarios, analítica
+y perfil de una página;
 crear y editar un borrador con su formato, programarlo, moverlo y cancelarlo. Publicar al instante, aprobar,
-responder comentarios, los borradores desde otras secciones, el anticipo de saldo y el comentario a cliente potencial
+responder comentarios, cambiar el perfil de una página, los borradores desde otras secciones, el anticipo de saldo y el comentario a cliente potencial
 van por REST.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/redes-sociales.md

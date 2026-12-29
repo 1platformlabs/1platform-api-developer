@@ -106,6 +106,34 @@ Repetir con la misma fuente devuelve el mismo borrador (`200`, `reused: true`) h
 - `POST /social/comments/{comment_id}/lead` (`offer_id`) crea un cliente potencial de Ventas que sólo referencia el comentario; repetirlo devuelve el mismo (`created: false`). Lo encienden `comment_leads_enabled` y el dueño o un administrador del portafolio.
 - `GET /social/accounts` trae `profile_url`, el perfil público de cada cuenta, o `null`.
 
+## Perfil público de una página {#perfil-de-pagina}
+
+Un administrador del espacio puede leer y cambiar la descripción, el sitio web, la foto y la portada de una página conectada. Sólo aplica a las cuentas con `page_profile_editable: true` en `GET /social/accounts`; hoy son páginas de `facebook`. Las demás responden `409` `social_page_profile_unavailable`.
+
+- `GET /social/accounts/{account_id}/page-profile` lee el perfil en la red en ese momento: `about`, `website`, `picture_url`, `cover_url` y `about_max_length`. Las direcciones de las imágenes son temporales: no las guarde.
+- `PATCH /social/accounts/{account_id}/page-profile` cambia sólo los campos que envía: `about`, `website` (una dirección `https` pública), `picture_media_id` y `cover_media_id`. Las imágenes son JPEG o PNG subidas antes con `POST /social/media`.
+
+**El cambio es público al instante y la API no guarda el valor anterior.** Una foto de perfil nueva también aparece como publicación en el muro de la página.
+
+```bash
+curl -X PATCH "$API_URL/api/v1/social/accounts/$ACCOUNT_ID/page-profile" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "about": "Clínica dental en el centro de la ciudad.",
+    "website": "https://clinica.example.com/",
+    "cover_media_id": "<media_id_de_la_portada>"
+  }'
+```
+
+Todo se valida antes del primer cambio, pero la red guarda cada campo por separado. Por eso **un `200` no significa que todo cambió**: revise `results`, que trae una entrada por campo con `field`, `status` y `code`. Es posible que el sitio web cambie y la portada no.
+
+- `status` es `updated` o `failed`. Con `failed`, `code` dice por qué: `social_permission_missing`, `social_account_inactive`, `social_rate_limited`, `social_provider_rejected`, `social_provider_error` o `social_page_profile_unconfirmed`.
+- `social_page_profile_unconfirmed` significa que la red no confirmó el cambio: puede haberse guardado. Lea el perfil antes de repetirlo.
+- `profile` es el perfil leído después del cambio, o `null` si no se pudo leer.
+- Vuelva a enviar sólo los campos que fallaron.
+
 ## Operaciones
 
 | Operación | Para qué |
@@ -113,6 +141,7 @@ Repetir con la misma fuente devuelve el mismo borrador (`200`, `reused: true`) h
 | `GET /social/config` | Estado de la vertical, redes, aprobación, precio y reglas de formato |
 | `POST /social/connection/{network}/authorize` · `GET /social/connection/{network}/pages` | Autorizar una red y listar lo que puede publicar |
 | `POST /social/accounts` · `GET /social/accounts` · `DELETE /social/accounts/{account_id}` | Agregar, listar y desconectar cuentas |
+| `GET /social/accounts/{account_id}/page-profile` · `PATCH /social/accounts/{account_id}/page-profile` | Leer y cambiar el [perfil público de una página](#perfil-de-pagina) |
 | `POST /social/media` | Subir una imagen o un video |
 | `POST /social/posts` · `GET /social/posts` | Crear un borrador y listar publicaciones |
 | `POST /social/posts/from-studio-asset` · `/from-site-blog-post` · `/from-sales-offer` | Borrador desde otra sección |
@@ -144,7 +173,9 @@ Los errores llegan como `{"success": false, "data": {"code": "..."}, "msg": "...
 | `social_publish_at_past` | 422 | La fecha ya pasó; envíe una nueva |
 | `social_range_too_large` | 422 | El rango del calendario supera 62 días |
 | `social_still_processing` | 409 | La red todavía procesa el destino |
+| `social_page_profile_unavailable` | 409 | La cuenta no es una página con perfil editable |
+| `social_permission_missing` | 409 | Falta un permiso de la página: un administrador debe volver a conectarla |
 
 ## Con el servidor MCP
 
-El toolset `social` lee la configuración, los portafolios, las cuentas, las publicaciones, el calendario, los comentarios y la analítica, **crea y edita** un borrador (con su formato por red), lo **programa**, lo **mueve** y lo **cancela**. Publicar al instante, aprobar, responder comentarios y las operaciones de [otras secciones](#desde-otras-secciones) y [saldo y comentarios](#saldo-comentarios-perfiles) se hacen por REST.
+El toolset `social` lee la configuración, los portafolios, las cuentas, las publicaciones, el calendario, los comentarios y la analítica, lee el [perfil de una página](#perfil-de-pagina), **crea y edita** un borrador (con su formato por red), lo **programa**, lo **mueve** y lo **cancela**. Publicar al instante, aprobar, responder comentarios, cambiar el perfil de una página y las operaciones de [otras secciones](#desde-otras-secciones) y [saldo y comentarios](#saldo-comentarios-perfiles) se hacen por REST.

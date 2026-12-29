@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.253.0"
+    "version": "PRODv5.257.0"
   },
   "servers": [
     {
@@ -67863,7 +67863,8 @@
                       "expires_at": "2026-12-12T10:00:00+00:00",
                       "connected_at": "2026-10-14T10:00:00+00:00",
                       "profile_url": "https://www.linkedin.com/company/12345678",
-                      "missing_permissions": []
+                      "missing_permissions": [],
+                      "page_profile_editable": false
                     }
                   ],
                   "msg": "Accounts connected"
@@ -68003,7 +68004,8 @@
                       "expires_at": "2026-12-12T10:00:00+00:00",
                       "connected_at": "2026-10-14T10:00:00+00:00",
                       "profile_url": "https://www.linkedin.com/company/12345678",
-                      "missing_permissions": []
+                      "missing_permissions": [],
+                      "page_profile_editable": false
                     },
                     {
                       "id": "6710aa00000000000000b002",
@@ -68032,7 +68034,8 @@
                           ],
                           "reason": "denied"
                         }
-                      ]
+                      ],
+                      "page_profile_editable": true
                     }
                   ],
                   "msg": "Accounts"
@@ -68185,6 +68188,322 @@
                 }
               }
             }
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
+    },
+    "/api/v1/social/accounts/{account_id}/page-profile": {
+      "get": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Public profile of a connected page",
+        "description": "Description, website, profile picture and cover photo of a page, read from the network at this moment. Only Facebook pages (`page_profile_editable` in `GET /social/accounts`); other networks answer 409 `social_page_profile_unavailable`. Image addresses are temporary: do not store them. Workspace administrators only. Rate limit: 240/minute.",
+        "operationId": "getSocialAccountPageProfile",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 24,
+              "description": "Account id, as listed by `GET /social/accounts`.",
+              "title": "Account Id"
+            },
+            "description": "Account id, as listed by `GET /social/accounts`."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page profile",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "account_id": "6710aa00000000000000b002",
+                    "about": "Clínica dental en el centro de la ciudad.",
+                    "website": "https://clinica.example.com/",
+                    "picture_url": "https://media.example.com/picture.jpg",
+                    "about_max_length": 100
+                  },
+                  "msg": "Page profile"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a workspace administrator",
+            "x-error-codes": [
+              "module_disabled",
+              "social_admin_required"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "404": {
+            "description": "Account not found",
+            "x-error-codes": [
+              "social_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The network has no editable profile, the account must be authorized again, or the permission is missing",
+            "x-error-codes": [
+              "social_page_profile_unavailable",
+              "social_account_inactive",
+              "social_permission_missing"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Vertical off, network not available, or the network did not answer",
+            "x-error-codes": [
+              "social_disabled",
+              "social_network_unavailable",
+              "social_provider_error"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Change the public profile of a connected page",
+        "description": "Changes the description, website, profile picture or cover photo of a Facebook page. The change is public at once. Everything is validated before the first change; then each field is written on its own, so the answer is 200 with one entry per field in `results`: `status` is `updated`, or `failed` with a `code` (`social_permission_missing`, `social_account_inactive`, `social_rate_limited`, `social_provider_rejected`, `social_provider_error`, or `social_page_profile_unconfirmed` when the network did not confirm it). Check `results`: 200 does not mean every field changed. `profile` is the profile read again, or `null` if it was not read. Workspace administrators only. Refused under impersonation. Rate limit: 80/minute.",
+        "operationId": "updateSocialAccountPageProfile",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 24,
+              "description": "Account id, as listed by `GET /social/accounts`.",
+              "title": "Account Id"
+            },
+            "description": "Account id, as listed by `GET /social/accounts`."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageProfileUpdate"
+              },
+              "example": {
+                "about": "Clínica dental en el centro de la ciudad.",
+                "website": "https://clinica.example.com/",
+                "cover_media_id": "6710aa000000000000000e01"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Result per field",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "account_id": "6710aa00000000000000b002",
+                    "results": [
+                      {
+                        "field": "website",
+                        "status": "updated"
+                      },
+                      {
+                        "field": "cover",
+                        "status": "failed",
+                        "code": "social_provider_rejected"
+                      }
+                    ],
+                    "profile": {
+                      "account_id": "6710aa00000000000000b002",
+                      "about": "Clínica dental en el centro de la ciudad.",
+                      "website": "https://clinica.example.com/",
+                      "picture_url": "https://media.example.com/picture.jpg",
+                      "about_max_length": 100
+                    }
+                  },
+                  "msg": "Page profile processed"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a workspace administrator",
+            "x-error-codes": [
+              "module_disabled",
+              "social_admin_required"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "404": {
+            "description": "Account or image not found",
+            "x-error-codes": [
+              "social_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The network has no editable profile, the account must be authorized again, or the permission is missing",
+            "x-error-codes": [
+              "social_page_profile_unavailable",
+              "social_account_inactive",
+              "social_permission_missing"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Invalid field (`data.field`), wrong image type, or nothing to change",
+            "x-error-codes": [
+              "social_validation",
+              "social_media_type"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "503": {
+            "description": "Vertical off, network not available, or the network did not answer",
+            "x-error-codes": [
+              "social_disabled",
+              "social_network_unavailable",
+              "social_provider_error"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
           }
         },
         "x-rate-limit": [
@@ -272325,6 +272644,64 @@
         ],
         "title": "PageMetric",
         "description": "Page traffic metrics; rates are decimal fractions and durations are seconds."
+      },
+      "PageProfileUpdate": {
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About",
+            "description": "Short description shown on the page (1-100 characters). Line breaks become spaces; control and invisible characters are refused."
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website",
+            "description": "Website of the page: a public `https` address with a domain, not an IP (up to 255 characters)."
+          },
+          "picture_media_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 24
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Media Id",
+            "description": "Profile picture: id of a JPEG or PNG uploaded with `POST /social/media`."
+          },
+          "cover_media_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 24
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Media Id",
+            "description": "Cover photo: id of a JPEG or PNG uploaded with `POST /social/media`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PageProfileUpdate",
+        "description": "Only the fields sent are changed; `null` is the same as not sending the field."
       },
       "PaginationResponse": {
         "properties": {

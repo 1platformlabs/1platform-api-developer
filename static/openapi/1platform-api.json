@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.244.0"
+    "version": "PRODv5.253.0"
   },
   "servers": [
     {
@@ -3040,8 +3040,8 @@
         "tags": [
           "Websites"
         ],
-        "summary": "Connect your own domain to a store",
-        "description": "Connect the owner's domain to a store created at the platform address (`<name>.1platform.pro`). The store keeps serving at the platform address while the connection is pending; once the domain's nameservers point to the ones shown in `domain_connection.nameservers` and the store answers on the domain, the domain becomes the store's address automatically and the platform address redirects to it.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- Only the store's owner can connect a domain; the domain must be theirs (a registered domain that is active, or an external domain they verified).\n- Delegating the nameservers moves ALL the domain's DNS: records such as email must be recreated afterwards.\n- Free: nothing is charged.\n\n**cURL example:**\n```bash\ncurl -X PUT https://api.1platform.pro/api/v1/users/websites/<id>/custom-domain \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"x-user-token: $USER_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"domain\": \"aurumlabs.com\"}'\n```",
+        "summary": "Connect your own domain to a store or move a site to a new domain",
+        "description": "Give an existing site the owner's domain. Two kinds of site accept it, and `domain_change_available` on the site says whether this one does today.\n\n**Content site**: send `previous_hosts` (`redirect` or `notice`) to say what its current addresses do afterwards. The site keeps serving where it is until the new domain reaches it; then its address changes on its own. The change cannot be undone from the API.\n\n**Store**: connect the owner's domain to a store created at the platform address (`<name>.1platform.pro`). The store keeps serving at the platform address while the connection is pending; once the domain's nameservers point to the ones shown in `domain_connection.nameservers` and the store answers on the domain, the domain becomes the store's address automatically and the platform address redirects to it.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n- Only the site's owner can connect a domain; the domain must be theirs (a registered domain that is active, or an external domain they verified).\n- Delegating the nameservers moves ALL the domain's DNS: records such as email must be recreated afterwards.\n- Free: nothing is charged.\n\n**cURL example:**\n```bash\ncurl -X PUT https://api.1platform.pro/api/v1/users/websites/<id>/custom-domain \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"x-user-token: $USER_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"domain\": \"newsite.example\", \"previous_hosts\": \"redirect\"}'\n```",
         "operationId": "connectWebsiteCustomDomain",
         "security": [
           {
@@ -3126,6 +3126,8 @@
                       }
                     },
                     "platform_address": true,
+                    "domain_change_available": false,
+                    "domain_change_notice_available": false,
                     "domain_connection": {
                       "domain": "aurumlabs.com",
                       "platform_host": "aurum-labs.1platform.pro",
@@ -3133,7 +3135,9 @@
                       "nameservers": [
                         "ns1.example-dns.net",
                         "ns2.example-dns.net"
-                      ]
+                      ],
+                      "kind": "store",
+                      "paused": false
                     }
                   },
                   "msg": "Domain connection started"
@@ -3176,11 +3180,12 @@
             }
           },
           "409": {
-            "description": "The domain is used by another site or store (`WEBSITE_DOMAIN_TAKEN`), the store already has its own domain (`WEBSITE_NOT_ON_PLATFORM_ADDRESS`), or a domain is already being connected to it (`WEBSITE_DOMAIN_PENDING`)",
+            "description": "The domain is used by another site or store (`WEBSITE_DOMAIN_TAKEN`), the store already has its own domain (`WEBSITE_NOT_ON_PLATFORM_ADDRESS`), a domain is already being connected to it (`WEBSITE_DOMAIN_PENDING`), or this site cannot change its domain (`WEBSITE_DOMAIN_CHANGE_UNAVAILABLE`)",
             "x-error-codes": [
               "WEBSITE_DOMAIN_TAKEN",
               "WEBSITE_NOT_ON_PLATFORM_ADDRESS",
-              "WEBSITE_DOMAIN_PENDING"
+              "WEBSITE_DOMAIN_PENDING",
+              "WEBSITE_DOMAIN_CHANGE_UNAVAILABLE"
             ],
             "content": {
               "application/json": {
@@ -3192,9 +3197,10 @@
             "x-error-code-location": "root_or_data"
           },
           "422": {
-            "description": "The domain does not belong to the store's owner, is not active, or is not a registrable domain (`WEBSITE_DOMAIN_NOT_OWNED`); or the request body is invalid",
+            "description": "The domain does not belong to the site's owner, is not active, or is not a registrable domain (`WEBSITE_DOMAIN_NOT_OWNED`); the site's current address cannot be moved (`WEBSITE_DOMAIN_CHANGE_UNAVAILABLE`, with `data.reason` `previous_host_not_primary` or `previous_host_www_variant`); or the request body is invalid (`previous_hosts` is required for a content site and refused for a store)",
             "x-error-codes": [
-              "WEBSITE_DOMAIN_NOT_OWNED"
+              "WEBSITE_DOMAIN_NOT_OWNED",
+              "WEBSITE_DOMAIN_CHANGE_UNAVAILABLE"
             ],
             "content": {
               "application/json": {
@@ -3225,7 +3231,7 @@
           "Websites"
         ],
         "summary": "Cancel connecting your own domain",
-        "description": "Cancel a PENDING own-domain connection: the store stays at its platform address. If you already delegated the nameservers, put back the ones your domain had before at your registrar. Once the domain is being activated (or is already the store's address) it can no longer be cancelled.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n\n**cURL example:**\n```bash\ncurl -X DELETE https://api.1platform.pro/api/v1/users/websites/<id>/custom-domain \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"x-user-token: $USER_TOKEN\"\n```",
+        "description": "Cancel a PENDING domain connection: the site stays at the address it has. If you already delegated the nameservers, put back the ones your domain had before at your registrar. Once the domain is being activated (or is already the site's address) it can no longer be cancelled.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 80 req/min\n\n**cURL example:**\n```bash\ncurl -X DELETE https://api.1platform.pro/api/v1/users/websites/<id>/custom-domain \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"x-user-token: $USER_TOKEN\"\n```",
         "operationId": "cancelWebsiteCustomDomain",
         "security": [
           {
@@ -3268,7 +3274,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Cancellation accepted; the store goes back to its platform address",
+            "description": "Cancellation accepted; the site goes back to its previous address",
             "content": {
               "application/json": {
                 "schema": {
@@ -3297,6 +3303,8 @@
                       }
                     },
                     "platform_address": true,
+                    "domain_change_available": false,
+                    "domain_change_notice_available": false,
                     "domain_connection": {
                       "domain": "aurumlabs.com",
                       "platform_host": "aurum-labs.1platform.pro",
@@ -3304,7 +3312,9 @@
                       "nameservers": [
                         "ns1.example-dns.net",
                         "ns2.example-dns.net"
-                      ]
+                      ],
+                      "kind": "store",
+                      "paused": false
                     }
                   },
                   "msg": "Domain connection cancelled"
@@ -3347,7 +3357,7 @@
             }
           },
           "409": {
-            "description": "The domain is being activated or is already the store's address (`WEBSITE_DOMAIN_PROMOTING`), or there is no pending connection (`WEBSITE_DOMAIN_NOT_PENDING`)",
+            "description": "The domain is being activated or is already the site's address (`WEBSITE_DOMAIN_PROMOTING`), or there is no pending connection (`WEBSITE_DOMAIN_NOT_PENDING`)",
             "x-error-codes": [
               "WEBSITE_DOMAIN_PROMOTING",
               "WEBSITE_DOMAIN_NOT_PENDING"
@@ -39000,6 +39010,11 @@
                     "price_paid_usd": 12.99,
                     "source": "registered",
                     "verified": false,
+                    "site_connection": {
+                      "website_id": "507f1f77bcf86cd799439033",
+                      "site_name": "My Website",
+                      "state": "pending"
+                    },
                     "created_at": "2026-04-30T10:30:00Z",
                     "updated_at": "2026-04-30T10:30:00Z"
                   },
@@ -113028,7 +113043,7 @@
           "Creative Studio"
         ],
         "summary": "Order a piece from a template",
-        "description": "Multipart: `template_id`, `prompt`, `options` (JSON), `expected_amount` (the price you were shown), optional `recreation_of`, optional `presenter_id` (one of YOUR approved presenters, when the template takes one) and 1-5 `photos` (JPEG/PNG/WebP, ≤10 MB each, checked by their bytes). Nothing is charged now: the price is sealed and charged when the piece is delivered. Send an `Idempotency-Key` header (16-64 printable characters) to retry safely: the same key and content return the same order.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "description": "Multipart: `template_id`, `prompt`, `options` (JSON), `expected_amount` (the price you were shown), optional `recreation_of`, optional `presenter_id` (one of YOUR approved presenters, when the template takes one) and 0-5 `photos`, as many as the template asks for (JPEG/PNG/WebP, ≤10 MB each, checked by their bytes; a template without photos takes the text only). Nothing is charged now: the price is sealed and charged when the piece is delivered. Send an `Idempotency-Key` header (16-64 printable characters) to retry safely: the same key and content return the same order.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
         "operationId": "createStudioOrder",
         "security": [
           {
@@ -114699,6 +114714,460 @@
         },
         "x-rate-limit": [
           "120/minute"
+        ]
+      }
+    },
+    "/api/v1/studio/blog-targets": {
+      "get": {
+        "tags": [
+          "Creative Studio"
+        ],
+        "summary": "Your stores whose blog can take a video",
+        "description": "Your websites with an online store (up to 50). `enabled` is false when placing videos in a blog is turned off or not available.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "operationId": "listStudioBlogTargets",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Targets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_BlogTargetsOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "enabled": true,
+                    "items": [
+                      {
+                        "website_id": "6710aa000000000000000f06",
+                        "name": "Aurora Store",
+                        "domain": "store.example"
+                      }
+                    ]
+                  },
+                  "msg": "Blog targets retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/studio/blog-targets/{website_id}/posts": {
+      "get": {
+        "tags": [
+          "Creative Studio"
+        ],
+        "summary": "Articles of one of your stores",
+        "description": "Draft and published articles of the store's blog, one page at a time. `has_video` marks an article that already has one.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "operationId": "listStudioBlogTargetPosts",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "website_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Website id",
+              "title": "Website Id"
+            },
+            "description": "Website id"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the previous page"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Articles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_BlogTargetPostsOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "post_id": "01932c4e-7b1a-7c3d-9a21-5f0e4b6d8a10",
+                        "title": "Organoids, explained",
+                        "status": "published",
+                        "url": "https://store.example/blog/organoids",
+                        "has_video": false
+                      }
+                    ]
+                  },
+                  "msg": "Articles retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not one of your stores",
+            "x-error-codes": [
+              "studio_blog_target_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The blog is not available right now",
+            "x-error-codes": [
+              "studio_blog_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/studio/assets/{asset_id}/blog-video": {
+      "post": {
+        "tags": [
+          "Creative Studio"
+        ],
+        "summary": "Use a library video in a store article",
+        "description": "Copies one of your MP4 or WebM videos (up to 90 MB) to the store and adds it to the article. Nothing is charged. Repeating the same request is safe and answers `replayed: true`.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`",
+        "operationId": "placeStudioAssetInBlog",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Piece id",
+              "title": "Asset Id"
+            },
+            "description": "Piece id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlogVideoPlaceIn"
+              },
+              "example": {
+                "website_id": "6710aa000000000000000f06",
+                "post_id": "01932c4e-7b1a-7c3d-9a21-5f0e4b6d8a10"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Placed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_BlogVideoPlaceOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "post_id": "01932c4e-7b1a-7c3d-9a21-5f0e4b6d8a10",
+                    "status": "published",
+                    "url": "https://store.example/blog/organoids",
+                    "replayed": false
+                  },
+                  "msg": "Video added to the article"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Turned off, or the store's blog takes no automatic writing",
+            "x-error-codes": [
+              "module_disabled",
+              "studio_blog_video_disabled",
+              "studio_blog_closed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "404": {
+            "description": "Video, store or article not found",
+            "x-error-codes": [
+              "studio_asset_not_found",
+              "studio_blog_target_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The article already has a video",
+            "x-error-codes": [
+              "studio_blog_video_exists"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The video format does not play in every browser",
+            "x-error-codes": [
+              "studio_asset_not_web_playable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable; repeating the request is safe",
+            "x-error-codes": [
+              "studio_blog_unavailable",
+              "studio_blog_busy"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "20/minute"
         ]
       }
     },
@@ -132865,7 +133334,7 @@
           "Sites"
         ],
         "summary": "List the listings of a state, a city or a category, or search them (public)",
-        "description": "24 per page, ordered by state, city and name. `q` finds the start of words of the name, city and categories, ignoring accents (3 letters at least per word; a query with none finds nothing). `complete_total` is how many of `total` are complete. Inside a state or city, `categories` counts what is there. With the `open_now` part on, every listing carries its `timezone`.\n\n- **Auth:** none.\n- 404 `site_listing_not_found` when the state, city or category has no published listings.",
+        "description": "24 per page, ordered by state, city and name. `q` finds the start of words of the name, city and categories, ignoring accents (3 letters at least per word; a query with none finds nothing). `complete_total` is how many of `total` are complete. On the first page of a place or category, `indexable` says whether search engines should keep it (5 complete listings or more, and not the same ones as a narrower list; a state whose listings are those of its only category is not kept either) and `comparison` counts what its listings have in common; `null` with fewer than 5. Inside a state or city, `categories` counts what is there. With the `open_now` part on, every listing carries its `timezone`.\n\n- **Auth:** none.\n- 404 `site_listing_not_found` when the state, city or category has no published listings.",
         "operationId": "listSiteDirectoryListings",
         "parameters": [
           {
@@ -133040,6 +133509,7 @@
                     "page_size": 24,
                     "total": 1,
                     "complete_total": 1,
+                    "indexable": false,
                     "state": {
                       "slug": "jalisco",
                       "name": "Jalisco"
@@ -135699,6 +136169,145 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "200/minute"
+        ]
+      }
+    },
+    "/api/v1/provisioning/store-presets": {
+      "get": {
+        "tags": [
+          "Provisioning"
+        ],
+        "summary": "List the looks a new store can be created with",
+        "description": "The `storefront.preset` values the create form may offer, as the store service publishes them, with the brand colour each one starts from and what it needs. No labels: translate by `id`.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (any workspace user with the websites module)\n- **Rate limit:** 200 req/min\n- If the store service cannot be read the answer is still `200`, with `retail` and `editorial` and `degraded: true`.\n- `requiresPalette: true` means the store must be created with `storefront.palette`; `defaultPalette` is the one to start from (`null` for the other looks).\n- `fixedSurfaces`, when present, are the page and card colours the accent is judged against.",
+        "operationId": "listStorePresets",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Looks offered at creation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_StorePresetCatalogOut_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "presets": [
+                      {
+                        "id": "sage",
+                        "layout": "editorial",
+                        "requiresPalette": true,
+                        "defaultAccentHex": "#244C39",
+                        "defaultPalette": {
+                          "bg": "#FAF8F1",
+                          "surface": "#FFFFFF",
+                          "surface2": "#EDF0E6",
+                          "accent": "#244C39",
+                          "accentSoft": "#3D6B53",
+                          "text": "#192F25",
+                          "textMuted": "#59665D",
+                          "support": "#59665D"
+                        }
+                      }
+                    ],
+                    "degraded": false
+                  },
+                  "msg": "OK"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No workspace context for the current user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The websites module is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -181631,7 +182240,8 @@
                       ],
                       "max_piece_bytes": 94371840,
                       "scan_enabled": true,
-                      "open_orders_cap": 3
+                      "open_orders_cap": 3,
+                      "blog_video_enabled": true
                     },
                     "agent_last_seen_at": "2026-11-03T15:00:00Z"
                   },
@@ -181680,7 +182290,7 @@
           "Platform Admin"
         ],
         "summary": "Write studio platform settings",
-        "description": "Writes platform-only leaves of `studio`: `cost_per_credit_micro_usd` (1..1000000), `price_multiplier_bps` (10000..50000), `min_price_cents` (50..10000), `open_orders_cap` (1..20), `max_piece_bytes` (≤ 90 MB), `scan_enabled`, `enabled` (platform default of the module) and `delivery_hosts` (1-20 hosts of three labels or more, never a public suffix). Unknown keys or invalid values answer 422 `studio_setting_invalid` and write nothing. Orders already placed keep their sealed price.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>` — full access only",
+        "description": "Writes platform-only leaves of `studio`: `cost_per_credit_micro_usd` (1..1000000), `price_multiplier_bps` (10000..50000), `min_price_cents` (50..10000), `open_orders_cap` (1..20), `max_piece_bytes` (≤ 90 MB), `scan_enabled`, `enabled` (platform default of the module), `blog_video_enabled` (use a library video in a store article) and `delivery_hosts` (1-20 hosts of three labels or more, never a public suffix). Unknown keys or invalid values answer 422 `studio_setting_invalid` and write nothing. Orders already placed keep their sealed price.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>` — full access only",
         "operationId": "setStudioSettings",
         "security": [
           {
@@ -190315,7 +190925,7 @@
                     "counts": {
                       "publishers": 12,
                       "advertisers": 3,
-                      "pending_sites": 2,
+                      "pending_publishers": 2,
                       "pending_campaigns": 1
                     },
                     "totals": {
@@ -190369,7 +190979,7 @@
                     "counts": {
                       "publishers": 12,
                       "advertisers": 3,
-                      "pending_sites": 2,
+                      "pending_publishers": 2,
                       "pending_campaigns": 1
                     },
                     "totals": {
@@ -190540,7 +191150,7 @@
                     "counts": {
                       "publishers": 12,
                       "advertisers": 3,
-                      "pending_sites": 2,
+                      "pending_publishers": 2,
                       "pending_campaigns": 1
                     },
                     "totals": {
@@ -190725,7 +191335,7 @@
                     "counts": {
                       "publishers": 12,
                       "advertisers": 3,
-                      "pending_sites": 2,
+                      "pending_publishers": 2,
                       "pending_campaigns": 1
                     },
                     "totals": {
@@ -190902,7 +191512,7 @@
                     "counts": {
                       "publishers": 12,
                       "advertisers": 3,
-                      "pending_sites": 2,
+                      "pending_publishers": 2,
                       "pending_campaigns": 1
                     },
                     "totals": {
@@ -191084,7 +191694,7 @@
                     "counts": {
                       "publishers": 12,
                       "advertisers": 3,
-                      "pending_sites": 2,
+                      "pending_publishers": 2,
                       "pending_campaigns": 1
                     },
                     "totals": {
@@ -191200,7 +191810,7 @@
           "Platform Admin"
         ],
         "summary": "List what waits for review in an ad network (staff)",
-        "description": "The sites and campaigns waiting for a decision.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "description": "The publishers and campaigns waiting for a decision.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
         "operationId": "getTraffiqReview",
         "security": [
           {
@@ -191244,7 +191854,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Pending sites and campaigns",
+            "description": "Pending publishers and campaigns",
             "content": {
               "application/json": {
                 "schema": {
@@ -191253,15 +191863,15 @@
                 "example": {
                   "success": true,
                   "data": {
-                    "sites": [
+                    "publishers": [
                       {
-                        "id": "site_01",
-                        "host": "blog.example.com",
-                        "publisher": {
-                          "id": "acc_01",
-                          "name": "Blog de Ana"
-                        },
+                        "id": "acc_01",
+                        "role": "publisher",
+                        "name": "Blog de Ana",
+                        "email": "ana@example.com",
                         "status": "pending",
+                        "promotes": "blog.example.com",
+                        "balance_cents": 8400,
                         "created_at": "2026-12-28T15:04:05Z"
                       }
                     ],
@@ -191271,6 +191881,9 @@
                         "name": "Membresía VIP",
                         "url": "https://vip.example.com/",
                         "host": "vip.example.com",
+                        "category": "books",
+                        "language": "es",
+                        "weight": 1,
                         "cpa_cents": 500,
                         "commission_bps": 2000,
                         "advertiser": {
@@ -191352,14 +191965,14 @@
         ]
       }
     },
-    "/api/v1/platform/traffiq/networks/{slug}/sites/{site_id}/decision": {
+    "/api/v1/platform/traffiq/networks/{slug}/publishers/{account_id}/decision": {
       "post": {
         "tags": [
           "Platform Admin"
         ],
-        "summary": "Approve or reject a publisher's site (staff)",
-        "description": "Approves or rejects a site. A site that is already approved can also be rejected: its links stop sending visits to campaigns and the visits it already sent stop earning. A rejection needs a `reason`, which the requester sees. Repeating the same decision answers 200; the opposite one is a 409.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
-        "operationId": "decideTraffiqSite",
+        "summary": "Approve or take out a publisher (staff)",
+        "description": "One decision for everything the publisher places its links on. An approved one can be rejected later: its links stop sending visits to campaigns and the visits it already sent stop earning. Approving it again turns them back on. A rejection needs a `reason`, which the publisher sees.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "decideTraffiqPublisher",
         "security": [
           {
             "bearerAuth": []
@@ -191382,19 +191995,19 @@
             "description": "Network slug"
           },
           {
-            "name": "site_id",
+            "name": "account_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,64}$",
-              "description": "Site id",
+              "description": "Account id",
               "examples": [
-                "site_01"
+                "acc_01"
               ],
-              "title": "Site Id"
+              "title": "Account Id"
             },
-            "description": "Site id"
+            "description": "Account id"
           },
           {
             "name": "x-user-token",
@@ -191431,26 +192044,26 @@
         },
         "responses": {
           "200": {
-            "description": "The site after the decision",
+            "description": "The account after the decision",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse_TraffiqReviewSite_"
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqAccount_"
                 },
                 "example": {
                   "success": true,
                   "data": {
-                    "id": "site_01",
-                    "host": "blog.example.com",
-                    "publisher": {
-                      "id": "acc_01",
-                      "name": "Blog de Ana"
-                    },
+                    "id": "acc_01",
+                    "role": "publisher",
+                    "name": "Blog de Ana",
+                    "email": "ana@example.com",
                     "status": "rejected",
+                    "promotes": "blog.example.com",
+                    "balance_cents": 8400,
                     "created_at": "2026-12-28T15:04:05Z",
-                    "note": "El sitio no carga."
+                    "note": "Visitas falsas."
                   },
-                  "msg": "Site decided"
+                  "msg": "Publisher decided"
                 }
               }
             }
@@ -191479,10 +192092,324 @@
             },
             "x-error-code-location": "root_or_data"
           },
-          "409": {
-            "description": "Conflicts with the current state: `platform_traffiq_already_decided`",
+          "422": {
+            "description": "The request failed validation, or the ad network service rejected it: `platform_traffiq_validation_failed`",
             "x-error-codes": [
-              "platform_traffiq_already_decided"
+              "platform_traffiq_validation_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/campaigns": {
+      "get": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "List an ad network's campaigns (staff)",
+        "description": "Every campaign of the network, whatever its status, oldest first.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "listTraffiqCampaigns",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The campaigns",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqCampaignList_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "id": "cmp_01",
+                        "name": "Membresía VIP",
+                        "url": "https://vip.example.com/",
+                        "host": "vip.example.com",
+                        "category": "books",
+                        "language": "es",
+                        "weight": 1,
+                        "cpa_cents": 500,
+                        "commission_bps": 2000,
+                        "advertiser": {
+                          "id": "acc_01",
+                          "name": "Blog de Ana"
+                        },
+                        "status": "pending",
+                        "created_at": "2026-12-28T15:04:05Z"
+                      }
+                    ]
+                  },
+                  "msg": "Campaigns retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/campaigns/{campaign_id}": {
+      "patch": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Change where a campaign belongs and its share of visitors (staff)",
+        "description": "Category, language and weight. A smartlink with a category shares its visitors between its campaigns in proportion to their weight. The price and the page belong to the advertiser.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "updateTraffiqCampaign",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Campaign id",
+              "examples": [
+                "cmp_01"
+              ],
+              "title": "Campaign Id"
+            },
+            "description": "Campaign id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraffiqCampaignUpdateRequest"
+              },
+              "example": {
+                "category": "books",
+                "language": "es",
+                "weight": 10
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The campaign after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqCampaign_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "cmp_01",
+                    "name": "Membresía VIP",
+                    "url": "https://vip.example.com/",
+                    "host": "vip.example.com",
+                    "category": "books",
+                    "language": "es",
+                    "weight": 1,
+                    "cpa_cents": 500,
+                    "commission_bps": 2000,
+                    "advertiser": {
+                      "id": "acc_01",
+                      "name": "Blog de Ana"
+                    },
+                    "status": "pending",
+                    "created_at": "2026-12-28T15:04:05Z"
+                  },
+                  "msg": "Campaign updated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
             ],
             "content": {
               "application/json": {
@@ -191544,7 +192471,7 @@
           "Platform Admin"
         ],
         "summary": "Approve or reject an advertiser's campaign (staff)",
-        "description": "Approves or rejects a campaign. A rejection needs a `reason`, which the requester sees. Repeating the same decision answers 200; the opposite one is a 409.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "description": "Approves or rejects a campaign. Approving it can correct its category and language. A rejection needs a `reason`, which the requester sees. Repeating the same decision answers 200; the opposite one is a 409.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
         "operationId": "decideTraffiqCampaign",
         "security": [
           {
@@ -191606,11 +192533,13 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TraffiqDecisionRequest"
+                "$ref": "#/components/schemas/TraffiqCampaignDecisionRequest"
               },
               "example": {
                 "decision": "reject",
-                "reason": "El sitio no carga."
+                "reason": "El sitio no carga.",
+                "category": "books",
+                "language": "es"
               }
             }
           }
@@ -191621,7 +192550,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse_TraffiqReviewCampaign_"
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqCampaign_"
                 },
                 "example": {
                   "success": true,
@@ -191630,6 +192559,9 @@
                     "name": "Membresía VIP",
                     "url": "https://vip.example.com/",
                     "host": "vip.example.com",
+                    "category": "books",
+                    "language": "es",
+                    "weight": 1,
                     "cpa_cents": 500,
                     "commission_bps": 2000,
                     "advertiser": {
@@ -191793,6 +192725,8 @@
                         "role": "publisher",
                         "name": "Blog de Ana",
                         "email": "ana@example.com",
+                        "status": "pending",
+                        "promotes": "blog.example.com",
                         "balance_cents": 8400,
                         "created_at": "2026-12-28T15:04:05Z"
                       }
@@ -191868,14 +192802,14 @@
         ]
       }
     },
-    "/api/v1/platform/traffiq/networks/{slug}/accounts/{account_id}/sites": {
+    "/api/v1/platform/traffiq/networks/{slug}/accounts/{account_id}/smartlinks": {
       "get": {
         "tags": [
           "Platform Admin"
         ],
-        "summary": "List a publisher's sites (staff)",
-        "description": "Every site the publisher submitted, newest first, whatever its status. An approved one can be taken out with a `reject` decision.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
-        "operationId": "listTraffiqSites",
+        "summary": "List a publisher's smartlinks (staff)",
+        "description": "Every smartlink of the publisher, newest first, with what it holds and its results.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "listTraffiqSmartlinks",
         "security": [
           {
             "bearerAuth": []
@@ -191933,29 +192867,207 @@
         ],
         "responses": {
           "200": {
-            "description": "The sites",
+            "description": "The smartlinks",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse_TraffiqSiteList_"
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqSmartlinkList_"
                 },
                 "example": {
                   "success": true,
                   "data": {
                     "items": [
                       {
-                        "id": "site_01",
-                        "host": "blog.example.com",
-                        "publisher": {
-                          "id": "acc_01",
-                          "name": "Blog de Ana"
-                        },
-                        "status": "pending",
+                        "id": "lnk_01",
+                        "name": "Canal de Telegram",
+                        "url": "https://red-aurora.1platform.pro/go/4f6547d2a7",
+                        "category": "books",
+                        "language": "es",
+                        "campaigns": 9,
+                        "paid": true,
+                        "status": "active",
+                        "clicks": 1840,
+                        "sales": 21,
                         "created_at": "2026-12-28T15:04:05Z"
                       }
                     ]
                   },
-                  "msg": "Sites retrieved"
+                  "msg": "Smartlinks retrieved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in the ad network service: `platform_traffiq_not_found`",
+            "x-error-codes": [
+              "platform_traffiq_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The request failed validation, or the ad network service rejected it: `platform_traffiq_validation_failed`",
+            "x-error-codes": [
+              "platform_traffiq_validation_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ad network service is not configured or is down (`platform_traffiq_unavailable`), or it answered unexpectedly (`platform_traffiq_failed`). Read `code` to tell them apart; during a set-up `data` also carries `slug` and the `step` it stopped at.",
+            "x-error-codes": [
+              "platform_traffiq_unavailable",
+              "platform_traffiq_failed"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/platform/traffiq/networks/{slug}/smartlinks/{link_id}/status": {
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Cut or restore one smartlink (staff)",
+        "description": "Cut, it stops sending visits to campaigns and the visits it already sent stop earning; the other links of the publisher go on. Cutting it needs a `reason`, which the publisher sees.\n\n**Auth:** `Authorization: Bearer <app_token>` (console workspace) + `x-user-token: <staff_token>`, full access.\n\n**Rate limit:** 240 req/min",
+        "operationId": "setTraffiqSmartlinkStatus",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Network slug",
+              "examples": [
+                "red-aurora"
+              ],
+              "title": "Slug"
+            },
+            "description": "Network slug"
+          },
+          {
+            "name": "link_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "description": "Smartlink id",
+              "examples": [
+                "lnk_01"
+              ],
+              "title": "Link Id"
+            },
+            "description": "Smartlink id"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Staff session token",
+              "title": "X-User-Token"
+            },
+            "description": "Staff session token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraffiqSmartlinkStatusRequest"
+              },
+              "example": {
+                "status": "cut",
+                "reason": "Visitas falsas."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The smartlink after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_TraffiqSmartlink_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "lnk_01",
+                    "name": "Canal de Telegram",
+                    "url": "https://red-aurora.1platform.pro/go/4f6547d2a7",
+                    "category": "books",
+                    "language": "es",
+                    "campaigns": 9,
+                    "paid": true,
+                    "status": "cut",
+                    "clicks": 1840,
+                    "sales": 21,
+                    "created_at": "2026-12-28T15:04:05Z",
+                    "note": "Visitas falsas."
+                  },
+                  "msg": "Smartlink updated"
                 }
               }
             }
@@ -230548,7 +231660,25 @@
                 "type": "null"
               }
             ],
-            "description": "The most recent own-domain connection of this store that was not cancelled, or null."
+            "description": "The most recent domain connection of this site that was not cancelled, or null."
+          },
+          "domain_change_available": {
+            "type": "boolean",
+            "title": "Domain Change Available",
+            "description": "Whether `PUT /users/websites/{id}/custom-domain` accepts this site today: a store at the platform address, or a content site served by the platform while domain changes are enabled.",
+            "default": false,
+            "examples": [
+              false
+            ]
+          },
+          "domain_change_notice_available": {
+            "type": "boolean",
+            "title": "Domain Change Notice Available",
+            "description": "Whether that change also accepts `previous_hosts: \"notice\"` today. Always false for a store, which takes no `previous_hosts`.",
+            "default": false,
+            "examples": [
+              false
+            ]
           },
           "owner": {
             "anyOf": [
@@ -238817,6 +239947,199 @@
         "title": "BlockedDay",
         "description": "A local day of the calendar's timezone where nobody can be booked (D-10)."
       },
+      "BlogTargetOut": {
+        "properties": {
+          "website_id": {
+            "type": "string",
+            "title": "Website Id",
+            "description": "Website id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Website display name"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain",
+            "description": "Website domain"
+          }
+        },
+        "type": "object",
+        "required": [
+          "website_id",
+          "name"
+        ],
+        "title": "BlogTargetOut"
+      },
+      "BlogTargetPostOut": {
+        "properties": {
+          "post_id": {
+            "type": "string",
+            "title": "Post Id",
+            "description": "Article id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Article title"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "title": "Status",
+            "description": "Article state"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Public address, when published"
+          },
+          "has_video": {
+            "type": "boolean",
+            "title": "Has Video",
+            "description": "The article already has a video"
+          }
+        },
+        "type": "object",
+        "required": [
+          "post_id",
+          "title",
+          "status",
+          "has_video"
+        ],
+        "title": "BlogTargetPostOut"
+      },
+      "BlogTargetPostsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BlogTargetPostOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "One page of articles"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Cursor of the next page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "BlogTargetPostsOut"
+      },
+      "BlogTargetsOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Whether videos can be placed in a blog right now"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BlogTargetOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Your websites with an online store (up to 50)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "items"
+        ],
+        "title": "BlogTargetsOut"
+      },
+      "BlogVideoPlaceIn": {
+        "properties": {
+          "website_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Website Id",
+            "description": "One of your websites with a store"
+          },
+          "post_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Post Id",
+            "description": "Article of that store"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "website_id",
+          "post_id"
+        ],
+        "title": "BlogVideoPlaceIn"
+      },
+      "BlogVideoPlaceOut": {
+        "properties": {
+          "post_id": {
+            "type": "string",
+            "title": "Post Id",
+            "description": "Article id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Article state"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Public address, when published"
+          },
+          "replayed": {
+            "type": "boolean",
+            "title": "Replayed",
+            "description": "The article already had this same video"
+          }
+        },
+        "type": "object",
+        "required": [
+          "post_id",
+          "status",
+          "replayed"
+        ],
+        "title": "BlogVideoPlaceOut"
+      },
       "BoardColumn": {
         "properties": {
           "id": {
@@ -239051,7 +240374,7 @@
               }
             ],
             "title": "Photos",
-            "description": "1-5 product photos"
+            "description": "0-5 product photos, as the template asks"
           },
           "presenter_id": {
             "anyOf": [
@@ -252892,6 +254215,17 @@
               }
             ],
             "description": "The member who owns this domain. Present only when a workspace administrator reads a domain owned by somebody else; absent for the owner"
+          },
+          "site_connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DomainSiteConnection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The site using this domain through a domain change that is in progress or finished; null otherwise. Only the domain detail fills it."
           }
         },
         "type": "object",
@@ -252913,6 +254247,47 @@
         ],
         "title": "DomainResponse",
         "description": "Serialized Domain for API responses."
+      },
+      "DomainSiteConnection": {
+        "properties": {
+          "website_id": {
+            "type": "string",
+            "title": "Website Id",
+            "description": "Site ID",
+            "examples": [
+              "507f1f77bcf86cd799439033"
+            ]
+          },
+          "site_name": {
+            "type": "string",
+            "title": "Site Name",
+            "description": "Site display name",
+            "examples": [
+              "My Website"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "promoting",
+              "done"
+            ],
+            "title": "State",
+            "description": "Where the connection stands; 'done' means the site is served on this domain",
+            "examples": [
+              "pending"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "website_id",
+          "site_name",
+          "state"
+        ],
+        "title": "DomainSiteConnection",
+        "description": "The site a domain is connected (or being connected) to."
       },
       "DomainStatus": {
         "type": "string",
@@ -287026,7 +288401,25 @@
                 "type": "null"
               }
             ],
-            "description": "The most recent own-domain connection of this store that was not cancelled, or null."
+            "description": "The most recent domain connection of this site that was not cancelled, or null."
+          },
+          "domain_change_available": {
+            "type": "boolean",
+            "title": "Domain Change Available",
+            "description": "Whether `PUT /users/websites/{id}/custom-domain` accepts this site today: a store at the platform address, or a content site served by the platform while domain changes are enabled.",
+            "default": false,
+            "examples": [
+              false
+            ]
+          },
+          "domain_change_notice_available": {
+            "type": "boolean",
+            "title": "Domain Change Notice Available",
+            "description": "Whether that change also accepts `previous_hosts: \"notice\"` today. Always false for a store, which takes no `previous_hosts`.",
+            "default": false,
+            "examples": [
+              false
+            ]
           },
           "provisioning": {
             "anyOf": [
@@ -294518,7 +295911,7 @@
               }
             ],
             "title": "Inputs",
-            "description": "photos_min, photos_max, prompt_required"
+            "description": "photos_min, photos_max (0-5; both 0 = text only), prompt_required"
           },
           "options": {
             "anyOf": [
@@ -294677,7 +296070,7 @@
               }
             ],
             "title": "Inputs",
-            "description": "photos_min, photos_max, prompt_required"
+            "description": "photos_min, photos_max (0-5; both 0 = text only), prompt_required"
           },
           "options": {
             "anyOf": [
@@ -297515,6 +298908,122 @@
         ],
         "title": "StorePickerView"
       },
+      "StorePresetCatalogOut": {
+        "properties": {
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/StorePresetOut"
+            },
+            "type": "array",
+            "title": "Presets",
+            "description": "Looks offered at creation."
+          },
+          "degraded": {
+            "type": "boolean",
+            "title": "Degraded",
+            "description": "`true` when the store service could not be read and the list is the fallback."
+          }
+        },
+        "type": "object",
+        "required": [
+          "presets",
+          "degraded"
+        ],
+        "title": "StorePresetCatalogOut",
+        "description": "Answer of ``GET /provisioning/store-presets``."
+      },
+      "StorePresetOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Value to send as `storefront.preset`.",
+            "examples": [
+              "noir"
+            ]
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "retail",
+              "editorial"
+            ],
+            "title": "Layout",
+            "description": "Layout the look is built on."
+          },
+          "requiresPalette": {
+            "type": "boolean",
+            "title": "Requirespalette",
+            "description": "The store must be created with `storefront.palette`."
+          },
+          "fixedSurfaces": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StorePresetSurfaces"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Colours the accent is measured against, or `null`."
+          },
+          "defaultAccentHex": {
+            "type": "string",
+            "title": "Defaultaccenthex",
+            "description": "Brand colour a new store starts from.",
+            "examples": [
+              "#D4AF37"
+            ]
+          },
+          "defaultPalette": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StorePaletteSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Palette to send as `storefront.palette` when `requiresPalette` is `true`; `null` otherwise."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "layout",
+          "requiresPalette",
+          "defaultAccentHex"
+        ],
+        "title": "StorePresetOut",
+        "description": "One look the «new store» form may offer. No label: clients translate by id."
+      },
+      "StorePresetSurfaces": {
+        "properties": {
+          "canvas": {
+            "type": "string",
+            "title": "Canvas",
+            "description": "Page colour.",
+            "examples": [
+              "#080909"
+            ]
+          },
+          "paper": {
+            "type": "string",
+            "title": "Paper",
+            "description": "Card colour.",
+            "examples": [
+              "#111210"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "canvas",
+          "paper"
+        ],
+        "title": "StorePresetSurfaces",
+        "description": "The page and card colours a look paints whatever the store saved."
+      },
       "StoreProduct": {
         "properties": {
           "slug": {
@@ -297627,8 +299136,9 @@
         "properties": {
           "preset": {
             "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,31}$",
             "title": "Preset",
-            "description": "Storefront design preset applied at creation",
+            "description": "Look the store is created with: an id from `GET /provisioning/store-presets`. The store service decides whether it exists.",
             "default": "retail"
           },
           "accentHex": {
@@ -300095,6 +301605,102 @@
           "msg"
         ],
         "title": "SuccessResponse[BillingPeriodListOut]"
+      },
+      "SuccessResponse_BlogTargetPostsOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/BlogTargetPostsOut",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[BlogTargetPostsOut]"
+      },
+      "SuccessResponse_BlogTargetsOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/BlogTargetsOut",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[BlogTargetsOut]"
+      },
+      "SuccessResponse_BlogVideoPlaceOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/BlogVideoPlaceOut",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[BlogVideoPlaceOut]"
       },
       "SuccessResponse_BoardOut_": {
         "properties": {
@@ -308288,6 +309894,38 @@
         ],
         "title": "SuccessResponse[StorePickerView]"
       },
+      "SuccessResponse_StorePresetCatalogOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/StorePresetCatalogOut",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[StorePresetCatalogOut]"
+      },
       "SuccessResponse_SubtaskResponse_": {
         "properties": {
           "success": {
@@ -310080,6 +311718,38 @@
         ],
         "title": "SuccessResponse[TraffiqAccountList]"
       },
+      "SuccessResponse_TraffiqAccount_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqAccount",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqAccount]"
+      },
       "SuccessResponse_TraffiqAuditPage_": {
         "properties": {
           "success": {
@@ -310111,6 +311781,70 @@
           "msg"
         ],
         "title": "SuccessResponse[TraffiqAuditPage]"
+      },
+      "SuccessResponse_TraffiqCampaignList_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqCampaignList",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqCampaignList]"
+      },
+      "SuccessResponse_TraffiqCampaign_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqCampaign",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqCampaign]"
       },
       "SuccessResponse_TraffiqDisputeList_": {
         "properties": {
@@ -310368,70 +312102,6 @@
         ],
         "title": "SuccessResponse[TraffiqReversedSale]"
       },
-      "SuccessResponse_TraffiqReviewCampaign_": {
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "const": true,
-            "title": "Success",
-            "description": "Always true for success responses",
-            "default": true,
-            "examples": [
-              true
-            ]
-          },
-          "data": {
-            "$ref": "#/components/schemas/TraffiqReviewCampaign",
-            "description": "Response data"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Msg",
-            "description": "Response message",
-            "examples": [
-              "Operation completed successfully"
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "data",
-          "msg"
-        ],
-        "title": "SuccessResponse[TraffiqReviewCampaign]"
-      },
-      "SuccessResponse_TraffiqReviewSite_": {
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "const": true,
-            "title": "Success",
-            "description": "Always true for success responses",
-            "default": true,
-            "examples": [
-              true
-            ]
-          },
-          "data": {
-            "$ref": "#/components/schemas/TraffiqReviewSite",
-            "description": "Response data"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Msg",
-            "description": "Response message",
-            "examples": [
-              "Operation completed successfully"
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "data",
-          "msg"
-        ],
-        "title": "SuccessResponse[TraffiqReviewSite]"
-      },
       "SuccessResponse_TraffiqReview_": {
         "properties": {
           "success": {
@@ -310496,7 +312166,7 @@
         ],
         "title": "SuccessResponse[TraffiqSalePage]"
       },
-      "SuccessResponse_TraffiqSiteList_": {
+      "SuccessResponse_TraffiqSmartlinkList_": {
         "properties": {
           "success": {
             "type": "boolean",
@@ -310509,7 +312179,7 @@
             ]
           },
           "data": {
-            "$ref": "#/components/schemas/TraffiqSiteList",
+            "$ref": "#/components/schemas/TraffiqSmartlinkList",
             "description": "Response data"
           },
           "msg": {
@@ -310526,7 +312196,39 @@
           "data",
           "msg"
         ],
-        "title": "SuccessResponse[TraffiqSiteList]"
+        "title": "SuccessResponse[TraffiqSmartlinkList]"
+      },
+      "SuccessResponse_TraffiqSmartlink_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/TraffiqSmartlink",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[TraffiqSmartlink]"
       },
       "SuccessResponse_TraffiqTopupList_": {
         "properties": {
@@ -321601,6 +323303,47 @@
               "ana@example.com"
             ]
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "description": "Review of the account. An advertiser is reviewed campaign by campaign.",
+            "default": "approved",
+            "examples": [
+              "pending"
+            ]
+          },
+          "promotes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promotes",
+            "description": "Where a publisher said it will place its links.",
+            "examples": [
+              "blog.example.com"
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Reason of the last rejection, or null."
+          },
           "balance_cents": {
             "type": "integer",
             "title": "Balance Cents",
@@ -321821,6 +323564,287 @@
         ],
         "title": "TraffiqAuditPage"
       },
+      "TraffiqCampaign": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Campaign id.",
+            "examples": [
+              "cmp_01"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Campaign name.",
+            "examples": [
+              "Membresía VIP"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Destination address.",
+            "examples": [
+              "https://vip.example.com/"
+            ]
+          },
+          "host": {
+            "type": "string",
+            "title": "Host",
+            "description": "Destination host.",
+            "examples": [
+              "vip.example.com"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "What it sells.",
+            "examples": [
+              "books"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "description": "Language of its page.",
+            "examples": [
+              "es"
+            ]
+          },
+          "weight": {
+            "type": "integer",
+            "title": "Weight",
+            "description": "Its share of the visitors of its category, from 1 to 100.",
+            "examples": [
+              1
+            ]
+          },
+          "cpa_cents": {
+            "type": "integer",
+            "title": "Cpa Cents",
+            "description": "Paid per sale, in USD cents.",
+            "examples": [
+              500
+            ]
+          },
+          "commission_bps": {
+            "type": "integer",
+            "title": "Commission Bps",
+            "description": "Commission that applies to it, in basis points.",
+            "examples": [
+              2000
+            ]
+          },
+          "advertiser": {
+            "$ref": "#/components/schemas/TraffiqParty",
+            "description": "Who submitted it.",
+            "examples": [
+              {
+                "id": "acc_01",
+                "name": "Blog de Ana"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "paused",
+              "rejected"
+            ],
+            "title": "Status",
+            "description": "Status of the campaign.",
+            "examples": [
+              "pending"
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Reason given when it was rejected, or null."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was submitted.",
+            "examples": [
+              "2026-12-28T15:04:05Z"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "host",
+          "category",
+          "language",
+          "weight",
+          "cpa_cents",
+          "commission_bps",
+          "advertiser",
+          "status",
+          "created_at"
+        ],
+        "title": "TraffiqCampaign"
+      },
+      "TraffiqCampaignDecisionRequest": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "description": "The decision.",
+            "examples": [
+              "reject"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why, shown to the requester. Required to reject.",
+            "examples": [
+              "El sitio no carga."
+            ]
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z-]{1,29}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Corrects the category while approving.",
+            "examples": [
+              "books"
+            ]
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z-]{1,29}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Corrects the language while approving.",
+            "examples": [
+              "es"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "TraffiqCampaignDecisionRequest"
+      },
+      "TraffiqCampaignList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TraffiqCampaign"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Every campaign of the network, oldest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "TraffiqCampaignList"
+      },
+      "TraffiqCampaignUpdateRequest": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z-]{1,29}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "New category.",
+            "examples": [
+              "books"
+            ]
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z-]{1,29}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "New language.",
+            "examples": [
+              "es"
+            ]
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100,
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight",
+            "description": "Its share of the visitors of its category.",
+            "examples": [
+              10
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TraffiqCampaignUpdateRequest"
+      },
       "TraffiqCounts": {
         "properties": {
           "publishers": {
@@ -321839,10 +323863,11 @@
               3
             ]
           },
-          "pending_sites": {
+          "pending_publishers": {
             "type": "integer",
-            "title": "Pending Sites",
-            "description": "Sites waiting for review.",
+            "title": "Pending Publishers",
+            "description": "Publishers waiting for review.",
+            "default": 0,
             "examples": [
               2
             ]
@@ -321878,7 +323903,6 @@
         "required": [
           "publishers",
           "advertisers",
-          "pending_sites",
           "pending_campaigns"
         ],
         "title": "TraffiqCounts"
@@ -322339,7 +324363,7 @@
               {
                 "advertisers": 3,
                 "pending_campaigns": 1,
-                "pending_sites": 2,
+                "pending_publishers": 2,
                 "publishers": 12
               }
             ]
@@ -322496,7 +324520,7 @@
               }
             ],
             "title": "Pending Review",
-            "description": "Sites plus campaigns waiting for review; null when unknown.",
+            "description": "Publishers plus campaigns waiting for review; null when unknown.",
             "examples": [
               3
             ]
@@ -322961,17 +324985,17 @@
       },
       "TraffiqReview": {
         "properties": {
-          "sites": {
+          "publishers": {
             "items": {
-              "$ref": "#/components/schemas/TraffiqReviewSite"
+              "$ref": "#/components/schemas/TraffiqAccount"
             },
             "type": "array",
-            "title": "Sites",
-            "description": "Sites waiting for a decision."
+            "title": "Publishers",
+            "description": "Publishers waiting for a decision."
           },
           "campaigns": {
             "items": {
-              "$ref": "#/components/schemas/TraffiqReviewCampaign"
+              "$ref": "#/components/schemas/TraffiqCampaign"
             },
             "type": "array",
             "title": "Campaigns",
@@ -322980,194 +325004,9 @@
         },
         "type": "object",
         "required": [
-          "sites",
           "campaigns"
         ],
         "title": "TraffiqReview"
-      },
-      "TraffiqReviewCampaign": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id",
-            "description": "Campaign id.",
-            "examples": [
-              "cmp_01"
-            ]
-          },
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "description": "Campaign name.",
-            "examples": [
-              "Membresía VIP"
-            ]
-          },
-          "url": {
-            "type": "string",
-            "title": "Url",
-            "description": "Destination address.",
-            "examples": [
-              "https://vip.example.com/"
-            ]
-          },
-          "host": {
-            "type": "string",
-            "title": "Host",
-            "description": "Destination host.",
-            "examples": [
-              "vip.example.com"
-            ]
-          },
-          "cpa_cents": {
-            "type": "integer",
-            "title": "Cpa Cents",
-            "description": "Paid per sale, in USD cents.",
-            "examples": [
-              500
-            ]
-          },
-          "commission_bps": {
-            "type": "integer",
-            "title": "Commission Bps",
-            "description": "Commission that applies to it, in basis points.",
-            "examples": [
-              2000
-            ]
-          },
-          "advertiser": {
-            "$ref": "#/components/schemas/TraffiqParty",
-            "description": "Who submitted it.",
-            "examples": [
-              {
-                "id": "acc_01",
-                "name": "Blog de Ana"
-              }
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "approved",
-              "active",
-              "rejected"
-            ],
-            "title": "Status",
-            "description": "Review status.",
-            "examples": [
-              "pending"
-            ]
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note",
-            "description": "Reason given when it was rejected, or null."
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At",
-            "description": "When it was submitted.",
-            "examples": [
-              "2026-12-28T15:04:05Z"
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "url",
-          "host",
-          "cpa_cents",
-          "commission_bps",
-          "advertiser",
-          "status",
-          "created_at"
-        ],
-        "title": "TraffiqReviewCampaign"
-      },
-      "TraffiqReviewSite": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id",
-            "description": "Site id.",
-            "examples": [
-              "site_01"
-            ]
-          },
-          "host": {
-            "type": "string",
-            "title": "Host",
-            "description": "Site host.",
-            "examples": [
-              "blog.example.com"
-            ]
-          },
-          "publisher": {
-            "$ref": "#/components/schemas/TraffiqParty",
-            "description": "Who submitted it.",
-            "examples": [
-              {
-                "id": "acc_01",
-                "name": "Blog de Ana"
-              }
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "approved",
-              "active",
-              "rejected"
-            ],
-            "title": "Status",
-            "description": "Review status.",
-            "examples": [
-              "pending"
-            ]
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note",
-            "description": "Reason given when it was rejected, or null."
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At",
-            "description": "When it was submitted.",
-            "examples": [
-              "2026-12-28T15:04:05Z"
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "host",
-          "publisher",
-          "status",
-          "created_at"
-        ],
-        "title": "TraffiqReviewSite"
       },
       "TraffiqSale": {
         "properties": {
@@ -323189,10 +325028,17 @@
             ]
           },
           "click_at": {
-            "type": "string",
-            "format": "date-time",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Click At",
-            "description": "When the credited click happened.",
+            "description": "When the credited click happened, or null when the sale has no origin.",
             "examples": [
               "2026-12-28T15:04:05Z"
             ]
@@ -323202,10 +325048,11 @@
             "enum": [
               "credited",
               "unfunded",
+              "measured",
               "reversed"
             ],
             "title": "Status",
-            "description": "`unfunded` when the advertiser had no balance for it; `reversed` when it was given back.",
+            "description": "`unfunded` when the advertiser had no balance for it; `measured` when its link has no commission or the sale has no origin; `reversed` when it was given back.",
             "examples": [
               "credited"
             ]
@@ -323231,8 +325078,15 @@
             ]
           },
           "publisher": {
-            "$ref": "#/components/schemas/TraffiqParty",
-            "description": "Publisher.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TraffiqParty"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Publisher, or null when the sale has no origin: nobody is credited and nothing is charged.",
             "examples": [
               {
                 "id": "acc_01",
@@ -323322,22 +325176,246 @@
         ],
         "title": "TraffiqSalePage"
       },
-      "TraffiqSiteList": {
+      "TraffiqSmartlink": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Smartlink id.",
+            "examples": [
+              "lnk_01"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Name its publisher gave it.",
+            "examples": [
+              "Canal de Telegram"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Public address.",
+            "examples": [
+              "https://red-aurora.1platform.pro/go/4f6547d2a7"
+            ]
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Category it holds, or null.",
+            "examples": [
+              "books"
+            ]
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Language it holds, or null.",
+            "examples": [
+              "es"
+            ]
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TraffiqSmartlinkCampaign"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one campaign it holds, or null."
+          },
+          "campaigns": {
+            "type": "integer",
+            "title": "Campaigns",
+            "description": "Campaigns that can receive its visitors now.",
+            "examples": [
+              9
+            ]
+          },
+          "paid": {
+            "type": "boolean",
+            "title": "Paid",
+            "description": "False when its sales are counted without commission.",
+            "examples": [
+              true
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "cut"
+            ],
+            "title": "Status",
+            "description": "`cut` once staff stopped it.",
+            "examples": [
+              "active"
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Why it was cut, or null."
+          },
+          "clicks": {
+            "type": "integer",
+            "title": "Clicks",
+            "description": "Clicks to date.",
+            "examples": [
+              1840
+            ]
+          },
+          "sales": {
+            "type": "integer",
+            "title": "Sales",
+            "description": "Sales to date.",
+            "examples": [
+              21
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation time.",
+            "examples": [
+              "2026-12-28T15:04:05Z"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "category",
+          "language",
+          "campaigns",
+          "paid",
+          "status",
+          "clicks",
+          "sales",
+          "created_at"
+        ],
+        "title": "TraffiqSmartlink",
+        "description": "Holds a category and a language, or one campaign."
+      },
+      "TraffiqSmartlinkCampaign": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Campaign id.",
+            "examples": [
+              "cmp_01"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Campaign name.",
+            "examples": [
+              "VIP de libros"
+            ]
+          },
+          "host": {
+            "type": "string",
+            "title": "Host",
+            "description": "Site of its page.",
+            "examples": [
+              "books.example.com"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "host"
+        ],
+        "title": "TraffiqSmartlinkCampaign"
+      },
+      "TraffiqSmartlinkList": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/TraffiqReviewSite"
+              "$ref": "#/components/schemas/TraffiqSmartlink"
             },
             "type": "array",
             "title": "Items",
-            "description": "Sites of the publisher, newest first."
+            "description": "Smartlinks of the publisher, newest first."
           }
         },
         "type": "object",
         "required": [
           "items"
         ],
-        "title": "TraffiqSiteList"
+        "title": "TraffiqSmartlinkList"
+      },
+      "TraffiqSmartlinkStatusRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "cut"
+            ],
+            "title": "Status",
+            "description": "New status.",
+            "examples": [
+              "cut"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why, shown to the publisher. Required to cut it.",
+            "examples": [
+              "Visitas falsas."
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "TraffiqSmartlinkStatusRequest"
       },
       "TraffiqStatusRequest": {
         "properties": {
@@ -328767,9 +330845,28 @@
             "maxLength": 253,
             "minLength": 3,
             "title": "Domain",
-            "description": "The owner's domain to connect: a registered domain of the store's owner that is active, or an external domain they verified. The registrable name itself, not a subdomain.",
+            "description": "The owner's domain to connect: a registered domain of the site's owner that is active, or an external domain they verified. The registrable name itself, not a subdomain.",
             "examples": [
               "aurumlabs.com"
+            ]
+          },
+          "previous_hosts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "redirect",
+                  "notice"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Hosts",
+            "description": "Required for a content site and refused for a store: what its previous addresses do after the change. 'redirect' sends visitors to the new domain; 'notice' shows a notice that the site moved.",
+            "examples": [
+              "redirect"
             ]
           }
         },
@@ -328779,22 +330876,42 @@
           "domain"
         ],
         "title": "WebsiteCustomDomainRequest",
-        "description": "Body for `PUT /users/websites/{id}/custom-domain` (tiendas-subdominio-plataforma)."
+        "description": "Body for `PUT /users/websites/{id}/custom-domain`."
       },
       "WebsiteDomainConnectionView": {
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "store",
+              "content"
+            ],
+            "title": "Kind",
+            "description": "What kind of site the domain is being connected to.",
+            "default": "store",
+            "examples": [
+              "content"
+            ]
+          },
           "domain": {
             "type": "string",
             "title": "Domain",
-            "description": "The owner's domain being connected to the store",
+            "description": "The owner's domain being connected to the site",
             "examples": [
               "aurumlabs.com"
             ]
           },
           "platform_host": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Platform Host",
-            "description": "The store's platform address. Once the connection is 'done' it redirects to `domain`; the row's own `domain` is then the owner's domain.",
+            "description": "The store's platform address; null for a content site (see `previous_host`). Once the connection is 'done' it redirects to `domain`; the row's own `domain` is then the owner's domain.",
             "examples": [
               "aurum-labs.1platform.pro"
             ]
@@ -328808,7 +330925,7 @@
               "cancelling"
             ],
             "title": "State",
-            "description": "'pending' (waiting for the nameservers to be delegated and the store to answer on the domain), 'promoting' (the domain is being activated; it can no longer be cancelled), 'done' (the domain is the store's address and the platform address redirects to it), 'cancelling' (going back to the platform address).",
+            "description": "'pending' (waiting for the nameservers to be delegated and the site to answer on the domain), 'promoting' (the domain is being activated; it can no longer be cancelled), 'done' (the domain is the site's address; the previous one redirects to it or shows the notice), 'cancelling' (going back to the previous address).",
             "examples": [
               "pending"
             ]
@@ -328841,6 +330958,49 @@
             "examples": [
               "delegation_pending"
             ]
+          },
+          "previous_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Host",
+            "description": "Content site: the address it had when the change started. Null for a store.",
+            "examples": [
+              "oldsite.example"
+            ]
+          },
+          "legacy_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "redirect",
+                  "notice"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Mode",
+            "description": "Content site (null for a store): what the previous addresses do once the change is done. 'redirect' sends visitors to the new domain; 'notice' shows a notice that the site moved.",
+            "examples": [
+              "redirect"
+            ]
+          },
+          "paused": {
+            "type": "boolean",
+            "title": "Paused",
+            "description": "Whether the connection is waiting because the platform paused domain changes.",
+            "default": false,
+            "examples": [
+              false
+            ]
           }
         },
         "type": "object",
@@ -328850,7 +331010,7 @@
           "state"
         ],
         "title": "WebsiteDomainConnectionView",
-        "description": "The own-domain connection of a store born on the platform address (tiendas-subdominio-plataforma)."
+        "description": "A domain being connected to a site: a store's own domain, or the new domain of a content site."
       },
       "WebsiteListItem": {
         "properties": {
@@ -329074,7 +331234,25 @@
                 "type": "null"
               }
             ],
-            "description": "The most recent own-domain connection of this store that was not cancelled, or null."
+            "description": "The most recent domain connection of this site that was not cancelled, or null."
+          },
+          "domain_change_available": {
+            "type": "boolean",
+            "title": "Domain Change Available",
+            "description": "Whether `PUT /users/websites/{id}/custom-domain` accepts this site today: a store at the platform address, or a content site served by the platform while domain changes are enabled.",
+            "default": false,
+            "examples": [
+              false
+            ]
+          },
+          "domain_change_notice_available": {
+            "type": "boolean",
+            "title": "Domain Change Notice Available",
+            "description": "Whether that change also accepts `previous_hosts: \"notice\"` today. Always false for a store, which takes no `previous_hosts`.",
+            "default": false,
+            "examples": [
+              false
+            ]
           }
         },
         "type": "object",
@@ -329584,7 +331762,25 @@
                 "type": "null"
               }
             ],
-            "description": "The most recent own-domain connection of this store that was not cancelled, or null."
+            "description": "The most recent domain connection of this site that was not cancelled, or null."
+          },
+          "domain_change_available": {
+            "type": "boolean",
+            "title": "Domain Change Available",
+            "description": "Whether `PUT /users/websites/{id}/custom-domain` accepts this site today: a store at the platform address, or a content site served by the platform while domain changes are enabled.",
+            "default": false,
+            "examples": [
+              false
+            ]
+          },
+          "domain_change_notice_available": {
+            "type": "boolean",
+            "title": "Domain Change Notice Available",
+            "description": "Whether that change also accepts `previous_hosts: \"notice\"` today. Always false for a store, which takes no `previous_hosts`.",
+            "default": false,
+            "examples": [
+              false
+            ]
           }
         },
         "type": "object",

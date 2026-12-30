@@ -5,7 +5,7 @@ All notable changes to the 1Platform API Developer Docs will be documented in th
 ## [Unreleased] — Contratos al día y dependencias
 
 - OpenAPI del Core refrescada a PRODv5.258.0 (3 operaciones de reputación de sitios) y la de Atlas con las 13 operaciones que faltaban (#103).
-- `overrides` de pnpm para las dependencias transitivas con avisos, entre ellas `cross-spawn` (#132). `pnpm audit` queda sin avisos.
+- `overrides` de pnpm para las dependencias transitivas con avisos, entre ellas `cross-spawn` (#132). De 37 avisos quedan 24, en tres paquetes (`domutils`, `css-what`, `html-minifier-terser`): subir `domutils` rompe el build, `css-what` se retiró junto con él (no se probó solo) y `html-minifier-terser` no tiene versión corregida.
 - Saldo y consumo explica los `status` de las tiendas (`creators`) y el crédito de bienvenida (1platform-api#1558, #1559).
 
 ## [Unreleased] — Cambiar el dominio de un sitio

@@ -261,6 +261,94 @@
         }
       }
     },
+    "/api/v1/auth/guest": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Open a session without an account",
+        "description": "Create an anonymous member and return its session.\n\nOnly for sites with ``config.app.guest_access``. The member holds no\npersonal data; ``DELETE /me`` erases it like any other.",
+        "operationId": "guest_session_api_v1_auth_guest_post",
+        "parameters": [
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This site does not offer guest sessions.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "GUEST_ACCESS_DISABLED"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "``RATE_LIMITED`` — too many requests from this client (``{\"code\": \"RATE_LIMITED\", \"message\": ...}``). Retry later.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "RATE_LIMITED"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "tags": [
@@ -422,12 +510,46 @@
               }
             }
           },
+          "409": {
+            "description": "The address is on the profile of another administrator of the site.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "PROFILE_OF_ANOTHER_ACCOUNT"
+                  }
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts. ``Retry-After`` says when to try again. ``RATE_LIMITED`` — too many requests from this client (``{\"code\": \"RATE_LIMITED\", \"message\": ...}``). Retry later.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "Too many attempts"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Momentarily at capacity. Nothing was counted; retry after ``Retry-After``.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "AUTH_BUSY",
+                  "message": "Sign-in is busy, retry shortly."
                 }
               }
             }
@@ -441,7 +563,7 @@
           "auth"
         ],
         "summary": "Admin Forgot Password",
-        "description": "Request a password-reset link for an operator account.\n\nAnti-enumeration (#408): the response is the SAME generic ack whether\nor not ``payload.email`` has an ``AdminCredential`` in this tenant, and\nwhether or not the email actually sends — a caller who wants to know\nwhich operator addresses exist for a tenant must not learn that from\nthis endpoint's status code or body. Unlike ``/auth/magic-link``,\nwhich always upserts a Member and so has nothing to hide, this route\nsilently no-ops for an unknown address rather than minting a token\nnobody can use and mailing nothing.",
+        "description": "Request a password-reset link for an operator account.\n\nAnti-enumeration (#408): the response is the SAME generic ack whether\nor not ``payload.email`` has an ``AdminCredential`` in this tenant, and\nwhether or not the email actually sends — a caller who wants to know\nwhich operator addresses exist for a tenant must not learn that from\nthis endpoint's status code or body. Unlike ``/auth/magic-link``,\nwhich always upserts a Member and so has nothing to hide, this route\nsilently no-ops for an unknown address rather than minting a token\nnobody can use and mailing nothing.\n\nNor from its timing (#415): writing the token and mailing it happen after\nthe answer, which costs one lookup in both cases.",
         "operationId": "admin_forgot_password_api_v1_auth_admin_forgot_password_post",
         "parameters": [
           {
@@ -523,6 +645,17 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many attempts. ``Retry-After`` says when to try again. ``RATE_LIMITED`` — too many requests from this client (``{\"code\": \"RATE_LIMITED\", \"message\": ...}``). Retry later.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "Too many attempts"
+                }
+              }
+            }
           }
         }
       }
@@ -533,7 +666,7 @@
           "auth"
         ],
         "summary": "Admin Reset Password",
-        "description": "Redeem a password-reset token and set a new password.\n\nDoes NOT mint a session — the operator signs in with the new password\nafterwards through ``/auth/admin/sign-in``, same as before, including\nTOTP if the account has one enrolled. Auto-signing-in here would mean\neither skipping that second factor or reimplementing its prompt on a\nsecond endpoint; neither is worth it for a flow used once per\nincident.",
+        "description": "Redeem a password-reset token and set a new password.\n\nDoes NOT mint a session — the operator signs in with the new password\nafterwards through ``/auth/admin/sign-in``, same as before, including\nTOTP if the account has one enrolled. Auto-signing-in here would mean\neither skipping that second factor or reimplementing its prompt on a\nsecond endpoint; neither is worth it for a flow used once per\nincident.\n\nCloses every open session of the account and voids its other pending\nlinks. The link works once; an attempt that fails does not spend it.",
         "operationId": "admin_reset_password_api_v1_auth_admin_reset_password_post",
         "parameters": [
           {
@@ -611,6 +744,28 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many attempts. ``Retry-After`` says when to try again. ``RATE_LIMITED`` — too many requests from this client (``{\"code\": \"RATE_LIMITED\", \"message\": ...}``). Retry later.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "Too many attempts"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Momentarily at capacity. Nothing was counted; retry after ``Retry-After``.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "AUTH_BUSY",
+                  "message": "Sign-in is busy, retry shortly."
+                }
+              }
+            }
           }
         }
       }
@@ -643,7 +798,7 @@
           "tenants"
         ],
         "summary": "Get Tenant By Host",
-        "description": "Resolve a tenant by its ``primary_domain``.\n\nPublic endpoint used by the dashboard edge middleware to inject branding\ntokens before rendering any RSC. Returns 404 with stable code\n``TENANT_UNRESOLVED`` if no active tenant matches.",
+        "description": "Resolve a tenant by its ``primary_domain``.\n\nPublic endpoint used by the dashboard edge middleware to inject branding\ntokens before rendering any RSC. Returns 404 with stable code\n``TENANT_UNRESOLVED`` if no active tenant matches.\n\n``config.partner_clicks_enabled`` (always present, computed) says whether\n``POST /entitlements/guest-checkout`` keeps ``partner_clicks``; when false\nthe site has no reason to collect them.\n\n``config.seo.crawler_policy.effective_disallow_agents`` (computed) is the\nlist of crawlers the site's ``robots.txt`` turns away.",
         "operationId": "get_tenant_by_host_api_v1_tenants_by_host_get",
         "parameters": [
           {
@@ -4427,7 +4582,7 @@
           "entitlement"
         ],
         "summary": "Guest Checkout",
-        "description": "Anonymous checkout for a not-yet-signed-in buyer (web ``/vip``).\n\nThe buyer supplies only an email — the card is entered on the provider's\nhosted page, never here. Flow: create-or-reuse a tenant-scoped member by\nemail (idempotent), commit it so a racing webhook finds the row, then\ndelegate to the same provider ``create_checkout_link`` as the member\ncheckout with ``member.id`` as the external id. The provider echoes that\nid back on the paid webhook, so the grant attributes to the right member\n(server-authoritative — this endpoint NEVER writes an Entitlement; only\nthe confirmed-payment webhook grants). Rate-limited per browser and\nreturns an identical ``{url}`` whether the member was created or reused,\nso it can't be used to probe which emails exist. A ``mock`` provider\nreturns a fake URL (no real charge).",
+        "description": "Anonymous checkout for a not-yet-signed-in buyer (web ``/vip``).\n\nThe buyer supplies only an email — the card is entered on the provider's\nhosted page, never here. Flow: create-or-reuse a tenant-scoped member by\nemail (idempotent), commit it so a racing webhook finds the row, then\ndelegate to the same provider ``create_checkout_link`` as the member\ncheckout with ``member.id`` as the external id. The provider echoes that\nid back on the paid webhook, so the grant attributes to the right member\n(server-authoritative — this endpoint NEVER writes an Entitlement; only\nthe confirmed-payment webhook grants). Rate-limited per address and\nreturns an identical ``{url}`` whether the member was created or reused,\nso it can't be used to probe which emails exist. A ``mock`` provider\nreturns a fake URL (no real charge).",
         "operationId": "guest_checkout_api_v1_entitlements_guest_checkout_post",
         "parameters": [
           {
@@ -4542,6 +4697,85 @@
                   "detail": {
                     "code": "PROVIDER_UNAVAILABLE"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/entitlements/partner-clicks/forget": {
+      "post": {
+        "tags": [
+          "entitlement"
+        ],
+        "summary": "Forget Partner Clicks",
+        "description": "The visitor withdraws from partner attribution (privacy page).\n\nAnonymous: the ids are random and only the visitor's browser holds them.\nSame 204 whether anything was stored or not. A purchase already reported\nkeeps its record, which is accounting.",
+        "operationId": "forget_partner_clicks_api_v1_entitlements_partner_clicks_forget_post",
+        "parameters": [
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgetPartnerClicksRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "``RATE_LIMITED`` — too many requests from this client (``{\"code\": \"RATE_LIMITED\", \"message\": ...}``). Retry later.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "RATE_LIMITED"
                 }
               }
             }
@@ -5696,7 +5930,7 @@
             }
           },
           "409": {
-            "description": "A book template opens like another same-language site's.",
+            "description": "A book template opens like another same-language site's, or another editor changed the language settings (LANGUAGE_SETTINGS_CHANGED).",
             "content": {
               "application/json": {
                 "example": {
@@ -5708,7 +5942,7 @@
             }
           },
           "422": {
-            "description": "Biblioteca Viva and Library Editorial require the tenant's primary library archetype. New Library Editorial selections require rollout access (TEMPLATE_NOT_AVAILABLE). Immersive Media requires a primary library, audio, or streaming archetype (TEMPLATE_NOT_ALLOWED_FOR_ARCHETYPE). app.freemium.subscription_required other than 'off' needs the free tier on (SUBSCRIPTION_MODE_NEEDS_FREEMIUM), 'downloads'/'reading' need purpose_aware_clients (SUBSCRIPTION_MODE_NEEDS_PURPOSE), and any mode needs a paid, enabled plan with an https checkout (SUBSCRIPTION_PLAN_MISSING); nothing is saved.",
+            "description": "Invalid language sections or fill limits (LANGUAGE_SECTION_INVALID). Biblioteca Viva and Library Editorial require the tenant's primary library archetype. New Library Editorial selections require rollout access (TEMPLATE_NOT_AVAILABLE). Immersive Media requires a primary library, audio, or streaming archetype (TEMPLATE_NOT_ALLOWED_FOR_ARCHETYPE). app.freemium.subscription_required other than 'off' needs the free tier on (SUBSCRIPTION_MODE_NEEDS_FREEMIUM), 'downloads'/'reading' need purpose_aware_clients (SUBSCRIPTION_MODE_NEEDS_PURPOSE), and any mode needs a paid, enabled plan with an https checkout (SUBSCRIPTION_PLAN_MISSING); nothing is saved.",
             "content": {
               "application/json": {
                 "example": {
@@ -14565,6 +14799,150 @@
         ]
       }
     },
+    "/api/v1/admin/autopublish/language-backlog": {
+      "get": {
+        "tags": [
+          "admin",
+          "admin-autopublish"
+        ],
+        "summary": "Language Backlog",
+        "operationId": "adminAutopublishLanguageBacklog",
+        "parameters": [
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          },
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "X-Admin-Tenant-Slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Tenant-Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "atlas_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Atlas Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageBacklog"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "``UNAUTHORIZED`` — no valid session credential (``{\"detail\": {\"code\": \"UNAUTHORIZED\"}}``). ``SESSION_REVOKED`` — the token predates the member's session revocation; sign in again (flat: ``{\"code\": \"SESSION_REVOKED\", \"message\": ...}``).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "``TENANT_SWITCH_FORBIDDEN`` — ``X-Admin-Tenant-Slug`` names a tenant the caller may not switch into (flat envelope).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "TENANT_SWITCH_FORBIDDEN"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/autopublish/jobs:requeue": {
       "post": {
         "tags": [
@@ -14727,7 +15105,7 @@
           "admin-autopublish"
         ],
         "summary": "Cross-tenant consumption (platform-wide)",
-        "description": "The one cross-tenant read in this module.\n\nIt takes NO ``EffectiveAdminTenantDep`` on purpose — it is not scoped to a\ntenant, which is precisely why it requires a permission no operator role\ncarries.",
+        "description": "The one cross-tenant read in this module.\n\nIt takes NO ``EffectiveAdminTenantDep`` on purpose — it is not scoped to a\ntenant, which is precisely why it requires a permission no site role\ncarries.",
         "operationId": "adminAutopublishPlatformMetrics",
         "parameters": [
           {
@@ -14738,7 +15116,7 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "pattern": "^\\d{4}-\\d{2}$"
+                  "pattern": "^20\\d{2}-(0[1-9]|1[0-2])$"
                 },
                 {
                   "type": "null"
@@ -19903,6 +20281,352 @@
         ]
       }
     },
+    "/api/v1/admin/authors/{slug}/life": {
+      "get": {
+        "tags": [
+          "admin",
+          "admin-authors"
+        ],
+        "summary": "Get Life",
+        "description": "The dates shown on the author page.",
+        "operationId": "admin.author_life_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          },
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "X-Admin-Tenant-Slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Tenant-Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "atlas_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Atlas Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorLife"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "``UNAUTHORIZED`` — no valid session credential (``{\"detail\": {\"code\": \"UNAUTHORIZED\"}}``). ``SESSION_REVOKED`` — the token predates the member's session revocation; sign in again (flat: ``{\"code\": \"SESSION_REVOKED\", \"message\": ...}``).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "``TENANT_SWITCH_FORBIDDEN`` — ``X-Admin-Tenant-Slug`` names a tenant the caller may not switch into (flat envelope).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "TENANT_SWITCH_FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The site has no page for this author.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "AUTHOR_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin",
+          "admin-authors"
+        ],
+        "summary": "Put Life",
+        "description": "Replace both dates.",
+        "operationId": "admin.author_life_put",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          },
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "X-Admin-Tenant-Slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Tenant-Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "atlas_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Atlas Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorLifeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorLife"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "``UNAUTHORIZED`` — no valid session credential (``{\"detail\": {\"code\": \"UNAUTHORIZED\"}}``). ``SESSION_REVOKED`` — the token predates the member's session revocation; sign in again (flat: ``{\"code\": \"SESSION_REVOKED\", \"message\": ...}``).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "``TENANT_SWITCH_FORBIDDEN`` — ``X-Admin-Tenant-Slug`` names a tenant the caller may not switch into (flat envelope).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "TENANT_SWITCH_FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The site has no page for this author.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "AUTHOR_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A date does not exist, or the death comes before the birth.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "AUTHOR_LIFE_DATES_INVALID"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/plan-grants": {
       "get": {
         "tags": [
@@ -21360,6 +22084,150 @@
                   "detail": {
                     "code": "TENANT_MISMATCH"
                   }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Delete the member's own account",
+        "description": "Erase the authenticated member's personal data (profile, library, progress, lists, reviews, devices, notifications) and close every session. It cannot be undone. The same address can register again as a new account.",
+        "operationId": "me.delete",
+        "parameters": [
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "atlas_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Atlas Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "``UNAUTHORIZED`` — no valid session credential (``{\"detail\": {\"code\": \"UNAUTHORIZED\"}}``). ``SESSION_REVOKED`` — the token predates the member's session revocation; sign in again (flat: ``{\"code\": \"SESSION_REVOKED\", \"message\": ...}``).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "``TENANT_MISMATCH`` — the ``X-Tenant-Slug``/host tenant is not the caller's own and no operator grant covers it.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "TENANT_MISMATCH"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The member does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "MEMBER_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It cannot be deleted from here: ``ACCOUNT_HAS_PAID_PLAN``, ``ACCOUNT_IS_MANAGED`` or ``ACCOUNT_UNDER_REVIEW``.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "ACCOUNT_HAS_PAID_PLAN",
+                  "message": "Cancel the paid plan before deleting the account."
                 }
               }
             }
@@ -26351,6 +27219,143 @@
       }
     },
     "/api/v1/me/follows/{author}": {
+      "get": {
+        "tags": [
+          "follows"
+        ],
+        "summary": "Follow State",
+        "description": "Whether the member follows this author. An unknown author is ``false``.",
+        "operationId": "me.follow_state",
+        "parameters": [
+          {
+            "name": "author",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Author"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          },
+          {
+            "name": "atlas_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Atlas Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "``UNAUTHORIZED`` — no valid session credential (``{\"detail\": {\"code\": \"UNAUTHORIZED\"}}``). ``SESSION_REVOKED`` — the token predates the member's session revocation; sign in again (flat: ``{\"code\": \"SESSION_REVOKED\", \"message\": ...}``).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "``TENANT_MISMATCH`` — the ``X-Tenant-Slug``/host tenant is not the caller's own and no operator grant covers it.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "TENANT_MISMATCH"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
       "put": {
         "tags": [
           "follows"
@@ -26480,12 +27485,34 @@
               }
             }
           },
+          "409": {
+            "description": "The member already follows the most authors allowed.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "FOLLOW_LIMIT_REACHED"
+                  }
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "``RATE_LIMITED`` — too many requests from this client (``{\"code\": \"RATE_LIMITED\", \"message\": ...}``). Retry later.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "RATE_LIMITED"
                 }
               }
             }
@@ -27555,6 +28582,17 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong PINs. ``Retry-After`` says when to try again.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "RATE_LIMITED",
+                  "message": "Too many attempts"
                 }
               }
             }
@@ -29308,6 +30346,27 @@
             "description": "Exact author byline slug, including names without a person profile. Uses the tenant's materialized author index."
           },
           {
+            "name": "series",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the works of one series, by the slug of its page.",
+              "title": "Series"
+            },
+            "description": "Only the works of one series, by the slug of its page."
+          },
+          {
             "name": "has_audio",
             "in": "query",
             "required": false,
@@ -29324,6 +30383,30 @@
               "title": "Has Audio"
             },
             "description": "Filter by audio playability (atlas-web W2). ``true`` keeps only items playable as audio (``kind == 'audio'`` OR a real mp3/m4a asset — the same derivation as the ``has_audio`` card flag); ``false`` keeps only non-audio items. Omitted ⇒ no filter (response byte-identical to the pre-filter shape). Filtered server-side so ``total`` and pagination stay correct."
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "es",
+                    "fr",
+                    "pt",
+                    "de",
+                    "ca"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
           },
           {
             "name": "host",
@@ -29380,7 +30463,7 @@
             }
           },
           "503": {
-            "description": "Catalog is momentarily at capacity; retry after the ``Retry-After`` interval. Shed deliberately so a bulk walker cannot drain the connection pool other routes need (atlas-api#234). AUTHOR_INDEX_PENDING indicates that the requested author filter is still being populated for this tenant.",
+            "description": "Catalog is momentarily at capacity; retry after the ``Retry-After`` interval. Shed deliberately so a bulk walker cannot drain the connection pool other routes need (atlas-api#234). AUTHOR_INDEX_PENDING indicates that the requested author filter is still being populated for this tenant; SERIES_INDEX_PENDING, the same for the series filter.",
             "content": {
               "application/json": {
                 "example": {
@@ -29565,7 +30648,7 @@
           "public"
         ],
         "summary": "Featured",
-        "description": "Surface the tenant's hero pick.\n\nResolves ``tenant.config.featured_item_id`` first; falls back to the\nmost recently published item if the configured id is missing,\narchived, or never matched. Returns ``{\"item\": null}`` when the\ncatalog has no published items so the dashboard can render an\nexplicit empty state.",
+        "description": "Surface the tenant's hero pick.\n\nResolves ``tenant.config.featured_item_id`` first; falls back to the\nmost recently published item, preferring one with a cover, if the configured id is missing,\narchived, or never matched. Returns ``{\"item\": null}`` when the\ncatalog has no published items so the dashboard can render an\nexplicit empty state.",
         "operationId": "public.featured",
         "parameters": [
           {
@@ -29724,6 +30807,72 @@
         }
       }
     },
+    "/api/v1/public/languages": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Languages",
+        "description": "Available catalog languages, including sections still below the navigation threshold.",
+        "operationId": "public.languages",
+        "parameters": [
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLanguages"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/genres": {
       "get": {
         "tags": [
@@ -29733,6 +30882,30 @@
         "description": "Catalog genres derived from ``content_item.metadata.tags``.\n\nAggregation runs in Python (not SQL) so the call is portable across\nPostgres and SQLite. The published-only filter caps the worst-case\ncost; tenants with ≫10k items should switch to a `pg_trgm` materialised\nview (out of scope for v1).\n\n``has_audio`` narrows the underlying row set (not the aggregation), so\nboth the counts *and* the visible chip set scope to audiobooks — no\nzero-audiobook genres leak into the ``/audiolibros`` sidebar.",
         "operationId": "public.genres",
         "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "es",
+                    "fr",
+                    "pt",
+                    "de",
+                    "ca"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
           {
             "name": "with_counts",
             "in": "query",
@@ -29865,6 +31038,30 @@
               "minimum": 1,
               "default": 20,
               "title": "Limit"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "es",
+                    "fr",
+                    "pt",
+                    "de",
+                    "ca"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
             }
           },
           {
@@ -30759,6 +31956,379 @@
         }
       }
     },
+    "/api/v1/public/authors/{slug}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Author Page",
+        "description": "Life dates, genres and similar authors of one author page.\n\n``language`` narrows everything to one section of the site. The works are in\n``/public/catalog?author_slug=``.",
+        "operationId": "public.author_page",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "es",
+                    "fr",
+                    "pt",
+                    "de",
+                    "ca"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No listed work carries this author.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "AUTHOR_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The author index is still being filled.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "AUTHOR_INDEX_PENDING"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/series": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Series List",
+        "description": "The series with two or more works, largest first. For the sitemap.",
+        "operationId": "public.series_list",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "``RATE_LIMITED`` — too many requests from this client (``{\"code\": \"RATE_LIMITED\", \"message\": ...}``). Retry later.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "RATE_LIMITED"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The series index is still being filled.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "SERIES_INDEX_PENDING"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/series/{slug}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Series Page",
+        "description": "One series in reading order. A page past the end has no ``items``.",
+        "operationId": "public.series_page",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 48,
+              "minimum": 1,
+              "default": 48,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "es",
+                    "fr",
+                    "pt",
+                    "de",
+                    "ca"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
+          {
+            "name": "host",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Host"
+            }
+          },
+          {
+            "name": "x-tenant-slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No listed work belongs to this series.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "SERIES_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The series index is still being filled.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "SERIES_INDEX_PENDING"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/home": {
       "get": {
         "tags": [
@@ -31323,6 +32893,30 @@
               "minimum": 1,
               "default": 5,
               "title": "Limit"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "es",
+                    "fr",
+                    "pt",
+                    "de",
+                    "ca"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
             }
           },
           {
@@ -31942,13 +33536,107 @@
         ]
       }
     },
+    "/api/v1/platform/tenants/{slug}/vip-link": {
+      "put": {
+        "tags": [
+          "platform:provisioning"
+        ],
+        "summary": "Set the measured link of a tenant's VIP menu (service-to-service)",
+        "description": "Write ``config.partner_vip_link``. Sending the same address again changes nothing.",
+        "operationId": "write_tenant_vip_link_api_v1_platform_tenants__slug__vip_link_put",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformTenantVipLinkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformTenantVipLinkResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Atlas-Key-Expires-At": {
+                "description": "ISO-8601 UTC instant the integration key expires. Present ONLY when the key is inside its expiry notice window (or already expired) — re-issue it.",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Integration key missing or invalid"
+          },
+          "403": {
+            "description": "Integration key lacks tenants.provision capability"
+          },
+          "404": {
+            "description": "No tenant with that slug.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "TENANT_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The address is not a smartlink of the platform's network"
+          }
+        },
+        "security": [
+          {
+            "integrationKey": []
+          }
+        ]
+      }
+    },
     "/api/v1/platform/tenants/{slug}/operator-credential": {
       "post": {
         "tags": [
           "platform:provisioning"
         ],
         "summary": "Mint or rotate a tenant's operator credential (service-to-service)",
-        "description": "Hand the control plane a working operator login for an existing tenant.\n\nWhy this route exists: minting used to be welded to creation. ``POST\n/tenants`` generates the operator password inside the same transaction\nthat inserts the tenant, so a re-provision — which answers 409 — produced\nno credential at all. Before 2026-09-02 the control plane's only\nremaining move was to mail \"your tenant is ready\" with no way in and a\nfootnote telling the owner to reset the password \"from the tenant\npanel\", which is (a) the panel those credentials open and (b) a flow\nthat, at the time, did not exist. Separating \"mint\" from \"create\" is\nwhat closed that.\n\nRecovery exists now (since 2026-09-02): ``POST /auth/admin/forgot-password``\n(``app/api/v1/auth.py:480``) issues a reset token and\n``/auth/admin/reset-password`` (``:539``) redeems it. It does not replace\nthis route — it can only reset the password on an ``AdminCredential`` row\nthat already exists, never create one, and the magic link still mints\nonly member roles, never ``_ADMIN_ROLES`` (``_FAN_ROLES`` at ``:376``/\n``:441`` vs. ``_ADMIN_ROLES`` at ``:475``). So a re-provisioned or\nnever-minted tenant is still unadministrable without this route.\n\n🔴 THE GATE is the *domain*, not the slug — see the request model. The\ncaller must name the host, and the host must resolve (primary domain or\nconfigured alias) to the very tenant the slug names. The capability alone\nis not authority to pick a victim by name.\n\nA second refusal, fail-closed: an account holding ``allowed_tenants`` is a\ncross-tenant staff grant, not a site operator. Rotating its password would\nhand the caller every tenant that account can act for, so this route\ndeclines and says so rather than quietly widening the blast radius.\nProvisioning a fresh site is unaffected — those accounts are born empty.",
+        "description": "Hand the control plane a working operator login for an existing tenant.\n\nWhy this route exists: minting used to be welded to creation. ``POST\n/tenants`` generates the operator password inside the same transaction\nthat inserts the tenant, so a re-provision — which answers 409 — produced\nno credential at all. Before 2026-09-02 the control plane's only\nremaining move was to mail \"your tenant is ready\" with no way in and a\nfootnote telling the owner to reset the password \"from the tenant\npanel\", which is (a) the panel those credentials open and (b) a flow\nthat, at the time, did not exist. Separating \"mint\" from \"create\" is\nwhat closed that.\n\nRecovery exists now (since 2026-09-02): ``POST /auth/admin/forgot-password``\n(``app/api/v1/auth.py:480``) issues a reset token and\n``/auth/admin/reset-password`` (``:539``) redeems it. It does not replace\nthis route — it can only reset the password on an ``AdminCredential`` row\nthat already exists, never create one, and the magic link still mints\nonly member roles, never ``_ADMIN_ROLES`` (``_FAN_ROLES`` at ``:376``/\n``:441`` vs. ``_ADMIN_ROLES`` at ``:475``). So a re-provisioned or\nnever-minted tenant is still unadministrable without this route.\n\n🔴 THE GATE is the *domain*, not the slug — see the request model. The\ncaller must name the host, and the host must resolve (primary domain or\nconfigured alias) to the very tenant the slug names. The capability alone\nis not authority to pick a victim by name.\n\nA second refusal, fail-closed: an account holding ``allowed_tenants`` or\nmarked ``is_platform_operator`` is our staff, not a site operator. Rotating its password would\nhand the caller every tenant that account can act for, so this route\ndeclines and says so rather than quietly widening the blast radius.\nProvisioning a fresh site is unaffected — those accounts are born empty.\n\nRotating closes every open session of the account, and the pending reset\nlinks of the address stop working.",
         "operationId": "mint_operator_credential_api_v1_platform_tenants__slug__operator_credential_post",
         "parameters": [
           {
@@ -32026,7 +33714,7 @@
             }
           },
           "409": {
-            "description": "The tenant with that slug is not the one serving that domain.",
+            "description": "``TENANT_DOMAIN_MISMATCH``: the tenant with that slug is not the one serving that domain. ``OPERATOR_HAS_CROSS_TENANT_GRANT``: the account is not a site operator. ``OPERATOR_EMAIL_TAKEN``: there is no account with that address, and it is on the profile of another administrator of the site.",
             "content": {
               "application/json": {
                 "example": {
@@ -32052,7 +33740,7 @@
           "platform:provisioning"
         ],
         "summary": "Move a tenant's operator account to another address (service-to-service)",
-        "description": "Change the sign-in address of an operator account, keeping its password.\n\n- Same domain gate and the same fail-closed refusal of staff accounts as\n  the reset: a site owner must not be able to re-point an account that\n  administers OTHER tenants.\n- 409 ``OPERATOR_EMAIL_TAKEN`` when another account of the tenant already\n  has the address — the unique index speaks, translated, never a 500.\n- In the same transaction: the pending reset links of BOTH addresses are\n  burned (the new one may hold links minted for an account that used it\n  before), and every live session of the old address's member is revoked\n  — moving an operator away must take their way in with it.\n- Both addresses are told (``auth.email_changed``), best-effort after the\n  commit; the old inbox sees the new address masked.\n- At most ``_EMAIL_CHANGE_CAP`` changes per tenant per hour (429).\n- The password is not returned and not changed.",
+        "description": "Change the sign-in address of an operator account, keeping its password.\n\n- Same domain gate and the same fail-closed refusal of staff accounts as\n  the reset: a site owner must not be able to re-point an account that\n  administers OTHER tenants.\n- 409 ``OPERATOR_EMAIL_TAKEN`` when another account of the tenant already\n  has the address — the unique index speaks, translated, never a 500 — or\n  its profile does: this one would sign in as that profile.\n- In the same transaction: the pending reset links of BOTH addresses are\n  burned (the new one may hold links minted for an account that used it\n  before), and every live session of the account is closed\n  — moving an operator away must take their way in with it.\n- Both addresses are told (``auth.email_changed``), best-effort after the\n  commit; the old inbox sees the new address masked.\n- At most ``_EMAIL_CHANGE_CAP`` changes per tenant per hour (429).\n- The password is not returned and not changed.",
         "operationId": "change_operator_email_api_v1_platform_tenants__slug__operator_credential_patch",
         "parameters": [
           {
@@ -32130,7 +33818,7 @@
             }
           },
           "409": {
-            "description": "Another administrator of this site already uses that address.",
+            "description": "Another administrator of this site already uses that address, to sign in or on their profile.",
             "content": {
               "application/json": {
                 "example": {
@@ -33564,7 +35252,7 @@
           "platform-agent-arm"
         ],
         "summary": "Restore a pre-write snapshot of a tenant's settings",
-        "description": "Restore both stores to a snapshot by exact assignment.\n\nAssignment and not merge: ``features`` is an open namespace, so a write can\nadd a flag that never existed, and no merge can express \"remove that one\" —\na merge-based revert would leave it behind and answer 200.\n\nReachable with the arm switched OFF, on purpose — see ``_resolve_for_revert``.",
+        "description": "Undo one write in both stores, keeping every later change.\n\nOnly the paths that write changed go back; a flag it added is removed. If a\nlater change rewrote one of them, nothing is written and the answer is 409\n(REVISION_STALE) naming the path.\n\nReachable with the arm switched OFF, on purpose — see ``_resolve_for_revert``.",
         "operationId": "revert_settings_api_v1_platform_tenants__slug__settings_revert_post",
         "parameters": [
           {
@@ -33641,12 +35329,146 @@
               }
             }
           },
+          "409": {
+            "description": "A later change rewrote a path this write had changed.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": {
+                    "code": "REVISION_STALE"
+                  }
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "``RATE_LIMITED`` — too many requests from this client (``{\"code\": \"RATE_LIMITED\", \"message\": ...}``). Retry later.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "RATE_LIMITED"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "integrationKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{slug}/domain": {
+      "put": {
+        "tags": [
+          "platform-tenant-domain"
+        ],
+        "summary": "Move a tenant to another domain (service-to-service)",
+        "description": "Replace the tenant's primary domain and decide what its previous hosts do.\n\nThe previous hosts are computed here, from what the tenant serves today, and\nstay as aliases. With ``legacy_mode=redirect`` they redirect to the new domain;\nwith ``notice`` they keep answering with a moved-site notice and are not indexed.\n\nIdempotent by ``move_id``: a retry of an applied move answers ``replayed``, or\n``applied`` when it had to repair something. To undo a move, call it the other\nway round with a new ``move_id``.",
+        "operationId": "put_domain_api_v1_platform_tenants__slug__domain_put",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantDomainWriteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantDomainWriteResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Atlas-Key-Expires-At": {
+                "description": "ISO-8601 UTC instant the integration key expires. Present ONLY when the key is inside its expiry notice window (or already expired) — re-issue it.",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Integration key missing or invalid"
+          },
+          "403": {
+            "description": "Integration key lacks tenants.domain.write or platform scope"
+          },
+          "404": {
+            "description": "No tenant with that slug.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "TENANT_NOT_FOUND",
+                  "message": "No tenant with that slug."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The domain or its www is claimed by another tenant (TENANT_DOMAIN_TAKEN), the tenant is neither on previous_host nor in this same move (TENANT_DOMAIN_STATE_CONFLICT), or the tenant serves its files from media.<domain> and that host does not answer yet (TENANT_MEDIA_HOST_NOT_READY). Nothing is written.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "TENANT_DOMAIN_STATE_CONFLICT",
+                  "message": "The domain or its www is claimed by another tenant (TENANT_DOMAIN_TAKEN), the tenant is neither on previous_host nor in this same move (TENANT_DOMAIN_STATE_CONFLICT), or the tenant serves its files from media.<domain> and that host does not answer yet (TENANT_MEDIA_HOST_NOT_READY). Nothing is written."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The domain is on a platform or shared-hosting domain (TENANT_DOMAIN_NOT_ALLOWED), the aliases would exceed 20 (HOST_ALIASES_LIMIT), or the body is malformed.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "TENANT_DOMAIN_NOT_ALLOWED",
+                  "message": "The domain is on a platform or shared-hosting domain (TENANT_DOMAIN_NOT_ALLOWED), the aliases would exceed 20 (HOST_ALIASES_LIMIT), or the body is malformed."
                 }
               }
             }
@@ -34892,7 +36714,7 @@
             }
           },
           "409": {
-            "description": "Lease expired",
+            "description": "Lease expired or language fill limit reached (LANGUAGE_FILL_LIMIT)",
             "content": {
               "application/json": {
                 "example": {
@@ -38103,12 +39925,325 @@
                 "type": "null"
               }
             ]
+          },
+          "guest_access": {
+            "type": "boolean",
+            "title": "Guest Access",
+            "default": false
           }
         },
         "additionalProperties": true,
         "type": "object",
         "title": "AppConfig",
         "description": "Per-tenant native-app configuration (AM-21).\n\nSurfaced inside ``/tenants/by-host`` → ``config.app`` (additive — a\ntenant without it gets ``None`` and the app falls back to the\narchetype's app-feature defaults). Operators edit it from the\ndashboard \"App / Móvil\" section. ``extra=allow`` keeps it\nforward-compatible with flags the app learns about before the schema\ndoes.\n\nResolution precedence (documented for the client): an explicit value\nin ``features``/``exclusive`` wins over the archetype default; a key\nabsent here inherits the archetype default\n(``app.archetypes.registry.resolve_app_features``)."
+      },
+      "AppConfigPatch": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "features": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Features"
+          },
+          "store_links": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Store Links"
+          },
+          "min_supported_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Supported Version"
+          },
+          "scheme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9.+-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheme"
+          },
+          "exclusive": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Exclusive"
+          },
+          "branding": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branding"
+          },
+          "releases": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppReleases"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "update": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reader": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppReaderConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "genre_rails": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppGenreRailsConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "analytics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppAnalyticsConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "freemium": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppFreemium"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "identity_gate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppIdentityGate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guest_access": {
+            "type": "boolean",
+            "title": "Guest Access",
+            "default": false
+          },
+          "links": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppLinks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "AppConfigPatch",
+        "description": "``config.app`` as the settings PATCH receives it.\n\nThe panel sends the whole block back on every save, so a malformed ``links``\nstored before the rule must not block an unrelated change. Whether it is the\nstored one is only known with the row in hand: here an invalid value passes\nthrough as sent, and the route refuses it unless it is\n(:func:`app_links_errors`)."
+      },
+      "AppConfigWrite": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "features": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Features"
+          },
+          "store_links": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Store Links"
+          },
+          "min_supported_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Supported Version"
+          },
+          "scheme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9.+-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheme"
+          },
+          "exclusive": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Exclusive"
+          },
+          "branding": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branding"
+          },
+          "releases": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppReleases"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "update": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reader": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppReaderConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "genre_rails": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppGenreRailsConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "analytics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppAnalyticsConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "freemium": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppFreemium"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "identity_gate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppIdentityGate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guest_access": {
+            "type": "boolean",
+            "title": "Guest Access",
+            "default": false
+          },
+          "links": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppLinks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "AppConfigWrite",
+        "description": "``config.app`` as a request may write it.\n\n``links`` is typed HERE and not on :class:`AppConfig`: the read paths\n(by-host, ``GET /admin/settings``) build that one from stored rows, and a\nmalformed value stored before this rule must not turn them into a 500."
       },
       "AppDownloadView": {
         "properties": {
@@ -38558,6 +40693,82 @@
         },
         "type": "object",
         "title": "AppKpis"
+      },
+      "AppLinks": {
+        "properties": {
+          "android": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppLinksAndroid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ios": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppLinksIos"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "AppLinks",
+        "description": "Identity of the tenant's native apps; each platform is optional."
+      },
+      "AppLinksAndroid": {
+        "properties": {
+          "package_name": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$",
+            "title": "Package Name"
+          },
+          "sha256_cert_fingerprints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Sha256 Cert Fingerprints"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "package_name",
+          "sha256_cert_fingerprints"
+        ],
+        "title": "AppLinksAndroid"
+      },
+      "AppLinksIos": {
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{10}$",
+            "title": "Team Id"
+          },
+          "bundle_id": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
+            "title": "Bundle Id"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "team_id",
+          "bundle_id"
+        ],
+        "title": "AppLinksIos"
       },
       "AppPaywall": {
         "properties": {
@@ -39185,6 +41396,177 @@
         },
         "type": "object",
         "title": "AuthCopy"
+      },
+      "AuthorGenre": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "label",
+          "count"
+        ],
+        "title": "AuthorGenre"
+      },
+      "AuthorLife": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "born": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Born"
+          },
+          "died": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Died"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "AuthorLife"
+      },
+      "AuthorLifeIn": {
+        "properties": {
+          "born": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Born",
+            "examples": [
+              "1828-02-08"
+            ]
+          },
+          "died": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Died",
+            "examples": [
+              "1905"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "AuthorLifeIn",
+        "description": "``YYYY``, ``YYYY-MM`` or ``YYYY-MM-DD``; ``null`` clears the date."
+      },
+      "AuthorPage": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "born": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Born"
+          },
+          "died": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Died"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
+          "works_total": {
+            "type": "integer",
+            "title": "Works Total"
+          },
+          "genres": {
+            "items": {
+              "$ref": "#/components/schemas/AuthorGenre"
+            },
+            "type": "array",
+            "title": "Genres"
+          },
+          "similar_authors": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarAuthor"
+            },
+            "type": "array",
+            "title": "Similar Authors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "works_total"
+        ],
+        "title": "AuthorPage",
+        "description": "``born``/``died`` are typed by an operator, never inferred."
       },
       "AuthorProfileResponse": {
         "properties": {
@@ -40613,6 +42995,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "maxLength": 1024,
                 "minLength": 1,
                 "format": "uri"
               },
@@ -40748,6 +43131,35 @@
               }
             ]
           },
+          "reading_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Minutes"
+          },
+          "declared_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared Pages"
+          },
+          "toc": {
+            "items": {
+              "$ref": "#/components/schemas/TocEntryOut"
+            },
+            "type": "array",
+            "title": "Toc"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -40842,6 +43254,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "maxLength": 1024,
                 "minLength": 1,
                 "format": "uri"
               },
@@ -41922,6 +44335,13 @@
             ],
             "title": "Locale"
           },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
           "kinds": {
             "items": {
               "type": "string"
@@ -42743,6 +45163,26 @@
         "title": "FooterSocialLink",
         "description": "A social icon + link in the footer \"follow us\" row.\n\n``kind`` selects the inline-SVG icon the dashboard renders; the\noperator supplies the URL (no vendor handle hardcoded)."
       },
+      "ForgetPartnerClicksRequest": {
+        "properties": {
+          "click_ids": {
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,64}$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Click Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "click_ids"
+        ],
+        "title": "ForgetPartnerClicksRequest",
+        "description": "Ids of the partner visits this browser remembers. The visitor asks to\ndrop them; nothing about who they are is needed."
+      },
       "FreemiumGateView": {
         "properties": {
           "feature": {
@@ -43173,6 +45613,23 @@
               }
             ],
             "title": "Bot Check Token"
+          },
+          "partner_clicks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PartnerClick"
+                },
+                "type": "array",
+                "maxItems": 20,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Clicks",
+            "description": "Partner visits that led to this checkout. Best effort: an invalid or expired entry is dropped and never refuses the purchase. Ignored unless config.partner_clicks_enabled is true."
           }
         },
         "type": "object",
@@ -43798,6 +46255,50 @@
             ],
             "title": "Byline Author Slug"
           },
+          "author_page_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Page Slug"
+          },
+          "series_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Slug"
+          },
+          "series_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Name"
+          },
+          "series_position": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Position"
+          },
           "genre_label": {
             "anyOf": [
               {
@@ -43941,6 +46442,24 @@
               }
             ]
           },
+          "reading_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Minutes"
+          },
+          "toc": {
+            "items": {
+              "$ref": "#/components/schemas/TocEntryOut"
+            },
+            "type": "array",
+            "title": "Toc"
+          },
           "metadata": {
             "additionalProperties": true,
             "type": "object",
@@ -43985,6 +46504,17 @@
               }
             ],
             "title": "Pages"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
           }
         },
         "type": "object",
@@ -44152,6 +46682,48 @@
           "deltas"
         ],
         "title": "KpisResponse"
+      },
+      "LanguageBacklog": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageBacklogEntry"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "LanguageBacklog"
+      },
+      "LanguageBacklogEntry": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "en",
+              "es",
+              "fr",
+              "pt",
+              "de",
+              "ca"
+            ],
+            "title": "Code"
+          },
+          "blocked": {
+            "type": "integer",
+            "title": "Blocked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "blocked"
+        ],
+        "title": "LanguageBacklogEntry"
       },
       "LeasePushBody": {
         "properties": {
@@ -46397,6 +48969,36 @@
         "type": "object",
         "title": "ParentalView"
       },
+      "PartnerClick": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{8,64}$",
+            "title": "Id"
+          },
+          "seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Seen At"
+          },
+          "consent": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "not_required"
+            ],
+            "title": "Consent",
+            "default": "not_required"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "seen_at"
+        ],
+        "title": "PartnerClick",
+        "description": "A visit a partner network sent, as the site stored it."
+      },
       "PaymentOut": {
         "properties": {
           "id": {
@@ -48345,6 +50947,59 @@
         "title": "PlatformTenantVerificationResponse",
         "description": "Presence, not the value.\n\nThe token is public by design (it ships in the tenant's HTML), but a\nservice-to-service response has no reason to echo it back."
       },
+      "PlatformTenantVipLinkRequest": {
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^https://[a-z0-9-]+\\.1platform\\.pro/go/[a-z0-9]{6,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "The smartlink, or null to send the menu straight to /vip.",
+            "examples": [
+              "https://trafilink.1platform.pro/go/b53f030d1c"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "PlatformTenantVipLinkRequest",
+        "description": "The measured way to the site's own ``/vip``: a smartlink of the platform's network."
+      },
+      "PlatformTenantVipLinkResponse": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "url"
+        ],
+        "title": "PlatformTenantVipLinkResponse"
+      },
       "PlaybackChapter": {
         "properties": {
           "order": {
@@ -48731,6 +51386,48 @@
         ],
         "title": "PublicKindCount",
         "description": "One kind's published-item total for the tenant (per-kind home counts)."
+      },
+      "PublicLanguageCount": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "en",
+              "es",
+              "fr",
+              "pt",
+              "de",
+              "ca"
+            ],
+            "title": "Code"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "count"
+        ],
+        "title": "PublicLanguageCount"
+      },
+      "PublicLanguages": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicLanguageCount"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PublicLanguages"
       },
       "PublicLibraryItem": {
         "properties": {
@@ -50126,6 +52823,25 @@
       },
       "RequeueBody": {
         "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "es",
+                  "fr",
+                  "pt",
+                  "de",
+                  "ca"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
           "limit": {
             "type": "integer",
             "maximum": 1000,
@@ -50852,6 +53568,36 @@
             "title": "Ai Bots",
             "default": "allow"
           },
+          "ai_training": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "allow",
+                  "block"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Training"
+          },
+          "ai_search": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "allow",
+                  "block"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Search"
+          },
           "disallow_agents": {
             "items": {
               "type": "string"
@@ -50863,7 +53609,54 @@
         },
         "type": "object",
         "title": "SeoCrawlerPolicy",
-        "description": "Per-tenant crawler directives surfaced in ``robots.txt``.\n\n``ai_bots`` is the coarse intent flag operators/ops read for the\nedge decision; the real AI block lives at the CDN zone, not in DB\n(plan D-5). ``disallow_agents`` is the explicit per-agent list\nthe dashboard emits as ``Disallow: /`` — Googlebot/Bingbot are never\ndisallowed regardless of what lands here."
+        "description": "Per-tenant crawler directives surfaced in ``robots.txt``.\n\n``ai_training`` and ``ai_search`` say whether crawlers that collect text\nto train models, and those that cite pages in AI answers, may read the\nsite. Unset, training is blocked and search allowed; the platform keeps\nboth lists. ``ai_bots`` predates them: ``\"block\"`` blocks whichever of the\ntwo is unset, ``\"allow\"`` decides nothing. ``disallow_agents`` adds agents\nby name. Googlebot/Bingbot are never disallowed regardless of what lands\nhere."
+      },
+      "SeoEpubGuide": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "steps": {
+            "items": {
+              "type": "string",
+              "maxLength": 280,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Steps"
+          },
+          "more_slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "More Slug"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SeoEpubGuide",
+        "description": "The site's own \"how do I open an EPUB?\" guide, next to the download.\n\nAbsent, the site and the app show their default steps. Plain text: both\nescape it. ``extra=\"forbid\"`` so a typo is a 422 that names the key."
       },
       "SeoFaqEntry": {
         "properties": {
@@ -51230,6 +54023,16 @@
             "type": "array",
             "title": "Format Faq"
           },
+          "epub_guide": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeoEpubGuide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "legal_note_html": {
             "anyOf": [
               {
@@ -51451,6 +54254,42 @@
         "type": "object",
         "title": "SeoSitemapChangefreq"
       },
+      "SeriesAuthor": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "SeriesAuthor"
+      },
+      "SeriesEntry": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "works_total": {
+            "type": "integer",
+            "title": "Works Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "works_total"
+        ],
+        "title": "SeriesEntry"
+      },
       "SeriesGroup": {
         "properties": {
           "collection": {
@@ -51557,6 +54396,166 @@
           "title"
         ],
         "title": "SeriesItem"
+      },
+      "SeriesList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesEntry"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "SeriesList"
+      },
+      "SeriesPage": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "works_total": {
+            "type": "integer",
+            "title": "Works Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesAuthor"
+            },
+            "type": "array",
+            "title": "Authors"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesWork"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "works_total",
+          "page",
+          "page_size"
+        ],
+        "title": "SeriesPage"
+      },
+      "SeriesWork": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "cover_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image Url"
+          },
+          "rating_avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Avg"
+          },
+          "rating_count": {
+            "type": "integer",
+            "title": "Rating Count",
+            "default": 0
+          },
+          "coming_soon": {
+            "type": "boolean",
+            "title": "Coming Soon",
+            "default": false
+          },
+          "has_audio": {
+            "type": "boolean",
+            "title": "Has Audio",
+            "default": false
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata"
+          },
+          "series_index": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Index"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "kind",
+          "title"
+        ],
+        "title": "SeriesWork"
       },
       "SessionItem": {
         "properties": {
@@ -51969,6 +54968,29 @@
         },
         "type": "object",
         "title": "SignOutAck"
+      },
+      "SimilarAuthor": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "shared_works": {
+            "type": "integer",
+            "title": "Shared Works"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "shared_works"
+        ],
+        "title": "SimilarAuthor"
       },
       "SimilarityCheckBody": {
         "properties": {
@@ -53473,6 +56495,13 @@
       },
       "TenantConfig": {
         "properties": {
+          "language_sections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Language Sections"
+          },
           "default_locale": {
             "type": "string",
             "title": "Default Locale",
@@ -53503,7 +56532,8 @@
               "classic",
               "biblioteca_viva",
               "immersive_media",
-              "library_editorial"
+              "library_editorial",
+              "library_golden"
             ],
             "title": "Site Template",
             "default": "classic"
@@ -53561,7 +56591,7 @@
           "app": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AppConfig"
+                "$ref": "#/components/schemas/AppConfigWrite"
               },
               {
                 "type": "null"
@@ -53607,6 +56637,107 @@
         "type": "object",
         "title": "TenantConfigPresets",
         "description": "Optional per-tenant config the base create doesn't accept.\n\nOmit any field to take the epublibre-shaped default. ``app`` and\n``seo`` are validated (scheme pattern, host format). ``plans`` is\nstored verbatim under ``config.plans`` (sibling of ``config.payments``).\n``media_supply`` takes only ``enabled``; ``mask_delivery`` is sealed\n``false`` and written later by ``PATCH /platform/tenants/{slug}/media``."
+      },
+      "TenantConfigWrite": {
+        "properties": {
+          "language_sections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Language Sections"
+          },
+          "language_fill": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Language Fill"
+          },
+          "default_locale": {
+            "type": "string",
+            "title": "Default Locale",
+            "default": "en"
+          },
+          "supported_locales": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supported Locales"
+          },
+          "branding": {
+            "$ref": "#/components/schemas/TenantBranding"
+          },
+          "appearance": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "title": "Appearance",
+            "default": "dark"
+          },
+          "site_template": {
+            "type": "string",
+            "enum": [
+              "classic",
+              "biblioteca_viva",
+              "immersive_media",
+              "library_editorial",
+              "library_golden"
+            ],
+            "title": "Site Template",
+            "default": "classic"
+          },
+          "typeface": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cinematic",
+                  "editorial"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typeface"
+          },
+          "url_routing": {
+            "$ref": "#/components/schemas/TenantUrlRouting"
+          },
+          "app": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppConfigWrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payments": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPayments"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allow_local_assets": {
+            "type": "boolean",
+            "title": "Allow Local Assets",
+            "default": false
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "TenantConfigWrite",
+        "description": "``TenantConfig`` as a request may write it (see :class:`AppConfigWrite`)."
       },
       "TenantCopy": {
         "properties": {
@@ -53699,7 +56830,7 @@
             "title": "Primary Domain"
           },
           "config": {
-            "$ref": "#/components/schemas/TenantConfig"
+            "$ref": "#/components/schemas/TenantConfigWrite"
           }
         },
         "type": "object",
@@ -53708,6 +56839,145 @@
           "name"
         ],
         "title": "TenantCreate"
+      },
+      "TenantDomainHosts": {
+        "properties": {
+          "primary_domain": {
+            "type": "string",
+            "title": "Primary Domain"
+          },
+          "canonical_host": {
+            "type": "string",
+            "title": "Canonical Host"
+          },
+          "host_aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Host Aliases"
+          },
+          "legacy_hosts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Legacy Hosts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "primary_domain",
+          "canonical_host",
+          "host_aliases",
+          "legacy_hosts"
+        ],
+        "title": "TenantDomainHosts"
+      },
+      "TenantDomainPrevious": {
+        "properties": {
+          "primary_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Domain"
+          },
+          "canonical_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical Host"
+          }
+        },
+        "type": "object",
+        "title": "TenantDomainPrevious",
+        "description": "El estado que había justo antes de esta llamada."
+      },
+      "TenantDomainWriteRequest": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "maxLength": 247,
+            "minLength": 1,
+            "title": "Domain"
+          },
+          "previous_host": {
+            "type": "string",
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Previous Host"
+          },
+          "legacy_mode": {
+            "type": "string",
+            "enum": [
+              "redirect",
+              "notice"
+            ],
+            "title": "Legacy Mode"
+          },
+          "move_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Move Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "domain",
+          "previous_host",
+          "legacy_mode",
+          "move_id",
+          "reason"
+        ],
+        "title": "TenantDomainWriteRequest"
+      },
+      "TenantDomainWriteResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "replayed"
+            ],
+            "title": "Status"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "hosts": {
+            "$ref": "#/components/schemas/TenantDomainHosts"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/TenantDomainPrevious"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "slug",
+          "hosts",
+          "previous"
+        ],
+        "title": "TenantDomainWriteResponse"
       },
       "TenantHostsRevertRequest": {
         "properties": {
@@ -53987,6 +57257,36 @@
       },
       "TenantSettingsOut": {
         "properties": {
+          "default_locale": {
+            "type": "string",
+            "title": "Default Locale",
+            "default": "en"
+          },
+          "language_sections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Language Sections"
+          },
+          "language_fill": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Language Fill"
+          },
+          "language_settings_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Settings Version"
+          },
           "tenant_id": {
             "type": "string",
             "format": "uuid",
@@ -54002,10 +57302,18 @@
               "classic",
               "biblioteca_viva",
               "immersive_media",
-              "library_editorial"
+              "library_editorial",
+              "library_golden"
             ],
             "title": "Site Template",
             "default": "classic"
+          },
+          "library_golden_available": {
+            "type": "boolean",
+            "title": "Library Golden Available",
+            "description": "Whether this tenant may newly select Library Golden.",
+            "default": false,
+            "readOnly": true
           },
           "library_editorial_available": {
             "type": "boolean",
@@ -54102,6 +57410,46 @@
       },
       "TenantSettingsPatch": {
         "properties": {
+          "language_sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Sections"
+          },
+          "language_fill": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Fill"
+          },
+          "language_settings_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Settings Version"
+          },
           "site_template": {
             "anyOf": [
               {
@@ -54110,7 +57458,8 @@
                   "classic",
                   "biblioteca_viva",
                   "immersive_media",
-                  "library_editorial"
+                  "library_editorial",
+                  "library_golden"
                 ]
               },
               {
@@ -54226,7 +57575,7 @@
           "app": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AppConfig"
+                "$ref": "#/components/schemas/AppConfigPatch"
               },
               {
                 "type": "null"
@@ -54386,6 +57735,30 @@
           "points"
         ],
         "title": "TimeseriesResponse"
+      },
+      "TocEntryOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "level",
+          "order"
+        ],
+        "title": "TocEntryOut",
+        "description": "One line of the book's own table of contents."
       },
       "TokenRefreshRequest": {
         "properties": {

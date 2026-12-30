@@ -2,6 +2,11 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Contratos al día y dependencias
+
+- OpenAPI del Core refrescada a PRODv5.258.0 (3 operaciones de reputación de sitios) y la de Atlas con las 13 operaciones que faltaban (#103).
+- `overrides` de pnpm para las dependencias transitivas con avisos, entre ellas `cross-spawn` (#132). `pnpm audit` queda sin avisos.
+
 ## [Unreleased] — Cambiar el dominio de un sitio
 
 - Publicar un sitio con su dominio explica cómo un sitio de contenido pasa a otro dominio: `domain_change_available`, `previous_hosts`, el estado en `domain_connection`, `site_connection` en el dominio y `WEBSITE_DOMAIN_CHANGE_UNAVAILABLE`. Dominios y correo, prompt y skill al día.

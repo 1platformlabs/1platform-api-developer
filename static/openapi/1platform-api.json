@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.257.0"
+    "version": "PRODv5.258.0"
   },
   "servers": [
     {
@@ -1096,6 +1096,425 @@
           },
           "500": {
             "description": "Indexing API error or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
+    },
+    "/api/v1/users/websites/reputation": {
+      "get": {
+        "tags": [
+          "Websites"
+        ],
+        "summary": "Read the standing of your content sites on public blocklists",
+        "description": "Per site: the last reading of each domain, what each vendor was asked and answered, and what to do next. A site with no recent reading says so; it is never reported as clean.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (the sites' owner).",
+        "operationId": "getWebsitesReputation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sites and replies",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_ReputationReport_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "sites": [
+                      {
+                        "website_id": "507f1f77bcf86cd799439011",
+                        "domain": "example.com",
+                        "redirects": [],
+                        "read_status": "read",
+                        "scans": [
+                          {
+                            "domain": "example.com",
+                            "at": "2026-12-28T14:50:00Z",
+                            "analyzed": "2 days ago",
+                            "total": 93,
+                            "flagged": [
+                              {
+                                "engine": "Fortinet",
+                                "verdict": "Phishing",
+                                "since": "2026-12-21T14:50:00Z"
+                              }
+                            ]
+                          }
+                        ],
+                        "rows": [
+                          {
+                            "domain": "example.com",
+                            "vendor": "fortinet",
+                            "engine": "Fortinet",
+                            "flagged": true,
+                            "channel": "form",
+                            "target": "https://www.fortiguard.com/faq/wfratingsubmit",
+                            "asked_at": "2026-12-28T15:00:00Z",
+                            "next_step": "wait",
+                            "next": "esperar"
+                          }
+                        ],
+                        "txt": []
+                      }
+                    ],
+                    "unassigned": []
+                  },
+                  "msg": "Reputation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not a domain of a site the caller owns (same answer for an unknown one)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid or unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "200/minute"
+        ]
+      }
+    },
+    "/api/v1/users/websites/reputation/scans": {
+      "post": {
+        "tags": [
+          "Websites"
+        ],
+        "summary": "Record what public blocklists say about one of your domains",
+        "description": "Replaces the last reading of the domain. The date is the server's, and each engine keeps the date it started flagging while it goes on without a gap.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (the sites' owner).",
+        "operationId": "recordWebsiteReputationScan",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanBody"
+              },
+              "example": {
+                "domain": "example.com",
+                "total": 93,
+                "flagged": {
+                  "Fortinet": "Phishing"
+                },
+                "analyzed": "2 days ago"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The stored reading",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_StoredScanView_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "website_id": "507f1f77bcf86cd799439011",
+                    "domain": "example.com",
+                    "at": "2026-12-28T14:50:00Z",
+                    "analyzed": "2 days ago",
+                    "total": 93,
+                    "flagged": [
+                      {
+                        "engine": "Fortinet",
+                        "verdict": "Phishing",
+                        "since": "2026-12-21T14:50:00Z"
+                      }
+                    ]
+                  },
+                  "msg": "Reading recorded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not a domain of a site the caller owns (same answer for an unknown one)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid or unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
+    },
+    "/api/v1/users/websites/reputation/forms": {
+      "post": {
+        "tags": [
+          "Websites"
+        ],
+        "summary": "Note a review form that was already sent",
+        "description": "Nothing is sent to the vendor. The same vendor and domain on the same UTC day is kept once; a later reference completes it.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (the sites' owner).",
+        "operationId": "recordWebsiteReputationForm",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormBody"
+              },
+              "example": {
+                "vendor": "fortinet",
+                "domain": "example.com",
+                "at": "2026-12-28T15:00:00Z",
+                "ref": "20261228000001"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The stored form",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_StoredFormView_"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "website_id": "507f1f77bcf86cd799439011",
+                    "vendor": "fortinet",
+                    "domain": "example.com",
+                    "at": "2026-12-28T15:00:00Z",
+                    "ref": "20261228000001"
+                  },
+                  "msg": "Form recorded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not a domain of a site the caller owns (same answer for an unknown one)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid or unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
             "content": {
               "application/json": {
                 "schema": {
@@ -257163,6 +257582,33 @@
         ],
         "title": "FilterSpec"
       },
+      "FlagView": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine",
+            "description": "Name of the engine that flags the domain."
+          },
+          "verdict": {
+            "type": "string",
+            "title": "Verdict",
+            "description": "What the engine calls it."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since",
+            "description": "First reading in which it flagged the domain without a gap."
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "verdict",
+          "since"
+        ],
+        "title": "FlagView"
+      },
       "ForceDisconnectRequest": {
         "properties": {
           "note": {
@@ -257179,6 +257625,56 @@
           "note"
         ],
         "title": "ForceDisconnectRequest"
+      },
+      "FormBody": {
+        "properties": {
+          "vendor": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Vendor",
+            "description": "Vendor key."
+          },
+          "domain": {
+            "type": "string",
+            "maxLength": 253,
+            "minLength": 3,
+            "title": "Domain",
+            "description": "Domain the review was asked for."
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At",
+            "description": "When it was sent (UTC); now when omitted. Never in the future."
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref",
+            "description": "Reference the vendor gave."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "vendor",
+          "domain"
+        ],
+        "title": "FormBody"
       },
       "FunnelRow": {
         "properties": {
@@ -284674,6 +285170,32 @@
         "type": "object",
         "title": "ReportRow"
       },
+      "ReputationReport": {
+        "properties": {
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteView"
+            },
+            "type": "array",
+            "title": "Sites",
+            "description": "The caller's content sites."
+          },
+          "unassigned": {
+            "items": {
+              "$ref": "#/components/schemas/UnassignedView"
+            },
+            "type": "array",
+            "title": "Unassigned",
+            "description": "Replies that name no domain."
+          }
+        },
+        "type": "object",
+        "required": [
+          "sites",
+          "unassigned"
+        ],
+        "title": "ReputationReport"
+      },
       "RequestOrDomain422Response": {
         "oneOf": [
           {
@@ -285205,6 +285727,124 @@
         ],
         "title": "RotatedCredential",
         "description": "The result of a rotation — the only moment the value is readable."
+      },
+      "RowView": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain",
+            "description": "Domain of the row."
+          },
+          "vendor": {
+            "type": "string",
+            "title": "Vendor",
+            "description": "Vendor key, or the engine name when it is not a known one."
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine",
+            "description": "Engine name."
+          },
+          "flagged": {
+            "type": "boolean",
+            "title": "Flagged",
+            "description": "Whether the last reading still flags the domain."
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel",
+            "description": "How a review is asked for: `email`, `form` or `account`."
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target",
+            "description": "Address or page where the review is asked for."
+          },
+          "asked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At",
+            "description": "When a review was last asked for."
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery",
+            "description": "Delivery state of the letter that asked."
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply",
+            "description": "`cleared`, `review`, `txt`, `ask`, `kept` or `read`."
+          },
+          "reply_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply At",
+            "description": "When the reply arrived."
+          },
+          "next_step": {
+            "type": "string",
+            "title": "Next Step",
+            "description": "Stable slug of what to do next."
+          },
+          "next": {
+            "type": "string",
+            "title": "Next",
+            "description": "What to do next, in Spanish."
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain",
+          "vendor",
+          "engine",
+          "flagged",
+          "next_step",
+          "next"
+        ],
+        "title": "RowView"
       },
       "RunAgentRequest": {
         "properties": {
@@ -287015,6 +287655,107 @@
           "values"
         ],
         "title": "SavedThemeWrite"
+      },
+      "ScanBody": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "maxLength": 253,
+            "minLength": 3,
+            "title": "Domain",
+            "description": "Domain that was read; an old one that redirects is accepted."
+          },
+          "total": {
+            "type": "integer",
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Total",
+            "description": "Engines that looked at it. A page that did not load is not sent."
+          },
+          "flagged": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "propertyNames": {
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "type": "object",
+            "maxProperties": 100,
+            "title": "Flagged",
+            "description": "Engine → verdict."
+          },
+          "analyzed": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Analyzed",
+            "description": "Age of the public analysis, as its page words it."
+          },
+          "visits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitsBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Visits of the site; omitted keeps the stored ones."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "domain",
+          "total",
+          "flagged",
+          "analyzed"
+        ],
+        "title": "ScanBody"
+      },
+      "ScanView": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain",
+            "description": "Domain that was read."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "When the server received the reading."
+          },
+          "analyzed": {
+            "type": "string",
+            "title": "Analyzed",
+            "description": "Age of the public analysis, as its page words it."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Engines that looked at the domain."
+          },
+          "flagged": {
+            "items": {
+              "$ref": "#/components/schemas/FlagView"
+            },
+            "type": "array",
+            "title": "Flagged",
+            "description": "Engines that flag it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain",
+          "at",
+          "analyzed",
+          "total",
+          "flagged"
+        ],
+        "title": "ScanView"
       },
       "ScheduleWrite": {
         "properties": {
@@ -293694,6 +294435,92 @@
         "title": "SiteThemePublic",
         "description": "Public, renderer-safe subset of a tenant's visual theme."
       },
+      "SiteView": {
+        "properties": {
+          "website_id": {
+            "type": "string",
+            "title": "Website Id",
+            "description": "Website ID."
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain",
+            "description": "Current domain of the site."
+          },
+          "redirects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Redirects",
+            "description": "Old domains that redirect to it and are still listed."
+          },
+          "read_status": {
+            "type": "string",
+            "title": "Read Status",
+            "description": "`read`, `stale` (older than 14 days) or `never_read`."
+          },
+          "scans": {
+            "items": {
+              "$ref": "#/components/schemas/ScanView"
+            },
+            "type": "array",
+            "title": "Scans",
+            "description": "Last reading of each domain."
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RowView"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "One row per domain and vendor."
+          },
+          "txt": {
+            "items": {
+              "$ref": "#/components/schemas/TxtView"
+            },
+            "type": "array",
+            "title": "Txt",
+            "description": "DNS records a reviewer asked for."
+          },
+          "first_cleared_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Cleared At",
+            "description": "First reply that removed a flag."
+          },
+          "visits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitsView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Visits from search engines, before and after."
+          }
+        },
+        "type": "object",
+        "required": [
+          "website_id",
+          "domain",
+          "redirects",
+          "read_status",
+          "scans",
+          "rows",
+          "txt"
+        ],
+        "title": "SiteView"
+      },
       "SitemapEntry": {
         "properties": {
           "url": {
@@ -299508,6 +300335,99 @@
           "mode"
         ],
         "title": "StoreScope"
+      },
+      "StoredFormView": {
+        "properties": {
+          "website_id": {
+            "type": "string",
+            "title": "Website Id",
+            "description": "Website the form was stored in."
+          },
+          "vendor": {
+            "type": "string",
+            "title": "Vendor",
+            "description": "Vendor key."
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain",
+            "description": "Domain the review was asked for."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "When the form was sent."
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref",
+            "description": "Reference the vendor gave."
+          }
+        },
+        "type": "object",
+        "required": [
+          "website_id",
+          "vendor",
+          "domain",
+          "at"
+        ],
+        "title": "StoredFormView"
+      },
+      "StoredScanView": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain",
+            "description": "Domain that was read."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "When the server received the reading."
+          },
+          "analyzed": {
+            "type": "string",
+            "title": "Analyzed",
+            "description": "Age of the public analysis, as its page words it."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Engines that looked at the domain."
+          },
+          "flagged": {
+            "items": {
+              "$ref": "#/components/schemas/FlagView"
+            },
+            "type": "array",
+            "title": "Flagged",
+            "description": "Engines that flag it."
+          },
+          "website_id": {
+            "type": "string",
+            "title": "Website Id",
+            "description": "Website the reading was stored in."
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain",
+          "at",
+          "analyzed",
+          "total",
+          "flagged",
+          "website_id"
+        ],
+        "title": "StoredScanView"
       },
       "StorefrontSpec": {
         "properties": {
@@ -308543,6 +309463,38 @@
         ],
         "title": "SuccessResponse[RenderedPageStoredResponse]"
       },
+      "SuccessResponse_ReputationReport_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/ReputationReport",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[ReputationReport]"
+      },
       "SuccessResponse_ReserveOut_": {
         "properties": {
           "success": {
@@ -310302,6 +311254,70 @@
           "msg"
         ],
         "title": "SuccessResponse[StorePresetCatalogOut]"
+      },
+      "SuccessResponse_StoredFormView_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/StoredFormView",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[StoredFormView]"
+      },
+      "SuccessResponse_StoredScanView_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true,
+            "title": "Success",
+            "description": "Always true for success responses",
+            "default": true,
+            "examples": [
+              true
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/StoredScanView",
+            "description": "Response data"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg",
+            "description": "Response message",
+            "examples": [
+              "Operation completed successfully"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "msg"
+        ],
+        "title": "SuccessResponse[StoredScanView]"
       },
       "SuccessResponse_SubtaskResponse_": {
         "properties": {
@@ -327690,6 +328706,26 @@
         "title": "TreasuryResponse",
         "description": "The only platform-level question that matters: is the promise covered?"
       },
+      "TxtView": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain",
+            "description": "Domain the record was asked for."
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "description": "Value of the TXT record."
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain",
+          "value"
+        ],
+        "title": "TxtView"
+      },
       "TypeCreate": {
         "properties": {
           "name": {
@@ -327781,6 +328817,39 @@
         "additionalProperties": false,
         "type": "object",
         "title": "TypePatch"
+      },
+      "UnassignedView": {
+        "properties": {
+          "vendor": {
+            "type": "string",
+            "title": "Vendor",
+            "description": "Vendor key."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "When the reply arrived."
+          },
+          "reply": {
+            "type": "string",
+            "title": "Reply",
+            "description": "State read from the reply."
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject",
+            "description": "Subject of the reply."
+          }
+        },
+        "type": "object",
+        "required": [
+          "vendor",
+          "at",
+          "reply",
+          "subject"
+        ],
+        "title": "UnassignedView"
       },
       "UnattributedCollections": {
         "properties": {
@@ -329653,6 +330722,94 @@
         "additionalProperties": false,
         "type": "object",
         "title": "VisitAdvisorUpdateRequest"
+      },
+      "VisitsBody": {
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date",
+            "title": "Since",
+            "description": "Day of the first removed flag: visits are cut here."
+          },
+          "before": {
+            "type": "number",
+            "minimum": 0,
+            "title": "Before",
+            "description": "People per day from search engines before that day."
+          },
+          "after": {
+            "type": "number",
+            "minimum": 0,
+            "title": "After",
+            "description": "People per day from search engines from that day on."
+          },
+          "days_after": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Days After",
+            "description": "Days measured after the cut."
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "corrected",
+              "comparison",
+              "mixed",
+              "new"
+            ],
+            "title": "Group",
+            "description": "Group the site is measured in."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "since",
+          "before",
+          "after",
+          "days_after",
+          "group"
+        ],
+        "title": "VisitsBody"
+      },
+      "VisitsView": {
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date",
+            "title": "Since",
+            "description": "Day of the first removed flag: visits are cut here."
+          },
+          "before": {
+            "type": "number",
+            "title": "Before",
+            "description": "People per day from search engines before that day."
+          },
+          "after": {
+            "type": "number",
+            "title": "After",
+            "description": "People per day from search engines from that day on."
+          },
+          "days_after": {
+            "type": "integer",
+            "title": "Days After",
+            "description": "Days measured after the cut."
+          },
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "`corrected`, `comparison`, `mixed` or `new`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "since",
+          "before",
+          "after",
+          "days_after",
+          "group"
+        ],
+        "title": "VisitsView"
       },
       "WalkForwardIn": {
         "properties": {

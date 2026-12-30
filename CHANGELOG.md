@@ -6,6 +6,7 @@ All notable changes to the 1Platform API Developer Docs will be documented in th
 
 - OpenAPI del Core refrescada a PRODv5.258.0 (3 operaciones de reputación de sitios) y la de Atlas con las 13 operaciones que faltaban (#103).
 - `overrides` de pnpm para las dependencias transitivas con avisos, entre ellas `cross-spawn` (#132). `pnpm audit` queda sin avisos.
+- Saldo y consumo explica los `status` de las tiendas (`creators`) y el crédito de bienvenida (1platform-api#1558, #1559).
 
 ## [Unreleased] — Cambiar el dominio de un sitio
 

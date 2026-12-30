@@ -21,7 +21,7 @@ Las redes se nombran con su valor literal en `network`: `facebook` (páginas), `
 ## Cómo funciona
 
 1. **Conecte las cuentas.** Un administrador del espacio abre en una ventana emergente la URL de `POST /social/connection/{network}/authorize`, autoriza la red y luego lista lo que puede publicar con `GET /social/connection/{network}/pages`. `POST /social/accounts` convierte esas páginas en cuentas del espacio. `GET /social/accounts` informa el estado de cada una (`active`, `expiring`, `needs_reconnect`) y nunca devuelve tokens.
-2. **Suba los medios.** `POST /social/media` recibe un archivo por `multipart/form-data`. El tipo se decide por el contenido del archivo: imágenes JPEG, PNG, WEBP y GIF, y video MP4 y QuickTime. Los medios que ninguna publicación usa se borran a los 7 días.
+2. **Suba los medios.** `POST /social/media` recibe un archivo por `multipart/form-data`. El tipo se decide por el contenido del archivo: imágenes JPEG, PNG, WEBP y GIF, y video MP4 y QuickTime. Un video de más de 100 MB se sube [por partes](#videos-grandes). Los medios que ninguna publicación usa se borran a los 7 días.
 3. **Cree el borrador.** `POST /social/posts` con el texto, los `media_ids` en orden y las cuentas de destino (`account_ids`, hasta 10). Un borrador puede no tener destinos todavía. Cada destino se valida contra las reglas de su red y un error nombra el destino en `data`.
 4. **Prográmelo.** `POST /social/posts/{post_id}/submit` con `publish_at` (UTC, futura, dentro de un año). Si el espacio exige aprobación y quien llama no aprueba, la publicación pasa a `pending_approval` y se avisa a quienes aprueban; si no, cada destino queda `scheduled` y quien programa es quien paga.
 5. **Siga cada destino.** `GET /social/posts/{post_id}` devuelve la publicación con sus destinos (`targets`): estado, formato, enlace de la red (`permalink`) una vez publicado, código de falla si falló y las acciones que quien llama puede tomar. `GET /social/calendar` lista un rango de hasta 62 días.
@@ -60,6 +60,57 @@ curl -X POST "$API_URL/api/v1/social/posts" \
     "network_options": {"instagram": {"format": "reel"}, "facebook": {"format": "story"}}
   }'
 ```
+
+## Videos y Shorts en YouTube {#youtube}
+
+Un destino `youtube` lleva exactamente un video. El `text` de la publicación es la descripción y lo demás va en `network_options.youtube`:
+
+```json
+{
+  "network_options": {
+    "youtube": {
+      "title": "Hamlet en un minuto",
+      "privacy": "public",
+      "made_for_kids": false,
+      "contains_synthetic_media": false
+    }
+  }
+}
+```
+
+| Campo | Regla |
+|---|---|
+| `title` | Obligatorio, hasta 100 caracteres |
+| `privacy` | Obligatorio: `public`, `unlisted` o `private` |
+| `made_for_kids` | Declara si el video es para niños. Omitido = no se declara |
+| `contains_synthetic_media` | Declara contenido realista alterado o creado con IA. Omitido = no se declara |
+
+- Ni el título ni el texto admiten `<` o `>` (`422 social_yt_text_invalid`, `data.field`). La descripción admite 5000 **bytes** en UTF-8: una «ñ» ocupa dos.
+- **No hay un campo para pedir un Short.** YouTube lo decide: cuadrado o vertical, y de hasta 3 minutos. Cada video informa `youtube_format` (`short`, `video` o `unknown` si faltan medidas) junto con `width` y `height`.
+- Cuando el destino se confirma, `yt_privacy_actual` trae la privacidad que YouTube dejó. Puede diferir de la pedida si la cuenta del canal tiene una restricción; no se reintenta.
+- Cada espacio, o cada portafolio en un panel compartido, tiene un tope diario de subidas. Al llegar a él, el destino queda retenido con `network_quota` y sale cuando hay cupo.
+- Al desconectar el canal se revoca el permiso y se borran los comentarios y las estadísticas leídos. Sus publicaciones quedan en el historial.
+
+## Videos de más de 100 MB {#videos-grandes}
+
+Una petición admite hasta 100 MB. Un video más grande, para cualquier red, se envía por partes:
+
+1. `POST /social/media/uploads` con `filename` y `bytes` (el tamaño exacto) devuelve `upload_id`, `part_bytes` y `parts`.
+2. `PUT /social/media/uploads/{upload_id}/parts/{part}` envía cada parte, desde la 1, como `application/octet-stream`. Todas miden `part_bytes`; la última, el resto. Una parte que falló se repite sola.
+3. `POST /social/media/uploads/{upload_id}/complete` une las partes y devuelve lo mismo que `POST /social/media`. El `id` del medio es el `upload_id`, y repetir la llamada devuelve el mismo medio.
+
+```bash
+curl -X POST https://api.1platform.pro/api/v1/social/media/uploads \
+  -H "Authorization: Bearer $APP_TOKEN" -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/json" -d '{"filename":"tour.mp4","bytes":157286400}'
+
+split -b 33554432 tour.mp4 parte-
+curl -X PUT "https://api.1platform.pro/api/v1/social/media/uploads/$UPLOAD_ID/parts/1" \
+  -H "Authorization: Bearer $APP_TOKEN" -H "x-user-token: $USER_TOKEN" \
+  -H "Content-Type: application/octet-stream" --data-binary @parte-aa
+```
+
+`DELETE /social/media/uploads/{upload_id}` cancela y devuelve el espacio reservado. Una subida sin terminar se descarta a las 24 horas, y cada persona puede tener 3 abiertas: iniciar otra descarta la más antigua. Ante un `503`, espere lo que indica `Retry-After` y repita. Un `409 social_upload_state` al completar trae en `data.missing` las partes que faltan; con `data.status` = `completing`, otra petición la está terminando: vuelva a consultar en unos segundos.
 
 ## Editar sin perder el formato {#editar}
 
@@ -143,6 +194,7 @@ Todo se valida antes del primer cambio, pero la red guarda cada campo por separa
 | `POST /social/accounts` · `GET /social/accounts` · `DELETE /social/accounts/{account_id}` | Agregar, listar y desconectar cuentas |
 | `GET /social/accounts/{account_id}/page-profile` · `PATCH /social/accounts/{account_id}/page-profile` | Leer y cambiar el [perfil público de una página](#perfil-de-pagina) |
 | `POST /social/media` | Subir una imagen o un video |
+| `POST /social/media/uploads` · `PUT /social/media/uploads/{upload_id}/parts/{part}` · `POST /social/media/uploads/{upload_id}/complete` · `DELETE /social/media/uploads/{upload_id}` | Subir un video de más de 100 MB [por partes](#videos-grandes) |
 | `POST /social/posts` · `GET /social/posts` | Crear un borrador y listar publicaciones |
 | `POST /social/posts/from-studio-asset` · `/from-site-blog-post` · `/from-sales-offer` | Borrador desde otra sección |
 | `POST /social/balance-outlook` · `POST /social/comments/{comment_id}/lead` | Anticipar saldo; comentario a cliente potencial |
@@ -167,6 +219,10 @@ Los errores llegan como `{"success": false, "data": {"code": "..."}, "msg": "...
 | `social_video_too_short` · `social_video_too_long` | 422 | El video dura menos de `data.min_seconds` o más de `data.max_seconds` |
 | `social_media_too_large` | 413 | El archivo supera el tamaño permitido (`data.max_bytes` en un formato) |
 | `social_media_type` | 422 | El archivo no es una imagen ni un video aceptado |
+| `social_yt_text_invalid` | 422 | El título o el texto lleva `<` o `>`; `data.field` dice cuál |
+| `social_text_too_long` | 422 | El texto supera el tope de la red (`data.max`; con `data.unit` = `bytes`, cuenta bytes) |
+| `social_upload_part` | 422 | La parte no existe o no mide lo exacto (`data.expected_bytes`) |
+| `social_upload_state` | 409 | La subida no admite ese paso ahora (`data.status`, `data.missing`) |
 | `social_format_unavailable` | 409 | Reels e Historias están apagados en la plataforma |
 | `social_idempotency_conflict` | 409 | La misma `Idempotency-Key` llegó con otro cuerpo |
 | `social_post_changed` | 409 | La publicación cambió después de la versión que se revisó |

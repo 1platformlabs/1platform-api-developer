@@ -25,6 +25,10 @@ Requiere la skill `1platform-hub`. Redes sociales se habilita por espacio de tra
 1. Un administrador conecta las cuentas: `POST /api/v1/social/connection/{network}/authorize` (URL para una ventana
    emergente), `GET /api/v1/social/connection/{network}/pages` y `POST /api/v1/social/accounts`.
 2. `POST /api/v1/social/media` sube cada imagen o video (`multipart/form-data`, parte `file`).
+   Un video de más de 100 MB va por partes: `POST /api/v1/social/media/uploads` (`filename`, `bytes`), un `PUT` por parte
+   en `/{upload_id}/parts/{part}` con el tamaño exacto de `part_bytes`, y `POST …/complete`. El `id` es el `upload_id`.
+   En `youtube` son obligatorios `title` y `privacy` (`public`, `unlisted`, `private`); no hay campo para pedir un Short:
+   lo decide la red, y `youtube_format` lo informa.
 3. `POST /api/v1/social/posts` crea un borrador con `text`, `media_ids` y `account_ids`. En `instagram` y `facebook`
    el formato va en `network_options.instagram|facebook.format`: `post` (predeterminado), `reel` (un video) o `story`
    (una imagen o un video de 3 a 60 s; la red no muestra el texto). Errores: `422` `social_format_media`,

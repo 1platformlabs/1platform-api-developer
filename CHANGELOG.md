@@ -2,6 +2,10 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Videos y Shorts en YouTube
+
+- Redes sociales explica `network_options.youtube` (título, privacidad y las dos declaraciones), por qué un Short no se pide, `youtube_format`, `yt_privacy_actual`, el tope diario y la subida por partes de videos de más de 100 MB con sus errores. Prompt y skill al día.
+
 ## [Unreleased] — Cambiar el dominio de un sitio
 
 - Publicar un sitio con su dominio explica cómo un sitio de contenido pasa a otro dominio: `domain_change_available`, `previous_hosts`, el estado en `domain_connection`, `site_connection` en el dominio y `WEBSITE_DOMAIN_CHANGE_UNAVAILABLE`. Dominios y correo, prompt y skill al día.

@@ -4,7 +4,7 @@ All notable changes to the 1Platform API Developer Docs will be documented in th
 
 ## [Unreleased] — Revisión de redes
 
-- Redes sociales explica la revisión diaria: los tres estados por red, qué se corrige solo y qué termina en tarea, las decisiones del portafolio, revisar ahora, límites y códigos. Prompt y skill al día.
+- Redes sociales explica la revisión diaria: los tres estados por red, qué se corrige solo y qué termina en tarea, las decisiones del portafolio, revisar ahora (límite por minuto de escritura y 6 por hora y portafolio) y códigos. Prompt y skill al día.
 - OpenAPI del Core: se fusionaron sólo las cinco rutas de `/social/review`, sus tres esquemas y `review_enabled` de `GET /social/config`.
 
 ## [Unreleased] — Reintentos de contenido y despacho sin confirmar

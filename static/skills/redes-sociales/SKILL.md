@@ -50,7 +50,8 @@ Requiere la skill `1platform-hub`. Redes sociales se habilita por espacio de tra
     (`auto_fix`, `assignee_user_id`), `PUT /api/v1/social/review/accounts/{account_id}` (`host` o `ignored`, uno solo),
     `PUT /api/v1/social/review/sites/{host}/networks/{network}` (`used`) y `POST /api/v1/social/review/run`
     (`202`; consulte hasta que `checking` sea `false`;
-    6 por hora y portafolio, después `429` `social_review_too_many`). Con las acciones encendidas, una revisión puede corregir
+    además del límite por minuto de
+    cualquier escritura, 6 por hora y portafolio; después `429` `social_review_too_many`). Con las acciones encendidas, una revisión puede corregir
     enlaces públicos y abrir tareas: no la lance ni cambie ajustes sin confirmación del desarrollador.
 
 Con el servidor MCP (toolset `social`): leer configuración, cuentas, publicaciones, calendario, comentarios, analítica

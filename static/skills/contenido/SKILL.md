@@ -22,6 +22,7 @@ Requiere la skill `1platform-hub` y un sitio registrado (skill `sitios-web`). Si
 1. Keywords: `POST /api/v1/posts/keywords/` para un dominio y `POST /api/v1/posts/keywords/topic/` para un tema.
 2. `POST /api/v1/posts/content/` encola un artículo. Generar contenido cobra saldo: sólo con confirmación del
    desarrollador.
+   Envíe `X-Idempotency-Key` (una por artículo) y repita con la misma clave si la llamada se corta; `409` `content_idempotency_key_reused` significa que la clave ya nombró otro artículo.
 3. `GET /api/v1/posts/content/jobs/{job_id}` hasta que el trabajo termine; `GET /api/v1/users/categories` para
    clasificar.
 4. `POST /api/v1/posts/indexing/` pide la indexación de la URL ya publicada.

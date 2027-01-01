@@ -2,6 +2,19 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Reintentos de contenido y despacho sin confirmar
+
+- Generar contenido explica los reintentos con `X-Idempotency-Key`, la reserva del saldo y el error `content_idempotency_key_reused`; corrige la nota que decía que la operación no era idempotente.
+- Envíos explica el despacho sin confirmar: `dispatch_in_doubt`, `dispatch_confirmable_at`, `dispatch_attempt_ref` y los `409`, entre ellos `dispatch_attempt_changed`. Prompt y skill de One Platform al día.
+- OpenAPI del Core refrescada a PRODv5.260.1.
+- OpenAPI de Atlas refrescada desde producción: 16 rutas de búsqueda y pedidos de libros, y los cambios de cuenta y control parental.
+
+## [Unreleased] — Contratos al día y dependencias
+
+- OpenAPI de Atlas con las 13 operaciones que faltaban; la del Core (PRODv5.258.0) ya llegó por #174 (#103).
+- `overrides` de pnpm para las dependencias transitivas con avisos, entre ellas `cross-spawn` (#132). De 37 avisos quedan 24, en tres paquetes (`domutils`, `css-what`, `html-minifier-terser`): subir `domutils` rompe el build, `css-what` se retiró junto con él (no se probó solo) y `html-minifier-terser` no tiene versión corregida.
+- Saldo y consumo explica los `status` de las tiendas (`creators`) y el crédito de bienvenida (1platform-api#1558, #1559).
+
 ## [Unreleased] — Cambiar el dominio de un sitio
 
 - Publicar un sitio con su dominio explica cómo un sitio de contenido pasa a otro dominio: `domain_change_available`, `previous_hosts`, el estado en `domain_connection`, `site_connection` en el dominio y `WEBSITE_DOMAIN_CHANGE_UNAVAILABLE`. Dominios y correo, prompt y skill al día.

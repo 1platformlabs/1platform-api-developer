@@ -32,13 +32,26 @@ Envíe la keyword elegida. La respuesta llega con `202` antes de que el artícul
 curl -X POST "$BASE_URL/posts/content/" \
   -H "Authorization: Bearer $APP_TOKEN" \
   -H "x-user-token: $USER_TOKEN" \
+  -H "X-Idempotency-Key: articulo-0001" \
   -H "Content-Type: application/json" \
   -d '{"keyword": "consejos de jardinería sostenible", "lang": "es", "country": "es", "image_provider": "default"}'
 ```
 
-Guarde `data.job_id` como `$JOB_ID`. El costo se **cobra al aceptar el trabajo**: la respuesta trae el monto en el header `X-Operation-Cost` y el saldo que queda en `X-Balance-Remaining`. Si después el trabajo termina en `failed`, ese cobro no se devuelve automáticamente. `data.credits_released` es `true` sólo cuando se devolvió una reserva de saldo; con el cobro al aceptar, siempre es `false`.
+Guarde `data.job_id` como `$JOB_ID`. Con `X-Idempotency-Key`, el costo se **reserva** al aceptar el trabajo y se cobra cuando el artículo queda listo: la respuesta trae el monto en el header `X-Operation-Cost`, el saldo disponible en `X-Available-Balance` y la reserva en `X-Hold-Id`. Si el trabajo termina en `failed`, la reserva se libera y `data.credits_released` es `true`.
 
-Esta operación **no es idempotente**. Cada llamada encola un trabajo nuevo y vuelve a cobrar. Enviar `X-Idempotency-Key` no lo evita: ese header no forma parte del contrato y, aun cuando se lee, cada llamada crea otro trabajo. Si una llamada se corta antes de recibir la respuesta, no la repita a ciegas: el trabajo pudo haberse creado y cobrado igual.
+Sin ese header, cada llamada encola un trabajo nuevo y vuelve a cobrar: el costo se descuenta al aceptar, el saldo que queda viene en `X-Balance-Remaining`, un `failed` no lo devuelve solo y `data.credits_released` es `false`.
+
+### Reintentos seguros {#reintentos-seguros}
+
+Envíe en `X-Idempotency-Key` una clave propia de hasta 64 caracteres, **una por artículo**, y guárdela antes de llamar. Si la llamada se corta, repítala con la misma clave y el mismo cuerpo: recibe `202` con el mismo trabajo, en su estado actual, y se cobra una sola vez.
+
+| Respuesta | Cuándo sale | Qué hacer |
+|---|---|---|
+| `202` con el trabajo existente | Misma clave y mismo cuerpo | Siga consultando ese `job_id`. |
+| `409` con `data.code: "content_idempotency_key_reused"` | La clave ya creó un trabajo y el cuerpo nuevo pide otro artículo: cambió `keyword`, `lang`, `country`, `image_provider`, `categories` o `exclude_image_urls` | No se creó ni se cobró nada. Si quería repetir el pedido original, envíe el cuerpo original; si es otro artículo, use una clave nueva. Repetir la misma petición vuelve a dar `409`. |
+| `400` | La clave pasa de 64 caracteres | Acórtela. |
+
+Una clave cuyo trabajo terminó en `failed` sigue devolviendo ese trabajo: para volver a intentarlo use una clave nueva. Un trabajo cuyo proceso se detuvo figura `failed` con `failure_code: timed_out` en un plazo de 20 minutos y su reserva se devuelve.
 
 El límite es de 5 solicitudes por minuto, más bajo que en el resto de la API. `429` también puede indicar que se agotó el cupo del plan.
 
@@ -52,7 +65,7 @@ curl "$BASE_URL/posts/content/jobs/$JOB_ID" \
   -H "x-user-token: $USER_TOKEN"
 ```
 
-`data.status` pasa de `pending` a `processing` y termina en `completed` o `failed`. Consulte cada 5 segundos, que es el intervalo que recomienda la referencia. Antes de reintentar, revise el motivo: cada reintento es un trabajo nuevo y se cobra otra vez.
+`data.status` pasa de `pending` a `processing` y termina en `completed` o `failed`. Consulte cada 5 segundos, que es el intervalo que recomienda la referencia. Antes de generar de nuevo, revise el motivo: un intento con una clave nueva es otro trabajo y tiene su propio costo.
 
 Si termina en `failed`, el motivo estable está en `data.failure_code`, un catálogo cerrado:
 

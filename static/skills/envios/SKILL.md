@@ -27,6 +27,10 @@ Requiere la skill `1platform-hub`. El código de error de Envíos viaja en `data
    `POST /api/v1/businesses/{businessId}/deliveries/{deliveryId}/quote`, y al despachar envíe `expected_quoted_at`
    con el `quote.quoted_at` que vio. Despachar con mensajería pide un envío real: sólo con confirmación del
    desarrollador.
+   Después de un error o corte al despachar, lea el envío antes de reintentar. Con `dispatch_in_doubt: true` no
+   vuelva a despachar: una persona comprueba si la mensajería lo tiene y, sólo si no, desde `dispatch_confirmable_at`
+   se envía `confirm_not_dispatched: true` con el `dispatch_attempt_ref` leído en `…/quote` o `…/return-to-draft`.
+   Ante `409` `dispatch_attempt_changed`, lea otra vez y compruebe el intento nuevo; no lo reintente automáticamente.
 4. Estado: `GET /api/v1/businesses/{businessId}/deliveries/{deliveryId}` (`getDelivery`) o
    `GET /api/v1/businesses/{businessId}/deliveries` (`listDeliveries`).
 5. Cobro del envío: `GET /api/v1/businesses/{businessId}/deliveries/options` (`getDeliveryOptions`) dice si el espacio

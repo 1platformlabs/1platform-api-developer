@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.258.0"
+    "version": "PRODv5.260.1"
   },
   "servers": [
     {
@@ -631,7 +631,7 @@
           "Keywords Content & Indexing"
         ],
         "summary": "Submit Content Generation Job",
-        "description": "Submit an async content generation job for a target keyword. Returns immediately with a job ID. Use `GET /content/jobs/{job_id}` to poll status. Requires AI and image provider keys configured in the App.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 20 req/min (AI-intensive)\n\n**Process (runs in background):**\n1. Generates title variations via One Platform AI\n2. Searches related content using search providers\n3. Produces structured article with headings and paragraphs\n4. Fetches relevant images from the configured image library\n5. Creates a URL-friendly slug\n6. Classifies content into provided categories\n\n**cURL example:**\n```bash\ncurl -X POST https://api.1platform.pro/api/v1/posts/content/ \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"x-user-token: $USER_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"keyword\": \"best running shoes\", \"lang\": \"en\", \"image_provider\": \"default\", \"categories\": [\"sports\"]}'\n```",
+        "description": "Submit an async content generation job for a target keyword. Returns immediately with a job ID. Use `GET /content/jobs/{job_id}` to poll status. Requires AI and image provider keys configured in the App.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 20 req/min (AI-intensive)\n\n**Process (runs in background):**\n1. Generates title variations via One Platform AI\n2. Searches related content using search providers\n3. Produces structured article with headings and paragraphs\n4. Fetches relevant images from the configured image library\n5. Creates a URL-friendly slug\n6. Classifies content into provided categories\n\n**Safe retries:** send `X-Idempotency-Key` (up to 64 characters, one per article). Repeating the request with the same key returns the same job, in its current status, and charges once. The same key with a different article is a `409`. A job whose process stopped is reported `failed` (`failure_code: timed_out`) within 20 minutes and its reservation is given back. After a job that failed, use a new key.\n\n**cURL example:**\n```bash\ncurl -X POST https://api.1platform.pro/api/v1/posts/content/ \\\n  -H \"Authorization: Bearer $APP_TOKEN\" \\\n  -H \"x-user-token: $USER_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"keyword\": \"best running shoes\", \"lang\": \"en\", \"image_provider\": \"default\", \"categories\": [\"sports\"]}'\n```",
         "operationId": "generateContent",
         "security": [
           {
@@ -721,6 +721,16 @@
               }
             }
           },
+          "400": {
+            "description": "`X-Idempotency-Key` is too long",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication failed — invalid or missing token",
             "content": {
@@ -764,6 +774,20 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "`X-Idempotency-Key` was already used for a different article",
+            "x-error-codes": [
+              "content_idempotency_key_reused"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
           },
           "422": {
             "description": "Request body validation failed",
@@ -29544,6 +29568,16 @@
               }
             }
           },
+          "400": {
+            "description": "The webhook address given in the conversation is not an allowed HTTPS address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing/invalid app token, or a missing/invalid `x-user-token` (required here: an agent is created for a user)",
             "content": {
@@ -38888,7 +38922,7 @@
           "Domains"
         ],
         "summary": "Initiate domain transfer",
-        "description": "Initiate the transfer of an existing domain to One Platform using an EPP/auth code.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min\n- **Currency:** the price is in USD and is debited in the currency of the balance at the platform's rate; `charged` says what was taken. Send `expected_charge` (from `balance_price`) to be answered 409 `DOMAIN_PRICE_CHANGED`, with nothing charged, if the price or the rate went up meanwhile.",
+        "description": "Initiate the transfer of an existing domain to One Platform using an EPP/auth code.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min\n- **One transfer at a time per domain:** 409 `DOMAIN_OPERATION_IN_PROGRESS` means that a transfer of the same domain is running, or that this one was charged and its result is still being confirmed. Do not send it again: the domain appears in the list or the charge is returned.\n- **Currency:** the price is in USD and is debited in the currency of the balance at the platform's rate; `charged` says what was taken. Send `expected_charge` (from `balance_price`) to be answered 409 `DOMAIN_PRICE_CHANGED`, with nothing charged, if the price or the rate went up meanwhile.",
         "operationId": "transferDomain",
         "security": [
           {
@@ -39014,9 +39048,10 @@
             }
           },
           "409": {
-            "description": "Domain not eligible, or the charge is above `expected_charge` (`DOMAIN_PRICE_CHANGED`; nothing is charged)",
+            "description": "Domain not eligible, a transfer of it running or still being confirmed (`DOMAIN_OPERATION_IN_PROGRESS`), or the charge is above `expected_charge` (`DOMAIN_PRICE_CHANGED`; nothing is charged)",
             "x-error-codes": [
-              "DOMAIN_PRICE_CHANGED"
+              "DOMAIN_PRICE_CHANGED",
+              "DOMAIN_OPERATION_IN_PROGRESS"
             ],
             "content": {
               "application/json": {
@@ -40070,7 +40105,7 @@
           "Domains"
         ],
         "summary": "Renew a domain",
-        "description": "Renew an existing domain for 1-10 years using your One Platform balance.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min\n- **One renewal at a time per domain:** a renewal sent while another one of the same domain is still running answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and nothing is charged for it.\n- **`Idempotency-Key` (optional):** repeating a key returns the renewal it already made (same `operation_id`) without charging again; while that renewal is still running it answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and a key already used for another domain answers 409 `DOMAIN_IDEMPOTENCY_KEY_REUSED`.\n- **Currency:** the price is in USD and is debited in the currency of the balance at the platform's rate; `charged` says what was taken. Send `expected_charge` (from `balance_price`) to be answered 409 `DOMAIN_PRICE_CHANGED`, with nothing charged, if the price or the rate went up meanwhile.",
+        "description": "Renew an existing domain for 1-10 years using your One Platform balance.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Rate limit:** 5 req/min\n- **One renewal at a time per domain:** a renewal sent while another one of the same domain is still running answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and nothing is charged for it. The same code answers a renewal that was charged and whose result is still being confirmed: do not send it again, the new expiry date appears on the domain or the charge is returned.\n- **`Idempotency-Key` (optional):** repeating a key returns the renewal it already made (same `operation_id`) without charging again; while that renewal is still running it answers 409 `DOMAIN_OPERATION_IN_PROGRESS`, and a key already used for another domain answers 409 `DOMAIN_IDEMPOTENCY_KEY_REUSED`.\n- **Currency:** the price is in USD and is debited in the currency of the balance at the platform's rate; `charged` says what was taken. Send `expected_charge` (from `balance_price`) to be answered 409 `DOMAIN_PRICE_CHANGED`, with nothing charged, if the price or the rate went up meanwhile.",
         "operationId": "renewDomain",
         "security": [
           {
@@ -40211,7 +40246,7 @@
             }
           },
           "409": {
-            "description": "Domain in invalid state, a renewal already in progress, a reused Idempotency-Key, or a charge above `expected_charge` (nothing is charged)",
+            "description": "Domain in invalid state, a renewal already in progress or still being confirmed, a reused Idempotency-Key, or a charge above `expected_charge` (nothing is charged)",
             "x-error-codes": [
               "DOMAIN_IS_EXTERNAL",
               "DOMAIN_OPERATION_IN_PROGRESS",
@@ -49044,7 +49079,7 @@
           "Deliveries"
         ],
         "summary": "Get what a delivery charges and leaves",
-        "description": "The shipping this delivery charges to the merchant's withdrawable balance, the cash its courier collects and what is left.\n\nThe shipping is charged when the shipment is dispatched, also if the recipient later refuses the parcel, and it is given back if the shipment is cancelled. The cash is credited after the delivery.\n\n`sufficient` says whether the balance covers the shipping; the balance itself is not returned. `applies` is `false` in a workspace that does not charge its shipments.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (any role on the business)",
+        "description": "The shipping this delivery charges to the merchant's withdrawable balance, the cash its courier collects and what is left.\n\nThe shipping is charged when the shipment is dispatched, also if the recipient later refuses the parcel, and it is given back if the shipment is cancelled. The cash is credited after the delivery.\n\n`sufficient` says whether the balance covers the shipping; the balance itself is not returned. `applies` is `false` in a workspace that does not charge its shipments, and for a shipment an online store creates and dispatches itself, which the store charges.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (any role on the business)",
         "operationId": "getDeliverySettlement",
         "security": [
           {
@@ -49580,7 +49615,7 @@
           "Deliveries"
         ],
         "summary": "Return a quoted delivery to draft",
-        "description": "Withdraw a persisted quote and return the shipment to `draft` so its address/package/fee/notes become editable again. Unblocks shipments whose dropoff cannot be re-quoted (e.g. missing the third address level a courier requires): `can_quote` stays false for them, so re-quoting is not an option, and `PATCH` only edits drafts — this is the named door back.\n\nThe quote itself is KEPT on the timeline, not discarded; quoting again from the resulting draft overwrites it. Refused with 409 if a dispatch attempt may still be in flight for this delivery.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (branch admin)\n- **Rate limit:** 80 req/min",
+        "description": "Withdraw a persisted quote and return the shipment to `draft` so its address/package/fee/notes become editable again. Unblocks shipments whose dropoff cannot be re-quoted (e.g. missing the third address level a courier requires): `can_quote` stays false for them, so re-quoting is not an option, and `PATCH` only edits drafts — this is the named door back.\n\nThe quote itself is KEPT on the timeline, not discarded; quoting again from the resulting draft overwrites it. While a dispatch is unconfirmed (`dispatch_in_doubt`) it answers 409 unless the body says `confirm_not_dispatched: true`.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (branch admin)\n- **Rate limit:** 80 req/min",
         "operationId": "returnDeliveryToDraft",
         "security": [
           {
@@ -49629,6 +49664,27 @@
             "description": "User JWT token"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DeliveryReturnToDraftRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              },
+              "example": {
+                "confirm_not_dispatched": true,
+                "dispatch_attempt_ref": "9f2c4e7ab1d05836c4f1e2a97b30d6c8"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Delivery returned to draft",
@@ -49720,14 +49776,19 @@
             }
           },
           "409": {
-            "description": "Not quoted, or a dispatch attempt may be in flight",
+            "description": "Not quoted, or a dispatch is unconfirmed (`delivery_invalid_state` with `data.reason`: `delivery_dispatch_unconfirmed` = confirm it with `confirm_not_dispatched`; `delivery_dispatch_in_progress` = too soon to confirm; `delivery_dispatch_kept` = the courier has it), or `dispatch_attempt_ref` is not the attempt in doubt any more (`dispatch_attempt_changed`: nothing was confirmed; read the delivery again)",
+            "x-error-codes": [
+              "delivery_invalid_state",
+              "dispatch_attempt_changed"
+            ],
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "x-error-code-location": "root_or_data"
           },
           "422": {
             "description": "Validation failed",
@@ -49932,7 +49993,7 @@
             }
           },
           "409": {
-            "description": "Not dispatchable from the current state, quote expired, the confirmed quote was superseded (`delivery_quote_superseded`), a dispatch in progress carries a different description or note (`delivery_invalid_state`), or the shipment collects cash and its quote offers no courier that collects (`delivery_cod_not_allowed`), or the shipping is charged to the balance and this business cannot be charged (`delivery_settlement_unavailable`, `delivery_settlement_store_conflict`)",
+            "description": "Not dispatchable from the current state, quote expired, the confirmed quote was superseded (`delivery_quote_superseded`), it was already sent to the courier and is not confirmed (`delivery_invalid_state` with `data.reason: delivery_dispatch_unconfirmed`: the courier is not called again; confirm with support, then request a new quote), or the shipment collects cash and its quote offers no courier that collects (`delivery_cod_not_allowed`), or the shipping is charged to the balance and this business cannot be charged (`delivery_settlement_unavailable`, `delivery_settlement_store_conflict`)",
             "x-error-codes": [
               "delivery_invalid_state",
               "delivery_quote_expired",
@@ -49976,7 +50037,7 @@
             }
           },
           "503": {
-            "description": "Feature disabled, no courier service configured, or the courier did not confirm (`delivery_dispatch_failed`). With `data.reason: delivery_dispatch_refused` every courier answered no and nothing was sent; without it the outcome is unknown: read the delivery (`dispatch_in_doubt`) before dispatching again.",
+            "description": "Feature disabled, no courier service configured, or the courier did not confirm (`delivery_dispatch_failed`). With `data.reason: delivery_dispatch_refused` every courier answered no and nothing was sent; without it the outcome is unknown: read the delivery (`dispatch_in_doubt`); dispatching or quoting again answers 409 until a person confirms it did not leave (`confirm_not_dispatched` on the quote).",
             "content": {
               "application/json": {
                 "schema": {
@@ -50583,7 +50644,7 @@
           "Deliveries"
         ],
         "summary": "Quote a delivery with a courier",
-        "description": "Ask the configured courier service for a price and ETA. The quote is PERSISTED server-side and is what a later `dispatch` confirms — the client never sends the price. Re-quoting overwrites the previous quote.\n\nRequires coordinates on both the pickup and the dropoff point. Answers 503 while no courier service is configured for the tenant.\n\n**Choosing the courier.** Send a body — even `{}` — and `quote.choice` lists every courier option for the route, each with its own price (computed the same way as `quote.amount`), and says which one was chosen. Name one with `courier_id` (from a previous list) to re-quote with it; `courier_mode` decides whether it ships with that one only (`explicit`) or tries it first (`preferred`). A `courier_id` that is no longer offered is not an error: the policy chooses and `choice_honored` is `false`. Without a body the quote is unchanged and `quote.choice` is null.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (branch admin)\n- **Rate limit:** 40 req/min",
+        "description": "Ask the configured courier service for a price and ETA. The quote is PERSISTED server-side and is what a later `dispatch` confirms — the client never sends the price. Re-quoting overwrites the previous quote.\n\nRequires coordinates on both the pickup and the dropoff point. Answers 503 while no courier service is configured for the tenant.\n\n**Choosing the courier.** Send a body — even `{}` — and `quote.choice` lists every courier option for the route, each with its own price (computed the same way as `quote.amount`), and says which one was chosen. Name one with `courier_id` (from a previous list) to re-quote with it; `courier_mode` decides whether it ships with that one only (`explicit`) or tries it first (`preferred`). A `courier_id` that is no longer offered is not an error: the policy chooses and `choice_honored` is `false`. Without a body the quote is unchanged and `quote.choice` is null.\n\n**After an unconfirmed dispatch** (`dispatch_in_doubt`) the courier may already have the parcel, so a new quote answers 409. Once a person has checked that it never left, send `confirm_not_dispatched: true` with the `dispatch_attempt_ref` that was read, so that no other attempt is confirmed.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>` (branch admin)\n- **Rate limit:** 40 req/min",
         "operationId": "quoteDelivery",
         "security": [
           {
@@ -50802,9 +50863,10 @@
             }
           },
           "409": {
-            "description": "Not quotable from the current state (`delivery_invalid_state`), or the shipment collects cash and no courier on the route can collect it (`delivery_cod_not_allowed`)",
+            "description": "Not quotable from the current state (`delivery_invalid_state`), a dispatch is unconfirmed (`delivery_invalid_state` with `data.reason`: `delivery_dispatch_unconfirmed` = confirm it with `confirm_not_dispatched`; `delivery_dispatch_in_progress` = too soon to confirm; `delivery_dispatch_kept` = the courier has it), or `dispatch_attempt_ref` is not the attempt in doubt any more (`dispatch_attempt_changed`: nothing was confirmed; read the delivery again), or the shipment collects cash and no courier on the route can collect it (`delivery_cod_not_allowed`)",
             "x-error-codes": [
               "delivery_invalid_state",
+              "dispatch_attempt_changed",
               "delivery_cod_not_allowed"
             ],
             "content": {
@@ -149096,8 +149158,8 @@
         "tags": [
           "User Authentication"
         ],
-        "summary": "Revoke the presented token (access or refresh)",
-        "description": "Marks the presented token's `jti` as revoked so it can no longer be used. Idempotent: repeat calls with the same token are no-ops.\n\n- **Auth:** App token + user token\n- **Rate limit:** 10/min",
+        "summary": "Close the session of the user token",
+        "description": "Ends the session the `x-user-token` belongs to: its access and refresh tokens stop working at once (`401`), and other devices stay signed in. The body is optional; `token` revokes one more token, together with its session when it belongs to the same user.\n\nA user token obtained with an API key has no session to close: it expires on its own, or revoke the key.\n\n- **Auth:** App token + user token\n- **Rate limit:** 10/min",
         "operationId": "logoutUser",
         "security": [
           {
@@ -149125,21 +149187,28 @@
           }
         ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RefreshPayload"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LogoutPayload"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
               },
               "example": {
-                "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.access.token"
+                "token": "<refresh token of the session to close>"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Token revoked",
+            "description": "Session closed",
             "content": {
               "application/json": {
                 "schema": {
@@ -252817,6 +252886,31 @@
                 "mock-c"
               ]
             ]
+          },
+          "confirm_not_dispatched": {
+            "type": "boolean",
+            "title": "Confirm Not Dispatched",
+            "description": "Send `true` when a person checked that the unconfirmed dispatch (`dispatch_in_doubt`) never reached the courier: the attempt is dropped, what it charged goes back to the balance once, and who confirmed it is recorded. Accepted from `dispatch_confirmable_at` on. Ignored when nothing is in doubt.",
+            "default": false,
+            "examples": [
+              false
+            ]
+          },
+          "dispatch_attempt_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispatch Attempt Ref",
+            "description": "The `dispatch_attempt_ref` read with the delivery the person checked, sent along with `confirm_not_dispatched`. If another attempt is in doubt by now, the answer is 409 `dispatch_attempt_changed` and nothing is confirmed or sent. Omitted (or `null`), whichever attempt is in doubt at that moment is confirmed. Ignored when nothing is in doubt.",
+            "examples": [
+              null
+            ]
           }
         },
         "additionalProperties": false,
@@ -253020,6 +253114,39 @@
         "additionalProperties": false,
         "type": "object",
         "title": "DeliveryRetryRequest"
+      },
+      "DeliveryReturnToDraftRequest": {
+        "properties": {
+          "confirm_not_dispatched": {
+            "type": "boolean",
+            "title": "Confirm Not Dispatched",
+            "description": "Send `true` when a person checked that the unconfirmed dispatch (`dispatch_in_doubt`) never reached the courier: the attempt is dropped, what it charged goes back to the balance once, and who confirmed it is recorded. Accepted from `dispatch_confirmable_at` on. Ignored when nothing is in doubt.",
+            "default": false,
+            "examples": [
+              true
+            ]
+          },
+          "dispatch_attempt_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispatch Attempt Ref",
+            "description": "The `dispatch_attempt_ref` read with the delivery the person checked, sent along with `confirm_not_dispatched`. If another attempt is in doubt by now, the answer is 409 `dispatch_attempt_changed` and nothing is confirmed or sent. Omitted (or `null`), whichever attempt is in doubt at that moment is confirmed. Ignored when nothing is in doubt.",
+            "examples": [
+              "9f2c4e7ab1d05836c4f1e2a97b30d6c8"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DeliveryReturnToDraftRequest",
+        "description": "``POST .../deliveries/{deliveryId}/return-to-draft`` — OPTIONAL body."
       },
       "DeliverySettlementResponse": {
         "properties": {
@@ -269287,6 +269414,25 @@
         ],
         "title": "ListingWrite",
         "description": "What the owner sends to create or replace a listing. The server derives the slugs."
+      },
+      "LogoutPayload": {
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token",
+            "description": "Another access or refresh token to revoke. The session of the `x-user-token` closes without it."
+          }
+        },
+        "type": "object",
+        "title": "LogoutPayload",
+        "description": "Optional request body for ``POST /auth/user/logout``."
       },
       "MPEventRequest": {
         "properties": {
@@ -298407,10 +298553,11 @@
             "type": "string",
             "enum": [
               "ok",
+              "creators",
               "unavailable"
             ],
             "title": "Status",
-            "description": "`unavailable` when the store's ledger could not be read for this period",
+            "description": "`creators`: several creators hold the balance, so the amounts are their total and not the store's own money. `unavailable`: the store's ledger could not be read for this period",
             "examples": [
               "ok"
             ]

@@ -110,6 +110,18 @@ curl -X PUT "https://api.1platform.pro/api/v1/social/media/uploads/$UPLOAD_ID/pa
   -H "Content-Type: application/octet-stream" --data-binary @parte-aa
 ```
 
+### Enviar las partes sin claves {#partes-directas}
+
+Con `"send_to":"storage"`, el paso 1 también devuelve `part_urls`: una dirección firmada por parte, con `part`, `bytes` y `url`. Cada parte se envía ahí con un `PUT` simple, sin los tokens, y el paso 3 comprueba cuáles llegaron enteras. Sirve cuando quien envía el archivo no debe tener sus claves, como un agente o el navegador de una persona, y para videos de cualquier tamaño.
+
+```bash
+curl -X PUT "$PART_URL" -T parte-aa
+```
+
+Cada dirección vale una hora (`part_urls_expire_at`), sólo para su parte y su tamaño exacto. Quien la tenga puede escribir esa parte: no la guarde ni la comparta. Si vence, cancele la subida e inicie otra.
+
+### Cancelar, reintentar y errores
+
 `DELETE /social/media/uploads/{upload_id}` cancela y devuelve el espacio reservado. Una subida sin terminar se descarta a las 24 horas, y cada persona puede tener 3 abiertas: iniciar otra descarta la más antigua. Ante un `503`, espere lo que indica `Retry-After` y repita. Un `409 social_upload_state` al completar trae en `data.missing` las partes que faltan; con `data.status` = `completing`, otra petición la está terminando: vuelva a consultar en unos segundos.
 
 ## Editar sin perder el formato {#editar}
@@ -234,4 +246,6 @@ Los errores llegan como `{"success": false, "data": {"code": "..."}, "msg": "...
 
 ## Con el servidor MCP
 
-El toolset `social` lee la configuración, los portafolios, las cuentas, las publicaciones, el calendario, los comentarios y la analítica, lee el [perfil de una página](#perfil-de-pagina), **crea y edita** un borrador (con su formato por red), lo **programa**, lo **mueve** y lo **cancela**. Publicar al instante, aprobar, responder comentarios, cambiar el perfil de una página y las operaciones de [otras secciones](#desde-otras-secciones) y [saldo y comentarios](#saldo-comentarios-perfiles) se hacen por REST.
+El toolset `social` lee la configuración, los portafolios, las cuentas, las publicaciones, el calendario, los comentarios y la analítica, lee el [perfil de una página](#perfil-de-pagina), **sube** imágenes y videos, **crea y edita** un borrador (con su formato por red), lo **programa**, lo **mueve** y lo **cancela**, y **cambia** ese perfil. Publicar al instante, aprobar, responder comentarios y las operaciones de [otras secciones](#desde-otras-secciones) y [saldo y comentarios](#saldo-comentarios-perfiles) se hacen por REST.
+
+Un video nunca viaja en los argumentos: `createSocialMediaUpload` devuelve las [direcciones firmadas](#partes-directas), el agente envía cada parte con su propio `curl` y `completeSocialMediaUpload` devuelve el `id` para `media_ids`. Un cliente que no puede hacer peticiones HTTP, como un chat sin terminal, sólo sube imágenes; el video se sube en el panel.

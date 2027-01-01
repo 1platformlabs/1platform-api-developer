@@ -5,6 +5,20 @@ All notable changes to the 1Platform API Developer Docs will be documented in th
 ## [Unreleased] — Videos y Shorts en YouTube
 
 - Redes sociales explica `network_options.youtube` (título, privacidad y las dos declaraciones), por qué un Short no se pide, `youtube_format`, `yt_privacy_actual`, el tope diario y la subida por partes de videos de más de 100 MB con sus errores. Prompt y skill al día.
+- Nueva opción `send_to: storage`: cada parte va directa a una dirección firmada, sin claves. El servidor MCP sube videos con ella (`createSocialMediaUpload`, `completeSocialMediaUpload`, `abortSocialMediaUpload`); la guía también dice ya que sube imágenes y cambia el perfil de una página.
+
+## [Unreleased] — Reintentos de contenido y despacho sin confirmar
+
+- Generar contenido explica los reintentos con `X-Idempotency-Key`, la reserva del saldo y el error `content_idempotency_key_reused`; corrige la nota que decía que la operación no era idempotente.
+- Envíos explica el despacho sin confirmar: `dispatch_in_doubt`, `dispatch_confirmable_at`, `dispatch_attempt_ref` y los `409`, entre ellos `dispatch_attempt_changed`. Prompt y skill de One Platform al día.
+- OpenAPI del Core refrescada a PRODv5.260.1.
+- OpenAPI de Atlas refrescada desde producción: 16 rutas de búsqueda y pedidos de libros, y los cambios de cuenta y control parental.
+
+## [Unreleased] — Contratos al día y dependencias
+
+- OpenAPI de Atlas con las 13 operaciones que faltaban; la del Core (PRODv5.258.0) ya llegó por #174 (#103).
+- `overrides` de pnpm para las dependencias transitivas con avisos, entre ellas `cross-spawn` (#132). De 37 avisos quedan 24, en tres paquetes (`domutils`, `css-what`, `html-minifier-terser`): subir `domutils` rompe el build, `css-what` se retiró junto con él (no se probó solo) y `html-minifier-terser` no tiene versión corregida.
+- Saldo y consumo explica los `status` de las tiendas (`creators`) y el crédito de bienvenida (1platform-api#1558, #1559).
 
 ## [Unreleased] — Cambiar el dominio de un sitio
 

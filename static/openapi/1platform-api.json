@@ -67333,7 +67333,7 @@
           "Social"
         ],
         "summary": "Social media configuration for the caller's workspace",
-        "description": "Whether the vertical is on for the caller's workspace, which networks are available to it, whether posts need approval, the workspace time zone, the caller's role (`is_admin`, `is_approver`) and the current price of one published post in the currency of the caller's balance. `price.amount` is `null` when no price is configured. The price charged is the one in force when the network confirms the post (`note: price_at_publish`). `price.by_network.x` is the per-post price of the microblogging network, which depends on whether the text carries a link (`amount` / `amount_with_link`); it is the price with the platform's client (a workspace with its own client is charged less). `null` there means that network is not priced. `article_drafts_enabled` says whether a draft can be generated from an agent's store article (`POST /social/posts/from-store-article`), and `source_drafts_enabled` whether a draft can be made from a studio piece, a site blog post or a sales offer (`POST /social/posts/from-studio-asset`, `/from-site-blog-post`, `/from-sales-offer`). `formats_enabled` says whether Reels and Stories can be chosen on the photo-and-video and the pages networks (`network_options.instagram|facebook.format`), and `format_rules` is the table a Reel or Story is validated against, per network and format: `media` (`one_video` = exactly one video, `one_media` = exactly one image or one video), `min_seconds`/`max_seconds` (only for a video whose duration is known) and `max_bytes` (videos only). `comment_leads_enabled` says whether a comment of the inbox can be turned into a Sales lead (`POST /social/comments/{id}/lead`).\n\nReadable with the vertical switched off (it then says `enabled: false`).\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 240/minute.",
+        "description": "Whether the vertical is on for the caller's workspace, which networks are available to it, whether posts need approval, the workspace time zone, the caller's role (`is_admin`, `is_approver`) and the current price of one published post in the currency of the caller's balance. `price.amount` is `null` when no price is configured. The price charged is the one in force when the network confirms the post (`note: price_at_publish`). `price.by_network.x` is the per-post price of the microblogging network, which depends on whether the text carries a link (`amount` / `amount_with_link`); it is the price with the platform's client (a workspace with its own client is charged less). `null` there means that network is not priced. `article_drafts_enabled` says whether a draft can be generated from an agent's store article (`POST /social/posts/from-store-article`), and `source_drafts_enabled` whether a draft can be made from a studio piece, a site blog post or a sales offer (`POST /social/posts/from-studio-asset`, `/from-site-blog-post`, `/from-sales-offer`). `formats_enabled` says whether Reels and Stories can be chosen on the photo-and-video and the pages networks (`network_options.instagram|facebook.format`), and `format_rules` is the table a Reel or Story is validated against, per network and format: `media` (`one_video` = exactly one video, `one_media` = exactly one image or one video), `min_seconds`/`max_seconds` (only for a video whose duration is known) and `max_bytes` (videos only). `comment_leads_enabled` says whether a comment of the inbox can be turned into a Sales lead (`POST /social/comments/{id}/lead`). `review_enabled` says whether the daily review of the accounts is on in this workspace (`GET /social/review`).\n\nReadable with the vertical switched off (it then says `enabled: false`).\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 240/minute.",
         "operationId": "getSocialConfig",
         "security": [
           {
@@ -67402,6 +67402,7 @@
                     "source_drafts_enabled": true,
                     "formats_enabled": true,
                     "comment_leads_enabled": true,
+                    "review_enabled": true,
                     "format_rules": {
                       "instagram": {
                         "reel": {
@@ -228694,6 +228695,754 @@
           "120/minute"
         ]
       }
+    },
+    "/api/v1/social/review": {
+      "get": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Review of the portfolio's social accounts",
+        "description": "For every site of the portfolio and every network it links: whether the account is connected, whether it is posting and whether the public front page links it properly. Reviewed once a day; this answers what is stored and calls no network.\n\n- `connected`: `ok`, `reconnect`, `not_connected`, `cannot_connect` (a personal profile, or a network that is not available), `unverified` (an account of that network has no site yet, so nobody can tell) or `unknown`.\n- `publishing`: `ok`, `quiet` (nothing in 14 days nor scheduled for the next 14), `unknown`, or `null` when it is not judged. `platform_only: true` = that network cannot be read, so only what was posted from here counts.\n- `linked`: `ok`, `missing`, `management_screen` (the link opens the page's management screen), `dead` (three days without a visitor being able to see it), `different` (another profile), `unverified` or `unknown`.\n- `unreadable: true` = today it could not be read, and the last good reading is shown.\n- `fix` is the last automatic correction, with the address before and after.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Portfolio:** `X-Social-Space` in a shared panel\n- **Rate limit:** 240/minute",
+        "operationId": "getSocialReview",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The review",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "checking": false,
+                    "checked_at": "2027-01-02T12:10:00+00:00",
+                    "open_problems": 1,
+                    "actions_enabled": true,
+                    "settings": {
+                      "auto_fix": true
+                    },
+                    "sites": [
+                      {
+                        "host": "example.com",
+                        "kind": "core",
+                        "website_id": "6ad3c0f0a1b2c3d4e5f60811",
+                        "unreadable": false,
+                        "networks": [
+                          {
+                            "network": "facebook",
+                            "account_id": "6ad3c0f0a1b2c3d4e5f60801",
+                            "account_name": "Example page",
+                            "chosen": false,
+                            "connected": "ok",
+                            "publishing": "quiet",
+                            "last_post_at": "2026-12-15T23:01:03+00:00",
+                            "platform_only": false,
+                            "linked": "ok",
+                            "link_url": "https://www.facebook.com/examplepage",
+                            "unreadable": false,
+                            "used": true,
+                            "task_id": "6ad3c0f0a1b2c3d4e5f60822"
+                          }
+                        ]
+                      }
+                    ],
+                    "accounts_without_site": [
+                      {
+                        "account_id": "6ad3c0f0a1b2c3d4e5f60802",
+                        "network": "youtube",
+                        "display_name": "Example channel",
+                        "username": "examplechannel",
+                        "ignored": false,
+                        "connected": "ok",
+                        "publishing": "ok",
+                        "last_post_at": "2027-01-01T18:00:00+00:00",
+                        "platform_only": false
+                      }
+                    ]
+                  },
+                  "msg": "Social review"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Unknown portfolio",
+            "x-error-codes": [
+              "social_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The review is switched off in this workspace",
+            "x-error-codes": [
+              "social_review_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "240/minute"
+        ]
+      }
+    },
+    "/api/v1/social/review/settings": {
+      "patch": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Change how the review works in this portfolio",
+        "description": "Only an administrator of the portfolio. The person who gets the tasks must have a role in it (any active user in a team workspace). With `auto_fix: false`, what would be corrected becomes a task.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Portfolio:** `X-Social-Space` in a shared panel\n- **Rate limit:** 80/minute",
+        "operationId": "updateSocialReviewSettings",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSettingsPatch"
+              },
+              "example": {
+                "auto_fix": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Settings",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "auto_fix": true
+                  },
+                  "msg": "Review settings updated"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an administrator of this portfolio, or the module is off for this user",
+            "x-error-codes": [
+              "social_admin_required",
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "404": {
+            "description": "Unknown portfolio",
+            "x-error-codes": [
+              "social_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The review is switched off in this workspace",
+            "x-error-codes": [
+              "social_review_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "That person cannot get tasks of this portfolio, or the body is not valid",
+            "x-error-codes": [
+              "social_review_assignee_not_eligible"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
+    },
+    "/api/v1/social/review/accounts/{account_id}": {
+      "put": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Say which site an account belongs to, or leave it out",
+        "description": "Only an administrator of the portfolio. Send exactly one of `host` or `ignored`. What a person decides wins over any automatic match and survives reconnecting the account.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Portfolio:** `X-Social-Space` in a shared panel\n- **Rate limit:** 80/minute",
+        "operationId": "setSocialReviewAccount",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "Identifier of an account of this portfolio.",
+              "examples": [
+                "6ad3c0f0a1b2c3d4e5f60801"
+              ],
+              "title": "Account Id"
+            },
+            "description": "Identifier of an account of this portfolio."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewAccountDecision"
+              },
+              "example": {
+                "host": "example.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The decision",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "account_id": "6ad3c0f0a1b2c3d4e5f60801",
+                    "host": "example.com",
+                    "ignored": false
+                  },
+                  "msg": "Account updated"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an administrator of this portfolio, or the module is off for this user",
+            "x-error-codes": [
+              "social_admin_required",
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "404": {
+            "description": "The account is not in this portfolio",
+            "x-error-codes": [
+              "social_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The review is off, or there is no room for more decisions",
+            "x-error-codes": [
+              "social_review_disabled",
+              "social_review_list_full"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The host is not a site of this portfolio, or the body is not valid",
+            "x-error-codes": [
+              "social_review_host_unknown"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
+    },
+    "/api/v1/social/review/sites/{host}/networks/{network}": {
+      "put": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Say whether a network a site links is in use",
+        "description": "Only an administrator of the portfolio. A network nobody uses leaves the review and its task closes.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Portfolio:** `X-Social-Space` in a shared panel\n- **Rate limit:** 80/minute",
+        "operationId": "setSocialReviewNetworkUse",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "host",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 253,
+              "description": "Host of a site of this portfolio.",
+              "examples": [
+                "example.com"
+              ],
+              "title": "Host"
+            },
+            "description": "Host of a site of this portfolio."
+          },
+          {
+            "name": "network",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "facebook",
+                "instagram",
+                "x",
+                "tiktok",
+                "youtube",
+                "linkedin"
+              ],
+              "type": "string",
+              "description": "The network.",
+              "examples": [
+                "tiktok"
+              ],
+              "title": "Network"
+            },
+            "description": "The network."
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewNetworkUse"
+              },
+              "example": {
+                "used": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The network",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "host": "example.com",
+                    "network": "tiktok",
+                    "used": false
+                  },
+                  "msg": "Network updated"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an administrator of this portfolio, or the module is off for this user",
+            "x-error-codes": [
+              "social_admin_required",
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "404": {
+            "description": "Unknown portfolio",
+            "x-error-codes": [
+              "social_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The review is off, or there is no room for more decisions",
+            "x-error-codes": [
+              "social_review_disabled",
+              "social_review_list_full"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The host is not a site of this portfolio, or the body is not valid",
+            "x-error-codes": [
+              "social_review_host_unknown"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
+    },
+    "/api/v1/social/review/run": {
+      "post": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Review the portfolio now",
+        "description": "Only an administrator of the portfolio. It starts in the background: read `GET /social/review` until `checking` is `false`. With one already running it answers the same.\n\n- **Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`\n- **Portfolio:** `X-Social-Space` in a shared panel\n- **Rate limit:** 6/hour per portfolio",
+        "operationId": "runSocialReview",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "It is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Runsocialreview"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "checking": true
+                  },
+                  "msg": "Review started"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an administrator of this portfolio, or the module is off for this user",
+            "x-error-codes": [
+              "social_admin_required",
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "404": {
+            "description": "Unknown portfolio",
+            "x-error-codes": [
+              "social_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The review is switched off in this workspace",
+            "x-error-codes": [
+              "social_review_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "This portfolio was reviewed several times in the last hour",
+            "x-error-codes": [
+              "social_review_too_many"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
     }
   },
   "components": {
@@ -339365,6 +340114,86 @@
           "text"
         ],
         "title": "XMeasureBody"
+      },
+      "ReviewAccountDecision": {
+        "properties": {
+          "host": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 253
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host",
+            "description": "Site of this portfolio the account belongs to; an explicit null returns to the automatic match."
+          },
+          "ignored": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored",
+            "description": "`true` leaves the account out of the review."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReviewAccountDecision",
+        "description": "Exactly one of the two."
+      },
+      "ReviewNetworkUse": {
+        "properties": {
+          "used": {
+            "type": "boolean",
+            "title": "Used",
+            "description": "`false` = the site links this network and nobody uses it: it leaves the review."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "used"
+        ],
+        "title": "ReviewNetworkUse"
+      },
+      "ReviewSettingsPatch": {
+        "properties": {
+          "auto_fix": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Fix",
+            "description": "Whether what has only one right answer is corrected without asking. Omit to keep it."
+          },
+          "assignee_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee User Id",
+            "description": "Member of the portfolio who gets the tasks; an explicit null gives them back to its owner."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReviewSettingsPatch"
       }
     },
     "securitySchemes": {

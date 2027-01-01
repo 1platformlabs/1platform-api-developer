@@ -2,6 +2,11 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Revisión de redes
+
+- Redes sociales explica la revisión diaria: los tres estados por red, qué se corrige solo y qué termina en tarea, las decisiones del portafolio, revisar ahora, límites y códigos. Prompt y skill al día.
+- OpenAPI del Core: se fusionaron sólo las cinco rutas de `/social/review`, sus tres esquemas y `review_enabled` de `GET /social/config`.
+
 ## [Unreleased] — Reintentos de contenido y despacho sin confirmar
 
 - Generar contenido explica los reintentos con `X-Idempotency-Key`, la reserva del saldo y el error `content_idempotency_key_reused`; corrige la nota que decía que la operación no era idempotente.

@@ -134,6 +134,63 @@ Todo se valida antes del primer cambio, pero la red guarda cada campo por separa
 - `profile` es el perfil leído después del cambio, o `null` si no se pudo leer.
 - Vuelva a enviar sólo los campos que fallaron.
 
+## Revisión {#revision}
+
+Cada día, la plataforma revisa cada sitio y cada cuenta de su portafolio y responde tres preguntas por red: si está **conectada**, si está **publicando** y si el sitio la **enlaza** bien. Lo que tiene una sola respuesta correcta se corrige solo. Lo demás queda como una tarea.
+
+**Nace apagada.** La enciende el equipo de la plataforma en cada espacio de trabajo: `review_enabled` de `GET /social/config` dice si está disponible; apagada, las cinco operaciones responden `409` `social_review_disabled`. Puede estar encendida sólo para mirar: con `actions_enabled: false` en `GET /social/review` no se corrige nada ni se abren tareas.
+
+No publica, no crea cuentas y no inicia sesión por usted.
+
+### Los tres estados {#estados-de-revision}
+
+`GET /social/review` devuelve lo guardado de la última revisión, sin consultar a ninguna red. Todos los miembros del portafolio pueden leerlo.
+
+| Pregunta | Campo | Valores |
+|---|---|---|
+| ¿Está conectada? | `connected` | `ok`; `reconnect`; `not_connected`; `cannot_connect` (un perfil personal o una red no disponible); `unverified` (queda una cuenta de esa red sin sitio asignado); `unknown` |
+| ¿Está publicando? | `publishing` | `ok`; `quiet` (nada en los últimos 14 días ni programado para los próximos 14); `unknown`; `null` si no se juzga |
+| ¿El sitio la enlaza? | `linked` | `ok`; `missing` (falta); `management_screen` (lleva a la pantalla de administración de la página); `dead` (tres días sin que un visitante pueda verla); `different` (otro perfil); `unverified`; `unknown` |
+
+- `x`, `tiktok` y `linkedin` no se leen: con `platform_only: true` sólo cuenta lo publicado desde la plataforma.
+- `linked` se juzga por la portada pública del sitio, como la ve un visitante.
+- `unreadable: true` significa que hoy no se pudo leer y se muestra la última lectura buena. `unknown` significa que no se pudo comprobar. Sobre lo que no se comprobó no se afirma nada.
+- `accounts_without_site` trae las cuentas que no se pudieron asignar a un sitio.
+
+### Qué se corrige solo y qué termina en tarea {#correcciones-y-tareas}
+
+Se corrige solo, y sólo en sitios publicados con One Platform:
+
+- Un enlace que falta, cuando ya se sabe qué cuenta es de ese sitio.
+- Un enlace que lleva a la pantalla de administración o arrastra parámetros de seguimiento conocidos (como `utm_*`, `si` o `igsh`), al **mismo** perfil. Los demás parámetros no se tocan.
+
+Además, si una página de `facebook` no dice cuál es su sitio web y el sitio es suyo, se le agrega.
+
+Cada corrección se intenta **una sola vez**. Nunca reemplaza un enlace a otro perfil ni borra uno, y si una persona la deshace, no se repite. `fix` muestra la última, con la dirección de antes y la de después. Con `auto_fix: false`, lo que se habría corregido pasa a una tarea.
+
+Todo lo demás, y cualquier arreglo en un sitio que no se publica con One Platform, queda como **una tarea por problema**, con los pasos. `task_id` la identifica. La tarea se cierra sola cuando el problema se comprueba resuelto. Se abren hasta 3 nuevas por día y portafolio. Con Tareas apagado en el espacio, llega una notificación.
+
+### Lo que usted decide {#decisiones-de-revision}
+
+Sólo un administrador del portafolio puede cambiar algo.
+
+- **A qué sitio pertenece una cuenta:** `PUT /social/review/accounts/{account_id}` con `{"host": "example.com"}`. Con `{"host": null}` vuelve a la asignación automática.
+- **Dejar de revisar una cuenta:** la misma operación con `{"ignored": true}`. Envíe `host` o `ignored`, nunca los dos.
+- **No usamos esta red:** `PUT /social/review/sites/{host}/networks/{network}` con `{"used": false}`. Sale de la revisión y su tarea se cierra.
+- **Ajustes:** `PATCH /social/review/settings` con `auto_fix` y `assignee_user_id`, la persona del portafolio que recibe las tareas.
+
+### Revisar ahora {#revisar-ahora}
+
+`POST /social/review/run` responde `202` y revisa en segundo plano. Consulte `GET /social/review` hasta que `checking` sea `false`. Si ya hay una revisión en curso, responde igual.
+
+```bash
+curl -X POST "$API_URL/api/v1/social/review/run" \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  -H "x-user-token: $USER_TOKEN"
+```
+
+Admite 6 pedidos por hora y portafolio; pasado ese número responde `429` `social_review_too_many`. Las lecturas admiten 240 por minuto y los cambios, 80.
+
 ## Operaciones
 
 | Operación | Para qué |
@@ -154,6 +211,8 @@ Todo se valida antes del primer cambio, pero la red guarda cada campo por separa
 | `POST /social/targets/{target_id}/resolve` · `POST /social/targets/{target_id}/reassign-payer` | Resolver un destino en duda o pagar uno retenido |
 | `GET /social/comments` · `POST /social/comments/{comment_id}/reply` · `PATCH /social/comments/{comment_id}` | Bandeja de comentarios |
 | `GET /social/analytics` · `GET /social/reports` | Métricas de una cuenta y reporte en PDF o CSV |
+| `GET /social/review` · `POST /social/review/run` | Leer la [revisión](#revision) y lanzarla ahora |
+| `PATCH /social/review/settings` · `PUT /social/review/accounts/{account_id}` · `PUT /social/review/sites/{host}/networks/{network}` | Ajustes y decisiones de la revisión |
 
 Todas las operaciones: [Referencia de API → Social](/api-reference/1platform-api#tag/social).
 
@@ -175,7 +234,16 @@ Los errores llegan como `{"success": false, "data": {"code": "..."}, "msg": "...
 | `social_still_processing` | 409 | La red todavía procesa el destino |
 | `social_page_profile_unavailable` | 409 | La cuenta no es una página con perfil editable |
 | `social_permission_missing` | 409 | Falta un permiso de la página: un administrador debe volver a conectarla |
+| `social_review_disabled` | 409 | La revisión está apagada en el espacio |
+| `social_review_list_full` | 409 | El portafolio no admite más decisiones guardadas (en cualquiera de los dos `PUT`) |
+| `social_review_too_many` | 429 | El portafolio pidió demasiadas revisiones en la última hora |
+| `social_review_host_unknown` | 422 | El host no es un sitio del portafolio |
+| `social_review_assignee_not_eligible` | 422 | Esa persona no puede recibir las tareas del portafolio |
+| `social_admin_required` | 403 | Sólo un administrador del portafolio puede cambiarlo |
+| `social_not_found` | 404 | El portafolio o la cuenta no existen para quien llama |
 
 ## Con el servidor MCP
 
 El toolset `social` lee la configuración, los portafolios, las cuentas, las publicaciones, el calendario, los comentarios y la analítica, lee el [perfil de una página](#perfil-de-pagina), **crea y edita** un borrador (con su formato por red), lo **programa**, lo **mueve** y lo **cancela**. Publicar al instante, aprobar, responder comentarios, cambiar el perfil de una página y las operaciones de [otras secciones](#desde-otras-secciones) y [saldo y comentarios](#saldo-comentarios-perfiles) se hacen por REST.
+
+El mismo toolset lee la [revisión](#revision), la lanza y guarda sus ajustes y decisiones.

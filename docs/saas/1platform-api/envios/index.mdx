@@ -25,10 +25,40 @@ import PromptParaAgente from '@site/src/components/PromptParaAgente';
    - `provider`: la cancelación se pide primero a la mensajería y sólo después se aplica aquí; si la mensajería la rechaza, el envío **no** se cancela y recibe `503`.
    - `manual_request`: la mensajería no ofrece cancelación por API. Para un envío ya despachado, la llamada responde `200` con el envío **sin cambios** y una solicitud `cancel_request` pendiente, que atiende el equipo de la plataforma; el resultado llega al envío. Repetir la llamada mientras está pendiente devuelve la misma solicitud. Puede enviar un `reason` opcional.
 
-   Un envío con mensajería que puede estar saliendo en ese momento (`cancel_blocked_reason: courier_cancellation_unavailable`) responde `503`: reintente cuando ya figure como despachado. Un envío `delivered`, `failed` o `cancelled` responde `409`.
+   Un envío con mensajería que puede estar saliendo en ese momento (`cancel_blocked_reason: courier_cancellation_unavailable`) responde `503`: reintente cuando ya figure como despachado. Si quedó con `dispatch_in_doubt: true`, resuelva antes el [despacho sin confirmar](#despacho-sin-confirmar). Un envío `delivered`, `failed` o `cancelled` responde `409`.
 5. Para el destinatario existe un **rastreo público**: `GET /deliveries/tracking/{handle}` no lleva credenciales. El `handle` viene en el envío (`tracking_handle`) y es una derivación firmada, no el número de guía. La respuesta muestra sólo lo que el destinatario puede ver: estado, línea de tiempo, nombre del comercio y nombre de pila del destinatario, sin dirección, teléfono, coordenadas ni precio. Un `handle` inválido y un envío inexistente responden el mismo `404`. Cuando el envío termina, la respuesta trae `expires_at` (por defecto, 7 días después de terminar); el enlace sigue funcionando hasta ese momento y después responde `410` `tracking_expired`.
 
 Estados: `draft`, `quoted`, `dispatched`, `picked_up`, `delivered`, `failed`, `cancelled`. El campo `fee` es una referencia informativa y no genera ningún cobro; el costo de la mensajería se cobra aparte, sólo en los espacios de trabajo que se describen en [Cobro del envío y abono de lo cobrado](#cobro-del-envio). En Envíos, el código de error viaja dentro de `data` (`data.code`), no en la raíz de la respuesta.
+
+## Despacho sin confirmar {#despacho-sin-confirmar}
+
+Si la llamada a la mensajería se corta o no deja un resultado claro, el envío puede quedar en `quoted` con `dispatch_in_doubt: true`: la mensajería puede tener el paquete. **No vuelva a despachar.** Después de cualquier error o corte en `…/dispatch`, lea el envío con `getDelivery` antes de reintentar:
+
+| Lo que lee | Qué hacer |
+|---|---|
+| `status: dispatched` o posterior | El despacho salió. No reintente. |
+| `status: quoted` y `dispatch_in_doubt: false` | No quedó un intento en duda: puede corregir lo que indique el error y despachar de nuevo. |
+| `dispatch_in_doubt: true` | Compruebe con soporte si la mensajería tiene el envío. No lo confirme antes de `dispatch_confirmable_at` (5 minutos después del intento). |
+
+`dispatch_attempt_ref` identifica el intento en duda; cambia con cada intento y es `null` cuando no hay duda, igual que `dispatch_confirmable_at`. **Sólo** cuando una persona comprobó que el envío nunca llegó a la mensajería, confírmelo en el cuerpo de `…/quote` (para cotizar de nuevo) o de `…/return-to-draft`:
+
+```json
+{
+  "confirm_not_dispatched": true,
+  "dispatch_attempt_ref": "9f2c4e7ab1d05836c4f1e2a97b30d6c8"
+}
+```
+
+Envíe la marca que leyó junto con lo que esa persona revisó. El campo es opcional, pero sin él se confirma el intento que esté en duda en ese momento, aunque nadie lo haya comprobado. La confirmación queda registrada y, si el envío se cobró, el monto vuelve al saldo una sola vez.
+
+| `409` | Cuándo sale | Qué hacer |
+|---|---|---|
+| `data.code: "dispatch_attempt_changed"` | El intento en duda ya no es el de la marca enviada. No se confirmó ni se envió nada | Lea el envío otra vez y compruebe el intento nuevo. Repita la confirmación sólo con la marca nueva y después de esa comprobación; no la reintente automáticamente. |
+| `data.reason: "delivery_dispatch_unconfirmed"` | Se intentó despachar, cotizar o volver a `draft` con un intento en duda y sin confirmación | Siga los pasos de arriba. |
+| `data.reason: "delivery_dispatch_in_progress"` | Confirmó antes de `dispatch_confirmable_at` | Espere a esa hora, vuelva a leer el envío y confirme si sigue en duda. |
+| `data.reason: "delivery_dispatch_kept"` | Soporte ya comprobó que la mensajería tiene el envío | No insista. Si necesita enviar otra cosa, cree otro envío. |
+
+Las tres filas con `data.reason` llevan `data.code: "delivery_invalid_state"`.
 
 ## Pago contra entrega
 

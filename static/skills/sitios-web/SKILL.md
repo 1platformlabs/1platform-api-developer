@@ -26,6 +26,7 @@ Requiere la skill `1platform-hub`.
    `GET /api/v1/provisioning/tenants/{job_id}` informa su avance.
 4. Generar contenido tiene costo en el saldo: `POST /api/v1/posts/content/` sólo con confirmación del desarrollador;
    el resultado se consulta con `GET /api/v1/posts/content/jobs/{job_id}`.
+   Envíe `X-Idempotency-Key` (una por artículo) y repita con la misma clave si la llamada se corta; `409` `content_idempotency_key_reused` significa que la clave ya nombró otro artículo.
 
 5. Sitios de contenido (blog o directorio) servidos por la plataforma: `createSelfServiceBlog` (`POST /api/v1/users/websites/blogs`) los crea y los publica;
    `getWebsiteBlogProvisioning` lee la conexión del dominio y `checkWebsiteBlogProvisioning` la revisa. Si pide `delegate_nameservers` y el dominio

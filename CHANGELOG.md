@@ -2,6 +2,12 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Reintentos de contenido y despacho sin confirmar
+
+- Generar contenido explica los reintentos con `X-Idempotency-Key`, la reserva del saldo y el error `content_idempotency_key_reused`; corrige la nota que decía que la operación no era idempotente.
+- Envíos explica el despacho sin confirmar: `dispatch_in_doubt`, `dispatch_confirmable_at`, `dispatch_attempt_ref` y los `409`, entre ellos `dispatch_attempt_changed`. Prompt y skill de One Platform al día.
+- OpenAPI del Core refrescada a PRODv5.260.1.
+
 ## [Unreleased] — Contratos al día y dependencias
 
 - OpenAPI de Atlas con las 13 operaciones que faltaban; la del Core (PRODv5.258.0) ya llegó por #174 (#103).

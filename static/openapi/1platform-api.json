@@ -7,7 +7,7 @@
       "name": "One Platform Support",
       "email": "support@1platform.pro"
     },
-    "version": "PRODv5.260.1"
+    "version": "PRODv5.263.1"
   },
   "servers": [
     {
@@ -68560,7 +68560,7 @@
           "Social"
         ],
         "summary": "Disconnect an account",
-        "description": "Disconnects the account: its scheduled posts are cancelled without charge and their authors notified. The stored token is deleted by a background process. For the video network the access is also withdrawn in the person's network account, unless the same channel is connected again, and the comments and metrics read from the channel are deleted; the posts stay in the history. On the other networks nothing is revoked: the grant stays visible in the network account until the person removes it. An account with posts being published or in doubt answers `social_account_busy`. Workspace administrators only; allowed with the vertical off. Rate limit: 20/minute.",
+        "description": "Disconnects the account: its scheduled posts are cancelled without charge and their authors notified. The stored token is deleted by a background process. For the video network the access is also withdrawn in the person's network account, unless the same channel is connected again, and the comments and metrics read from the channel are deleted; the posts stay in the history. On the other networks nothing is revoked: the grant stays visible in the network account until the person removes it. An account with posts being published or in doubt answers `social_account_busy`. Workspace administrators only; allowed with the vertical off. Rate limit: 80/minute.",
         "operationId": "disconnectSocialAccount",
         "security": [
           {
@@ -68998,7 +68998,7 @@
           "Social"
         ],
         "summary": "Upload an image or a video for a post",
-        "description": "`multipart/form-data` with one `file` part. The type is decided from the file's BYTES, never from its name or declared type: JPEG, PNG, WEBP and GIF images; MP4 and QuickTime video. Anything else answers 422 `social_media_type`. When the workspace can publish on Instagram, which only takes JPEG, a WEBP or PNG image is stored as JPEG (longest side 2048 px, transparency over white) and a multi-picture JPEG (what many phones save) as its first picture alone, untouched: the answer's `content_type` and `bytes` are the stored file's. Size caps by family (413 `social_media_too_large`), and a storage quota per workspace reserved before storing (429 `social_media_quota`). The file is kept private; media no post uses is deleted after 7 days.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 80/minute.",
+        "description": "`multipart/form-data` with one `file` part. The type is decided from the file's BYTES, never from its name or declared type: JPEG, PNG, WEBP and GIF images; MP4 and QuickTime video. Anything else answers 422 `social_media_type`. When the workspace can publish on Instagram, which only takes JPEG, a WEBP or PNG image is stored as JPEG (longest side 2048 px, transparency over white) and a multi-picture JPEG (what many phones save) as its first picture alone, untouched: the answer's `content_type` and `bytes` are the stored file's. Size caps by family (413 `social_media_too_large`), and a storage quota per workspace reserved before storing (429 `social_media_quota`). The file is kept private; media no post uses is deleted after 7 days. A request is limited to 100 MB on its way here: a larger video goes in parts (`POST /social/media/uploads`). The answer carries the `width` and `height` as the file is SHOWN and, for a video, `youtube_format`: `short` (square or vertical, up to 3 minutes), `video`, or `unknown` when a measure could not be read. It informs; YouTube decides.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 80/minute.",
         "operationId": "uploadSocialMedia",
         "security": [
           {
@@ -69047,7 +69047,9 @@
                     "id": "6710aa000000000000000e01",
                     "kind": "image",
                     "content_type": "image/png",
-                    "bytes": 482113
+                    "bytes": 482113,
+                    "width": 1080,
+                    "height": 1080
                   },
                   "msg": "Media uploaded"
                 }
@@ -69146,6 +69148,690 @@
               "social_disabled",
               "social_provider_error",
               "social_storage_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
+    },
+    "/api/v1/social/media/uploads": {
+      "post": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Start uploading a large video in parts",
+        "description": "For a video over 100 MB (the limit of a single request) and up to the workspace's cap (413 `social_media_too_large`, `data.max_bytes`). Reserves the storage quota (429 `social_media_quota`) and answers how to cut the file: `parts` parts of `part_bytes`, the last one with the rest. Send each with `PUT /social/media/uploads/{upload_id}/parts/{part}` and finish with `POST /social/media/uploads/{upload_id}/complete`. Only videos. An upload nobody finishes is discarded after 24 hours; a person may keep 3 open, and starting another discards the oldest.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 80/minute.",
+        "operationId": "createSocialMediaUpload",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialMediaUploadCreate"
+              },
+              "example": {
+                "filename": "tour.mp4",
+                "bytes": 157286400
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Upload started",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "upload_id": "6710aa000000000000000e02",
+                    "part_bytes": 33554432,
+                    "parts": 5,
+                    "expires_at": "2026-12-30T15:00:00.000Z"
+                  },
+                  "msg": "Upload started"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not found in the caller's workspace",
+            "x-error-codes": [
+              "social_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "413": {
+            "description": "The video is larger than the workspace allows",
+            "x-error-codes": [
+              "social_media_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The body is not valid",
+            "x-error-codes": [
+              "social_validation"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit, or the workspace media storage is full",
+            "x-error-codes": [
+              "social_quota",
+              "social_media_quota"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "500": {
+            "description": "Unexpected error",
+            "x-error-codes": [
+              "social_error"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "503": {
+            "description": "The vertical is off, or the file could not be stored right now (`Retry-After` says when to try again)",
+            "x-error-codes": [
+              "social_disabled",
+              "social_provider_error",
+              "social_storage_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
+    },
+    "/api/v1/social/media/uploads/{upload_id}/parts/{part}": {
+      "put": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Send one part of a video",
+        "description": "The raw bytes of one part (`application/octet-stream`), numbered from 1. Its size is exact: `part_bytes`, and the rest in the last one; anything else is 422 `social_upload_part` (`data.expected_bytes`) and is not stored. Sending a part again replaces it, so a part that failed can simply be repeated.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 480/minute.",
+        "operationId": "putSocialMediaUploadPart",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "description": "`upload_id` of `POST /social/media/uploads`",
+              "title": "Upload Id"
+            },
+            "description": "`upload_id` of `POST /social/media/uploads`"
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "description": "Part number, from 1",
+              "title": "Part"
+            },
+            "description": "Part number, from 1"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Part stored",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "part": 1,
+                    "received": 1,
+                    "of": 5
+                  },
+                  "msg": "Part stored"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not an upload of the caller in this workspace, or it already ended",
+            "x-error-codes": [
+              "social_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The upload cannot do that now (`data.status`; `completing` = another request is finishing it, ask again in a few seconds). On `complete`, `data.missing` lists the parts still to send",
+            "x-error-codes": [
+              "social_invalid_state",
+              "social_upload_state"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "The part does not exist or does not have its exact size",
+            "x-error-codes": [
+              "social_validation",
+              "social_upload_part"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "x-error-codes": [
+              "social_error"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "503": {
+            "description": "The vertical is off, or the file could not be stored right now (`Retry-After` says when to try again)",
+            "x-error-codes": [
+              "social_disabled",
+              "social_provider_error",
+              "social_storage_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              },
+              "example": "<bytes of the part>"
+            }
+          }
+        },
+        "x-rate-limit": [
+          "480/minute"
+        ]
+      }
+    },
+    "/api/v1/social/media/uploads/{upload_id}/complete": {
+      "post": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Finish a video uploaded in parts",
+        "description": "Joins the parts, checks from its BYTES that it is an MP4 or QuickTime video (422 `social_media_type`, and the upload is discarded) and answers the same as `POST /social/media`; the media's `id` is the `upload_id`. Repeating it answers the same media. After a 503 the upload is still there: ask again.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 80/minute.",
+        "operationId": "completeSocialMediaUpload",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "description": "`upload_id` of `POST /social/media/uploads`",
+              "title": "Upload Id"
+            },
+            "description": "`upload_id` of `POST /social/media/uploads`"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Media stored",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": "6710aa000000000000000e02",
+                    "kind": "video",
+                    "content_type": "video/mp4",
+                    "bytes": 157286400,
+                    "duration_sec": 62.5,
+                    "width": 1080,
+                    "height": 1920,
+                    "youtube_format": "short"
+                  },
+                  "msg": "Media uploaded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not an upload of the caller in this workspace, or it already ended",
+            "x-error-codes": [
+              "social_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The upload cannot do that now (`data.status`; `completing` = another request is finishing it, ask again in a few seconds). On `complete`, `data.missing` lists the parts still to send",
+            "x-error-codes": [
+              "social_invalid_state",
+              "social_upload_state"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Not a supported video",
+            "x-error-codes": [
+              "social_validation",
+              "social_media_type"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "x-error-codes": [
+              "social_error"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "503": {
+            "description": "The vertical is off, or the file could not be stored right now (`Retry-After` says when to try again)",
+            "x-error-codes": [
+              "social_disabled",
+              "social_provider_error",
+              "social_storage_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          }
+        },
+        "x-rate-limit": [
+          "80/minute"
+        ]
+      }
+    },
+    "/api/v1/social/media/uploads/{upload_id}": {
+      "delete": {
+        "tags": [
+          "Social"
+        ],
+        "summary": "Cancel a video being uploaded in parts",
+        "description": "Discards the parts and gives the storage quota back. An upload that is not there any more answers the same (`aborted: true`); one that is being finished answers 409 `social_upload_state`. It never deletes a media already delivered.\n\n**Auth:** `Authorization: Bearer <app_token>` + `x-user-token: <user_token>`. Rate limit: 80/minute.",
+        "operationId": "abortSocialMediaUpload",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "description": "`upload_id` of `POST /social/media/uploads`",
+              "title": "Upload Id"
+            },
+            "description": "`upload_id` of `POST /social/media/uploads`"
+          },
+          {
+            "name": "x-user-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "User JWT token",
+              "title": "X-User-Token"
+            },
+            "description": "User JWT token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upload cancelled",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "aborted": true
+                  },
+                  "msg": "Upload cancelled"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This module is not available to the caller — switched off for the workspace, or not granted to this account (`data.code`).",
+            "x-error-codes": [
+              "module_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "data"
+          },
+          "404": {
+            "description": "Not an upload of the caller in this workspace, or it already ended",
+            "x-error-codes": [
+              "social_not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "409": {
+            "description": "The upload cannot do that now (`data.status`; `completing` = another request is finishing it, ask again in a few seconds). On `complete`, `data.missing` lists the parts still to send",
+            "x-error-codes": [
+              "social_invalid_state",
+              "social_upload_state"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "x-error-code-location": "root_or_data"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "x-error-codes": [
+              "social_error"
             ],
             "content": {
               "application/json": {
@@ -69266,6 +69952,8 @@
                         "kind": "image",
                         "content_type": "image/png",
                         "bytes": 1024,
+                        "width": 1080,
+                        "height": 1080,
                         "url": "https://media.example.test/preview?signature=fictitious"
                       }
                     ],
@@ -69380,7 +70068,7 @@
               "social_media_unsupported",
               "social_content_required",
               "social_title_required",
-              "social_yt_public_unavailable",
+              "social_yt_text_invalid",
               "social_tiktok_branded_private",
               "social_accounts_required",
               "social_format_media",
@@ -69601,6 +70289,8 @@
                             "kind": "image",
                             "content_type": "image/png",
                             "bytes": 1024,
+                            "width": 1080,
+                            "height": 1080,
                             "url": "https://media.example.test/preview?signature=fictitious"
                           }
                         ],
@@ -69804,6 +70494,8 @@
                           "kind": "image",
                           "content_type": "image/png",
                           "bytes": 1024,
+                          "width": 1080,
+                          "height": 1080,
                           "url": "https://media.example.test/preview?signature=fictitious"
                         }
                       ],
@@ -69873,6 +70565,8 @@
                           "kind": "image",
                           "content_type": "image/png",
                           "bytes": 1024,
+                          "width": 1080,
+                          "height": 1080,
                           "url": "https://media.example.test/preview?signature=fictitious"
                         }
                       ],
@@ -70078,6 +70772,8 @@
                           "kind": "image",
                           "content_type": "image/png",
                           "bytes": 1024,
+                          "width": 1080,
+                          "height": 1080,
                           "url": "https://media.example.test/preview?signature=fictitious"
                         }
                       ],
@@ -70135,6 +70831,8 @@
                           "kind": "image",
                           "content_type": "image/png",
                           "bytes": 1024,
+                          "width": 1080,
+                          "height": 1080,
                           "url": "https://media.example.test/preview?signature=fictitious"
                         }
                       ],
@@ -70353,6 +71051,8 @@
                           "kind": "image",
                           "content_type": "image/png",
                           "bytes": 1024,
+                          "width": 1080,
+                          "height": 1080,
                           "url": "https://media.example.test/preview?signature=fictitious"
                         }
                       ],
@@ -70410,6 +71110,8 @@
                           "kind": "image",
                           "content_type": "image/png",
                           "bytes": 1024,
+                          "width": 1080,
+                          "height": 1080,
                           "url": "https://media.example.test/preview?signature=fictitious"
                         }
                       ],
@@ -70623,6 +71325,8 @@
                           "kind": "image",
                           "content_type": "image/png",
                           "bytes": 1024,
+                          "width": 1080,
+                          "height": 1080,
                           "url": "https://media.example.test/preview?signature=fictitious"
                         }
                       ],
@@ -70680,6 +71384,8 @@
                           "kind": "image",
                           "content_type": "image/png",
                           "bytes": 1024,
+                          "width": 1080,
+                          "height": 1080,
                           "url": "https://media.example.test/preview?signature=fictitious"
                         }
                       ],
@@ -70887,6 +71593,8 @@
                         "kind": "image",
                         "content_type": "image/png",
                         "bytes": 1024,
+                        "width": 1080,
+                        "height": 1080,
                         "url": "https://media.example.test/preview?signature=fictitious"
                       }
                     ],
@@ -71094,6 +71802,8 @@
                         "kind": "image",
                         "content_type": "image/png",
                         "bytes": 1024,
+                        "width": 1080,
+                        "height": 1080,
                         "url": "https://media.example.test/preview?signature=fictitious"
                       }
                     ],
@@ -71218,7 +71928,7 @@
               "social_media_unsupported",
               "social_content_required",
               "social_title_required",
-              "social_yt_public_unavailable",
+              "social_yt_text_invalid",
               "social_tiktok_branded_private",
               "social_accounts_required",
               "social_format_media",
@@ -71521,6 +72231,8 @@
                         "kind": "image",
                         "content_type": "image/png",
                         "bytes": 1024,
+                        "width": 1080,
+                        "height": 1080,
                         "url": "https://media.example.test/preview?signature=fictitious"
                       }
                     ],
@@ -71660,7 +72372,7 @@
               "social_video_required",
               "social_media_unsupported",
               "social_title_required",
-              "social_yt_public_unavailable",
+              "social_yt_text_invalid",
               "social_accounts_required",
               "social_content_required",
               "social_format_media",
@@ -71808,6 +72520,8 @@
                         "kind": "image",
                         "content_type": "image/png",
                         "bytes": 1024,
+                        "width": 1080,
+                        "height": 1080,
                         "url": "https://media.example.test/preview?signature=fictitious"
                       }
                     ],
@@ -71948,7 +72662,7 @@
               "social_video_required",
               "social_media_unsupported",
               "social_title_required",
-              "social_yt_public_unavailable",
+              "social_yt_text_invalid",
               "social_accounts_required",
               "social_content_required",
               "social_format_media",
@@ -72253,6 +72967,8 @@
                         "kind": "image",
                         "content_type": "image/png",
                         "bytes": 1024,
+                        "width": 1080,
+                        "height": 1080,
                         "url": "https://media.example.test/preview?signature=fictitious"
                       }
                     ],
@@ -72472,6 +73188,8 @@
                         "kind": "image",
                         "content_type": "image/png",
                         "bytes": 1024,
+                        "width": 1080,
+                        "height": 1080,
                         "url": "https://media.example.test/preview?signature=fictitious"
                       }
                     ],
@@ -72709,6 +73427,8 @@
                         "kind": "image",
                         "content_type": "image/png",
                         "bytes": 1024,
+                        "width": 1080,
+                        "height": 1080,
                         "url": "https://media.example.test/preview?signature=fictitious"
                       }
                     ],
@@ -72944,6 +73664,8 @@
                         "kind": "image",
                         "content_type": "image/png",
                         "bytes": 1024,
+                        "width": 1080,
+                        "height": 1080,
                         "url": "https://media.example.test/preview?signature=fictitious"
                       }
                     ],
@@ -295198,6 +295920,35 @@
         "type": "object",
         "title": "SocialClientKeyKeysRequest"
       },
+      "SocialMediaUploadCreate": {
+        "properties": {
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename",
+            "description": "The file's name, shown back later"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Bytes",
+            "description": "Exact size of the whole file"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "bytes"
+        ],
+        "title": "SocialMediaUploadCreate"
+      },
       "SocialMetaOptionsBody": {
         "properties": {
           "format": {
@@ -295887,6 +296638,30 @@
             "pattern": "^(public|unlisted|private)$",
             "title": "Privacy",
             "description": "public, unlisted or private"
+          },
+          "made_for_kids": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made For Kids",
+            "description": "Declares whether the video is made for children. Absent or null = not declared"
+          },
+          "contains_synthetic_media": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contains Synthetic Media",
+            "description": "Declares realistic content altered or generated with AI. Absent or null = not declared"
           }
         },
         "additionalProperties": false,

@@ -7,6 +7,11 @@ All notable changes to the 1Platform API Developer Docs will be documented in th
 - Redes sociales explica la revisión diaria: los tres estados por red, qué se corrige solo y qué termina en tarea, las decisiones del portafolio, revisar ahora (límite por minuto de escritura y 6 por hora y portafolio) y códigos. Prompt y skill al día.
 - OpenAPI del Core refrescada a PRODv5.266.0: suma `/social/review`, la subida de medios por partes (`/social/media/uploads`, con `send_to`) y los correos de una red. OpenAPI de Atlas al día.
 
+## [Unreleased] — Videos y Shorts en YouTube
+
+- Redes sociales explica `network_options.youtube` (título, privacidad y las dos declaraciones), por qué un Short no se pide, `youtube_format`, `yt_privacy_actual`, el tope diario y la subida por partes de videos de más de 100 MB con sus errores. Prompt y skill al día.
+- Nueva opción `send_to: storage`: cada parte va directa a una dirección firmada, sin claves. El servidor MCP sube videos con ella (`createSocialMediaUpload`, `completeSocialMediaUpload`, `abortSocialMediaUpload`); la guía también dice ya que sube imágenes y cambia el perfil de una página.
+
 ## [Unreleased] — Reintentos de contenido y despacho sin confirmar
 
 - Generar contenido explica los reintentos con `X-Idempotency-Key`, la reserva del saldo y el error `content_idempotency_key_reused`; corrige la nota que decía que la operación no era idempotente.

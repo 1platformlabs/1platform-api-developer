@@ -2,6 +2,10 @@
 
 All notable changes to the 1Platform API Developer Docs will be documented in this file.
 
+## [Unreleased] — Enviar a Kindle en Atlas
+
+- Entrega de contenido explica cómo mandar un libro al Kindle del miembro: el remitente que debe aprobar, la dirección, el tope diario y los códigos. La OpenAPI de Atlas ya incluye las dos operaciones.
+
 ## [Unreleased] — Revisión de redes
 
 - Redes sociales explica la revisión diaria: los tres estados por red, qué se corrige solo y qué termina en tarea, las decisiones del portafolio, revisar ahora (límite por minuto de escritura y 6 por hora y portafolio) y códigos. Prompt y skill al día.

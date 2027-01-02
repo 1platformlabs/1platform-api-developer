@@ -51,11 +51,22 @@ Requiere la skill `1platform-hub`. Redes sociales se habilita por espacio de tra
    `GET /api/v1/social/accounts/{account_id}/page-profile` lo lee y `PATCH` en la misma ruta cambia `about`, `website`,
    `picture_media_id` y `cover_media_id`. Un `200` no significa que todo cambió: revise `results` por campo. El cambio
    es público al instante y no se guarda el valor anterior: no lo ejecute sin confirmación del desarrollador.
+10. Revisión diaria de las redes (si `review_enabled` de `GET /api/v1/social/config`; la enciende el equipo de la
+    plataforma por espacio): `GET /api/v1/social/review` devuelve por sitio y red `connected`, `publishing` y `linked`.
+    `x`, `tiktok` y `linkedin` no se leen (`platform_only`). `unreadable` o `unknown` significan que no se comprobó:
+    no lo presente como falla. Un administrador puede usar `PATCH /api/v1/social/review/settings`
+    (`auto_fix`, `assignee_user_id`), `PUT /api/v1/social/review/accounts/{account_id}` (`host` o `ignored`, uno solo),
+    `PUT /api/v1/social/review/sites/{host}/networks/{network}` (`used`) y `POST /api/v1/social/review/run`
+    (`202`; consulte hasta que `checking` sea `false`;
+    además del límite por minuto de
+    cualquier escritura, 6 por hora y portafolio; después `429` `social_review_too_many`). Con las acciones encendidas, una revisión puede corregir
+    enlaces públicos y abrir tareas: no la lance ni cambie ajustes sin confirmación del desarrollador.
 
 Con el servidor MCP (toolset `social`): leer configuración, cuentas, publicaciones, calendario, comentarios, analítica
 y perfil de una página;
 subir una imagen, o un video con `createSocialMediaUpload` y `completeSocialMediaUpload`; crear y editar un borrador con
-su formato, programarlo, moverlo y cancelarlo; cambiar el perfil de una página. Publicar al instante, aprobar,
+su formato, programarlo, moverlo y cancelarlo; cambiar el perfil de una página; leer la revisión, lanzarla
+y guardar sus ajustes y decisiones. Publicar al instante, aprobar,
 responder comentarios, los borradores desde otras secciones, el anticipo de saldo y el comentario a cliente potencial
 van por REST.
 

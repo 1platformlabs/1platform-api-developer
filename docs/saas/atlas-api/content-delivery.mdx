@@ -66,6 +66,43 @@ consume cuota.
 [Referencia de API](/api-reference/atlas-api#tag/delivery) todavía no incluye las dos respuestas `429`; trátelas como se
 indica en la tabla.
 
+## Enviar un libro al Kindle del miembro {#enviar-a-kindle}
+
+Atlas puede mandar el EPUB de un libro, como adjunto, a la dirección de correo de un Kindle. Aplica las mismas reglas que la
+descarga: derecho de acceso, cuota diaria e historial.
+
+1. **Lea el estado** con `GET /me/send-to-kindle`: si la función está disponible en el tenant (`available`), la dirección
+   guardada (`kindle_email`), el remitente (`approved_sender`), el tamaño máximo (`max_size_mb`), el tope diario
+   (`daily_limit`) y cuántos envíos lleva hoy (`sent_today`).
+2. **Pida al miembro que apruebe `approved_sender`** en los ajustes de su cuenta de Kindle. Sin ese paso el libro no llega y
+   Atlas no recibe ningún aviso. El remitente cambia según el tenant: muestre siempre el que devuelve la operación.
+3. **Guarde la dirección** con `PATCH /me` y `kindle_email`. Sólo se aceptan `@kindle.com` y `@free.kindle.com`. Envíe `null`
+   para borrarla.
+4. **Envíe el libro** con `POST /delivery/items/{content_id}/send-to-kindle`.
+
+```bash
+curl -s -X POST "$ATLAS_BASE/delivery/items/<CONTENT_ID>/send-to-kindle" \
+  -H "X-Tenant-Slug: $TENANT_SLUG" -H "Authorization: Bearer $ATLAS_JWT"
+```
+
+Un `202` significa que el correo salió, no que el libro ya está en el Kindle. La respuesta puede tardar hasta 50 segundos:
+configure la espera de su cliente por encima de ese valor y desactive el botón mientras tanto, porque cada llamada manda otro
+correo.
+
+Además de los rechazos del paso 3, esta operación puede responder:
+
+| Respuesta | Qué significa | Qué hacer |
+|---|---|---|
+| `409 KINDLE_EMAIL_MISSING` | El miembro no guardó su dirección. | Llévelo a guardarla. |
+| `413 SEND_TO_KINDLE_FILE_TOO_LARGE` | El EPUB supera `max_size_mb`. | Ofrezca la descarga. |
+| `429 SEND_TO_KINDLE_LIMIT_REACHED` | Se alcanzó el tope de envíos del día, que es distinto de la cuota de descargas. | No muestre el muro de suscripción; informe que puede volver a intentarlo mañana. |
+| `503 SEND_TO_KINDLE_BUSY` | Hay demasiados envíos en curso. | Espere lo que indique `Retry-After` y reintente. |
+| `503 SEND_TO_KINDLE_UNAVAILABLE` | La función está apagada en el tenant. | Oculte la acción. |
+| `502 SEND_TO_KINDLE_DELIVERY_FAILED` | No se pudo leer el archivo o mandar el correo. | Permita reintentar. |
+
+Al guardar la dirección, `422 KINDLE_EMAIL_DOMAIN_NOT_ALLOWED` indica un dominio no admitido, y `409 KINDLE_ACCOUNT_REQUIRED`,
+una sesión de invitado. Estos códigos llegan en el primer nivel del cuerpo.
+
 ## El recorrido completo
 
 ```text

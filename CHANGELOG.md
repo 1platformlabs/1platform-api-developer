@@ -4,7 +4,7 @@ All notable changes to the 1Platform API Developer Docs will be documented in th
 
 ## [Unreleased] — Enviar a Kindle en Atlas
 
-- Entrega de contenido explica cómo mandar un libro al Kindle del miembro: el remitente que debe aprobar, la dirección, el tope diario y los códigos. La OpenAPI de Atlas se refresca cuando la versión esté en producción.
+- Entrega de contenido explica cómo mandar un libro al Kindle del miembro: el remitente que debe aprobar, la dirección, el tope diario y los códigos. La OpenAPI de Atlas ya incluye las dos operaciones.
 
 ## [Unreleased] — Revisión de redes
 

@@ -22,6 +22,11 @@ Requiere la skill `1platform-hub`. Redes sociales se habilita por espacio de tra
 1. Un administrador conecta las cuentas: `POST /api/v1/social/connection/{network}/authorize` (URL para una ventana
    emergente), `GET /api/v1/social/connection/{network}/pages` y `POST /api/v1/social/accounts`.
 2. `POST /api/v1/social/media` sube cada imagen o video (`multipart/form-data`, parte `file`).
+   Un video de más de 100 MB va por partes: `POST /api/v1/social/media/uploads` (`filename`, `bytes`), un `PUT` por parte
+   en `/{upload_id}/parts/{part}` con el tamaño exacto de `part_bytes`, y `POST …/complete`. El `id` es el `upload_id`.
+   Con `send_to: storage`, `part_urls` trae una dirección firmada por parte: un `PUT` simple, sin tokens; no la guarde.
+   En `youtube` son obligatorios `title` y `privacy` (`public`, `unlisted`, `private`); no hay campo para pedir un Short:
+   lo decide la red, y `youtube_format` lo informa.
 3. `POST /api/v1/social/posts` crea un borrador con `text`, `media_ids` y `account_ids`. En `instagram` y `facebook`
    el formato va en `network_options.instagram|facebook.format`: `post` (predeterminado), `reel` (un video) o `story`
    (una imagen o un video de 3 a 60 s; la red no muestra el texto). Errores: `422` `social_format_media`,
@@ -46,8 +51,9 @@ Requiere la skill `1platform-hub`. Redes sociales se habilita por espacio de tra
 
 Con el servidor MCP (toolset `social`): leer configuración, cuentas, publicaciones, calendario, comentarios, analítica
 y perfil de una página;
-crear y editar un borrador con su formato, programarlo, moverlo y cancelarlo. Publicar al instante, aprobar,
-responder comentarios, cambiar el perfil de una página, los borradores desde otras secciones, el anticipo de saldo y el comentario a cliente potencial
+subir una imagen, o un video con `createSocialMediaUpload` y `completeSocialMediaUpload`; crear y editar un borrador con
+su formato, programarlo, moverlo y cancelarlo; cambiar el perfil de una página. Publicar al instante, aprobar,
+responder comentarios, los borradores desde otras secciones, el anticipo de saldo y el comentario a cliente potencial
 van por REST.
 
 Guía: https://developer.1platform.pro/docs/saas/1platform-api/redes-sociales.md
